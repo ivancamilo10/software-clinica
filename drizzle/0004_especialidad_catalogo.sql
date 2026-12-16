@@ -1,0 +1,1 @@
+ALTER TABLE "profesionales" DROP COLUMN "especialidad";

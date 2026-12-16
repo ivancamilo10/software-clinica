@@ -1,0 +1,287 @@
+@import "tailwindcss";
+
+/*
+ * Sistema de diseño "premium" — base de la referencia "My Heart / Welcome Back",
+ * afinada: radios contenidos (8–12 px), bordes nítidos hechos con sombra en anillo,
+ * texto con más peso y contraste, y movimiento suave (respeta "reducir movimiento").
+ */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #f4f5f7; /* fondo de página */
+  --color-frame: #eef0f3; /* marco de la app */
+  --color-card: #ffffff; /* tarjetas */
+  --color-well: #f5f6f8; /* pozos internos (gráficos, campos) */
+  --color-line: #e4e7ec;
+  --color-ink: #0e1116; /* texto principal */
+  --color-muted: #667085; /* texto secundario (más contraste) */
+  --color-faint: #98a2b3;
+
+  --color-brand: #0b63f6;
+  --color-brand-600: #0951d4;
+  --color-brand-700: #0842ad;
+  --color-brand-50: #ebf2ff;
+
+  --color-danger: #e5364a;
+  --color-success: #0f9f65;
+  --color-warning: #f59e0b;
+
+  /* Anillo de 1 px + sombras en capas: el "borde con sombra" de las tarjetas */
+  --ring-line: 0 0 0 1px rgb(16 24 40 / 0.07);
+  --shadow-soft: 0 0 0 1px rgb(16 24 40 / 0.06), 0 1px 2px rgb(16 24 40 / 0.05), 0 6px 16px -6px rgb(16 24 40 / 0.1);
+  --shadow-hover: 0 0 0 1px rgb(16 24 40 / 0.08), 0 2px 4px rgb(16 24 40 / 0.05), 0 14px 32px -10px rgb(16 24 40 / 0.18);
+  --shadow-float: 0 0 0 1px rgb(16 24 40 / 0.07), 0 4px 8px -2px rgb(16 24 40 / 0.06), 0 24px 48px -12px rgb(16 24 40 / 0.22);
+  --shadow-brand: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 1px rgb(8 66 173 / 0.9), 0 6px 16px -6px rgb(11 99 246 / 0.6);
+  --shadow-inset: inset 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-focus: 0 0 0 4px rgb(11 99 246 / 0.14);
+
+  --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  /* Inter: dígitos tabulares y formas más limpias */
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+  letter-spacing: -0.006em;
+}
+
+::selection {
+  background: rgb(11 99 246 / 0.16);
+}
+
+/* Barras de desplazamiento finas y discretas */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(16 24 40 / 0.18) transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* ───────── Movimiento ───────── */
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes brillo {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Cada página entra con un leve deslizamiento, sección por sección */
+.pagina > * > * {
+  animation: entrada 0.5s var(--ease-suave) both;
+}
+.pagina > * > *:nth-child(2) { animation-delay: 50ms; }
+.pagina > * > *:nth-child(3) { animation-delay: 100ms; }
+.pagina > * > *:nth-child(4) { animation-delay: 150ms; }
+.pagina > * > *:nth-child(5) { animation-delay: 200ms; }
+.pagina > * > *:nth-child(n + 6) { animation-delay: 250ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl bg-card;
+    box-shadow: var(--shadow-soft);
+    transition:
+      box-shadow 0.25s var(--ease-suave),
+      transform 0.25s var(--ease-suave);
+  }
+  a.card:hover,
+  .card-hover:hover {
+    box-shadow: var(--shadow-hover);
+    transform: translateY(-2px);
+  }
+
+  .well {
+    @apply rounded-lg bg-well;
+    box-shadow: var(--shadow-inset), var(--ring-line);
+  }
+
+  /* Botón pequeño de acción en filas y tarjetas (Editar, Eliminar) */
+  .btn-accion {
+    @apply inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-ink/70 transition
+      hover:text-brand active:scale-[0.97] disabled:opacity-50;
+    box-shadow: var(--shadow-soft);
+  }
+  .btn-accion:hover {
+    box-shadow: 0 0 0 1px rgb(11 99 246 / 0.45), 0 4px 12px -6px rgb(11 99 246 / 0.4);
+  }
+  details[open] > summary.btn-accion {
+    @apply text-brand;
+    box-shadow: 0 0 0 1px rgb(11 99 246 / 0.5);
+  }
+  details[open] > summary.btn-accion + * {
+    animation: aparecer 0.2s var(--ease-suave) both;
+  }
+
+  /* Botón cuadrado redondeado (campana, flechas) */
+  .btn-circle {
+    @apply grid size-10 shrink-0 place-items-center rounded-xl bg-card text-ink transition
+      hover:text-brand active:scale-95;
+    box-shadow: var(--shadow-soft);
+  }
+  .btn-circle:hover {
+    box-shadow: var(--shadow-hover);
+  }
+  .btn-circle[data-active="true"] {
+    @apply bg-brand text-white;
+    box-shadow: var(--shadow-brand);
+  }
+
+  .btn-primary {
+    @apply inline-flex h-10 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-4 text-sm font-semibold tracking-[-0.01em] text-white transition
+      active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+    background: linear-gradient(180deg, #2a78ff 0%, var(--color-brand) 55%, var(--color-brand-600) 100%);
+    box-shadow: var(--shadow-brand);
+  }
+  .btn-primary:hover {
+    background: linear-gradient(180deg, #1f6ffb 0%, var(--color-brand-600) 60%, var(--color-brand-700) 100%);
+  }
+
+  .btn-ghost {
+    @apply inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-card px-4 text-sm font-semibold text-ink transition
+      hover:text-brand active:scale-[0.98];
+    box-shadow: var(--shadow-soft);
+  }
+  .btn-ghost:hover {
+    box-shadow: var(--shadow-hover);
+  }
+
+  /* Ícono en cuadro (tarjetas de métricas) */
+  .icon-tile {
+    @apply grid size-10 place-items-center rounded-[10px] bg-well text-ink;
+    box-shadow: var(--ring-line);
+  }
+  .icon-tile[data-tone="brand"] {
+    @apply text-white;
+    background: linear-gradient(180deg, #2a78ff, var(--color-brand-600));
+    box-shadow: var(--shadow-brand);
+  }
+
+  /* Título de sección con punto azul: "• Heart Conditions" */
+  .section-title {
+    @apply flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-ink;
+  }
+  .section-title::before {
+    content: "";
+    @apply size-1.5 rounded-full bg-brand;
+    box-shadow: 0 0 0 3px rgb(11 99 246 / 0.15);
+  }
+
+  .label {
+    @apply text-[12px] font-semibold tracking-[-0.005em] text-ink/65;
+  }
+
+  .input {
+    @apply h-10 w-full rounded-[10px] bg-white px-3.5 text-sm font-medium text-ink outline-none transition placeholder:font-normal placeholder:text-faint;
+    border: 1px solid var(--color-line);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  }
+  .input:hover {
+    border-color: #cfd4dc;
+  }
+  .input:focus,
+  .input:focus-visible {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: var(--shadow-focus);
+  }
+  .input:read-only:not(select) {
+    @apply bg-well text-ink/70;
+  }
+  textarea.input {
+    @apply h-auto min-h-24 py-2.5 leading-relaxed;
+  }
+  /* Desplegables: flecha propia, sin el estilo del sistema operativo */
+  select.input {
+    @apply cursor-pointer pr-10;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 16px;
+  }
+  select.input option,
+  select.input optgroup {
+    @apply bg-white text-ink;
+  }
+  input[type="date"].input,
+  input[type="time"].input {
+    @apply cursor-pointer;
+  }
+  input[type="search"].input::-webkit-search-cancel-button {
+    @apply cursor-pointer;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-brand);
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  .fila {
+    @apply grid items-center gap-4 rounded-lg px-4 py-3 transition;
+  }
+  .fila:hover {
+    @apply bg-well;
+    box-shadow: var(--ring-line);
+  }
+
+  /* Esqueleto de carga con brillo */
+  .esqueleto {
+    @apply rounded-xl;
+    background: linear-gradient(90deg, #eceef1 0%, #f7f8fa 40%, #eceef1 80%) 0 0 / 200% 100%;
+    animation: brillo 1.6s linear infinite;
+  }
+
+  /* Lista desplegable flotante (buscador de pacientes, menús) */
+  .flotante {
+    @apply rounded-xl bg-white;
+    box-shadow: var(--shadow-float);
+    animation: aparecer 0.18s var(--ease-suave) both;
+  }
+}

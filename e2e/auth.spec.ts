@@ -1,0 +1,75 @@
+import { test, expect } from "@playwright/test";
+import { CLAVE_DEMO, ingresar } from "./ayudas";
+
+test.describe("ingreso y sesión", () => {
+  test("rechaza una contraseña incorrecta sin revelar si el usuario existe", async ({ page }) => {
+    for (const usuario of ["recepcion", "no-existe"]) {
+      await page.goto("/login");
+      await page.getByPlaceholder("Ej. recepcion").fill(usuario);
+      await page.locator('input[name="password"]').fill("clave-equivocada");
+      await page.getByRole("button", { name: "Ingresar" }).click();
+      await expect(page.getByText("Usuario o contraseña incorrectos.")).toBeVisible();
+      await expect(page).toHaveURL(/\/login/);
+    }
+  });
+
+  test("sin sesión, una página interna lleva al ingreso y vuelve a ella después", async ({ page }) => {
+    await page.goto("/pacientes");
+    await expect(page).toHaveURL(/\/login\?siguiente=%2Fpacientes/);
+    await page.getByPlaceholder("Ej. recepcion").fill("recepcion");
+    await page.locator('input[name="password"]').fill(CLAVE_DEMO);
+    await page.getByRole("button", { name: "Ingresar" }).click();
+    await expect(page).toHaveURL(/\/pacientes$/);
+  });
+
+  test("no redirige a otros sitios tras el ingreso (redirección abierta)", async ({ page }) => {
+    for (const siguiente of ["https://ejemplo.com", "//ejemplo.com", "/\\ejemplo.com", "/%5Cejemplo.com"]) {
+      await page.context().clearCookies();
+      await ingresar(page, "recepcion", siguiente);
+      expect(new URL(page.url()).host, `siguiente=${siguiente}`).toBe("localhost:3200");
+    }
+  });
+
+  test("la cookie de sesión es HttpOnly y SameSite", async ({ page, context }) => {
+    await ingresar(page, "recepcion");
+    const c = (await context.cookies()).find((x) => x.name === "clinica_sesion");
+    expect(c?.httpOnly).toBe(true);
+    expect(c?.sameSite).not.toBe("None");
+  });
+
+  test("cerrar sesión invalida el acceso", async ({ page }) => {
+    await ingresar(page, "recepcion");
+    await page.locator("details > summary").last().click();
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.goto("/caja");
+    await expect(page).toHaveURL(/\/login/);
+  });
+});
+
+test.describe("permisos por rol en las pantallas", () => {
+  const casos: [Parameters<typeof ingresar>[1], string][] = [
+    ["recepcion", "/usuarios"],
+    ["recepcion", "/convenios"],
+    ["recepcion", "/honorarios"],
+    ["recepcion", "/auditoria"],
+    ["contador", "/agenda/nuevo"],
+    ["contador", "/pacientes"],
+    ["hragheb", "/caja"],
+    ["hragheb", "/facturacion"],
+    ["hragheb", "/usuarios"],
+  ];
+  for (const [usuario, ruta] of casos)
+    test(`${usuario} no entra a ${ruta}`, async ({ page }) => {
+      await ingresar(page, usuario, ruta);
+      await expect(page.getByRole("heading", { name: "Sin permiso" })).toBeVisible();
+    });
+
+  test("el menú lateral sólo muestra lo permitido al médico", async ({ page }) => {
+    await ingresar(page, "hragheb");
+    const nav = page.locator("aside nav");
+    await expect(nav.getByText("Agenda", { exact: true })).toBeVisible();
+    await expect(nav.getByText("Caja", { exact: true })).toHaveCount(0);
+    await expect(nav.getByText("Usuarios", { exact: true })).toHaveCount(0);
+  });
+});

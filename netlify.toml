@@ -1,0 +1,14 @@
+# Despliegue en Netlify (Next.js con el runtime oficial @netlify/plugin-nextjs, que se instala solo).
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# La tarea programada de recordatorios está en netlify/functions/recordatorios.mts
+[functions]
+  directory = "netlify/functions"
+# Runtime oficial de Next.js en Netlify: convierte páginas, Server Actions y rutas en funciones.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

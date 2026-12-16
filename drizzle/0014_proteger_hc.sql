@@ -1,0 +1,2 @@
+-- La historia clínica no se borra: ni directamente ni en cascada al eliminar un paciente.
+CREATE TRIGGER consultas_no_borrar BEFORE DELETE ON consultas FOR EACH ROW EXECUTE FUNCTION rechazar_cambios();

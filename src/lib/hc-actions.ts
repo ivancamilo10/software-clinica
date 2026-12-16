@@ -1,0 +1,54 @@
+"use server";
+
+/** Paso 7: acceso de emergencia ("romper el vidrio") y enmiendas a consultas firmadas. */
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/db";
+import { formToObject, primerError, type ActionState } from "./action-state";
+import { requerir } from "./auth";
+import { accesoHC, auditar, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "./hc";
+
+const { accesosEmergencia, consultas, enmiendas } = schema;
+
+const EmergenciaSchema = z.object({
+  pacienteId: z.coerce.number().int().positive(),
+  tipo: z.enum(TIPOS_EMERGENCIA, "elige el tipo de acceso"),
+  motivo: z.string().trim().min(20, "explica el motivo (mínimo 20 letras): quedará auditado").max(1000),
+});
+
+export async function accesoEmergencia(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requerir("historia");
+  const parsed = EmergenciaSchema.safeParse(formToObject(fd));
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const d = parsed.data;
+  const hasta = new Date(Date.now() + HORAS_EMERGENCIA * 3_600_000);
+  await db.insert(accesosEmergencia).values({ ...d, usuarioId: u.id, hasta });
+  await auditar(u, "acceso_emergencia", { pacienteId: d.pacienteId, detalle: `${d.tipo}: ${d.motivo}` });
+  revalidatePath(`/pacientes/${d.pacienteId}`);
+  redirect(`/pacientes/${d.pacienteId}`);
+}
+
+const EnmiendaSchema = z.object({
+  consultaId: z.coerce.number().int().positive(),
+  motivo: z.string().trim().min(5, "indica por qué se corrige").max(200),
+  texto: z.string().trim().min(5, "escribe la corrección o el agregado").max(5000),
+});
+
+/** Sólo el autor de la consulta la enmienda; otro médico registra una consulta nueva. */
+export async function crearEnmienda(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requerir("consultar");
+  const parsed = EnmiendaSchema.safeParse(formToObject(fd));
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const d = parsed.data;
+  const [c] = await db.select({ pacienteId: consultas.pacienteId, profesionalId: consultas.profesionalId }).from(consultas).where(eq(consultas.id, d.consultaId));
+  if (!c) return { error: "Consulta no encontrada." };
+  if (!u.profesionalId || c.profesionalId !== u.profesionalId) return { error: "Sólo el profesional que firmó la consulta puede enmendarla." };
+  if (!(await accesoHC(u, c.pacienteId)).ok) return { error: "No tienes acceso a esta historia clínica." };
+
+  const [e] = await db.insert(enmiendas).values({ ...d, profesionalId: u.profesionalId }).returning({ id: enmiendas.id });
+  await auditar(u, "enmienda", { pacienteId: c.pacienteId, consultaId: d.consultaId, detalle: `Enmienda #${e.id}: ${d.motivo}` });
+  revalidatePath(`/pacientes/${c.pacienteId}`);
+  redirect(`/pacientes/${c.pacienteId}#consulta-${d.consultaId}`);
+}

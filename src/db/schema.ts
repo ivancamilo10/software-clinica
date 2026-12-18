@@ -251,6 +251,21 @@ export const consultas = pgTable(
     saturacion: integer("saturacion"),
     peso: numeric("peso", { precision: 5, scale: 1 }), // kg
     talla: integer("talla"), // cm
+    // Historia clínica estructurada (Res. 1995/1999). Todas opcionales: las consultas anteriores quedan con NULL
+    // y la huella las ignora (concat_ws salta los NULL), así que su firma sigue siendo válida.
+    frecuenciaRespiratoria: integer("frecuencia_respiratoria"),
+    antecedentes: text("antecedentes"), // personales, familiares, quirúrgicos, farmacológicos (foto del momento)
+    revisionSistemas: text("revision_sistemas"),
+    analisis: text("analisis"), // A del SOAP: razonamiento clínico
+    diagnosticosRelacionados: text("diagnosticos_relacionados"), // una línea por diagnóstico: "CIE10 — descripción"
+    tipoDiagnostico: varchar("tipo_diagnostico", { length: 20 }), // impresion | nuevo | repetido
+    finalidad: varchar("finalidad", { length: 30 }),
+    causaExterna: varchar("causa_externa", { length: 30 }),
+    ordenes: text("ordenes"), // exámenes y procedimientos solicitados
+    incapacidadDias: integer("incapacidad_dias"),
+    remision: text("remision"), // interconsulta / remisión
+    recomendaciones: text("recomendaciones"), // signos de alarma y cuidados
+    control: varchar("control", { length: 100 }), // "Control en 8 días"
     // Firma (Paso 7): las llena un trigger de la base al insertar. La huella es el SHA-256 del
     // contenido; si alguien cambia la consulta por fuera del sistema, deja de coincidir.
     firmadaEn: timestamp("firmada_en", { withTimezone: true }),

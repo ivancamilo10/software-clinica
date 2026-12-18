@@ -17,6 +17,7 @@ import { puedeOperarEnSede, requerirSede } from "./sede";
 import { validarTurno } from "./disponibilidad";
 import { getCajaAbierta } from "./caja";
 import { accesoHC, auditar, ipActual } from "./hc";
+import { CAUSAS_EXTERNAS, FINALIDADES, TIPOS_DIAGNOSTICO } from "./hc-plantilla";
 import { cancelarRecordatorios, normalizarCelular, procesarPendientes, programarRecordatorios, VERSION_CONSENTIMIENTO } from "./recordatorios";
 import { randomBytes } from "node:crypto";
 
@@ -212,10 +213,24 @@ const ConsultaSchema = z.object({
   presionSistolica: num(50, 260),
   presionDiastolica: num(30, 160),
   frecuenciaCardiaca: num(20, 250),
+  frecuenciaRespiratoria: num(4, 80),
   temperatura: num(30, 45),
   saturacion: num(50, 100),
   peso: num(1, 400),
   talla: num(30, 250),
+  // Historia estructurada
+  antecedentes: z.string().max(3000).optional(),
+  revisionSistemas: z.string().max(3000).optional(),
+  analisis: z.string().max(5000).optional(),
+  diagnosticosRelacionados: z.string().max(1500).optional(),
+  tipoDiagnostico: z.enum(TIPOS_DIAGNOSTICO.map((x) => x.v) as [string, ...string[]]).optional(),
+  finalidad: z.enum(FINALIDADES.map((x) => x.v) as [string, ...string[]]).optional(),
+  causaExterna: z.enum(CAUSAS_EXTERNAS.map((x) => x.v) as [string, ...string[]]).optional(),
+  ordenes: z.string().max(3000).optional(),
+  incapacidadDias: z.coerce.number().int().min(1).max(365).optional(),
+  remision: z.string().max(2000).optional(),
+  recomendaciones: z.string().max(3000).optional(),
+  control: z.string().max(100).optional(),
 });
 
 export async function crearConsulta(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -227,12 +242,12 @@ export async function crearConsulta(_: ActionState, fd: FormData): Promise<Actio
   const parsed = ConsultaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const { temperatura, peso, ...d } = parsed.data;
-  if (!(await accesoHC(u, d.pacienteId)).ok) return { error: "No tienes acceso a la historia clínica de este paciente." };
-
-  if (d.turnoId) {
-    const [t] = await db.select({ pacienteId: turnos.pacienteId }).from(turnos).where(eq(turnos.id, d.turnoId));
-    if (!t || t.pacienteId !== d.pacienteId) return { error: "El turno no corresponde a este paciente." };
-  }
+  const [acceso, turno] = await Promise.all([
+    accesoHC(u, d.pacienteId),
+    d.turnoId ? db.select({ pacienteId: turnos.pacienteId }).from(turnos).where(eq(turnos.id, d.turnoId)) : Promise.resolve(null),
+  ]);
+  if (!acceso.ok) return { error: "No tienes acceso a la historia clínica de este paciente." };
+  if (turno && turno[0]?.pacienteId !== d.pacienteId) return { error: "El turno no corresponde a este paciente." };
 
   const [nueva] = await db
     .insert(consultas)
@@ -243,8 +258,12 @@ export async function crearConsulta(_: ActionState, fd: FormData): Promise<Actio
       peso: peso?.toString(),
     })
     .returning({ id: consultas.id, huella: consultas.huella });
-  await auditar(u, "crear_consulta", { pacienteId: d.pacienteId, consultaId: nueva.id, detalle: `Firmada · huella ${nueva.huella?.slice(0, 12)}` });
-  if (d.turnoId) await db.update(turnos).set({ estado: "atendido" }).where(eq(turnos.id, d.turnoId));
+  await Promise.all([
+    auditar(u, "crear_consulta", { pacienteId: d.pacienteId, consultaId: nueva.id, detalle: `Firmada · huella ${nueva.huella?.slice(0, 12)}` }),
+    d.turnoId ? db.update(turnos).set({ estado: "atendido" }).where(eq(turnos.id, d.turnoId)) : null,
+    // Los antecedentes viven en la ficha del paciente: lo que el médico actualiza hoy lo ve en la próxima consulta.
+    d.antecedentes !== undefined ? db.update(pacientes).set({ antecedentes: d.antecedentes }).where(eq(pacientes.id, d.pacienteId)) : null,
+  ]);
 
   revalidatePath(`/pacientes/${d.pacienteId}`);
   revalidatePath("/historias");

@@ -33,6 +33,37 @@ test.describe("historia clínica", () => {
     await expect(page.getByText("J06.9", { exact: true })).toBeVisible();
   });
 
+  test("la plantilla estructurada se guarda, se ve por secciones y se imprime", async ({ page }) => {
+    await ingresar(page, "hragheb");
+    await page.goto(`/pacientes/${pacienteId}/consulta`);
+    await page.locator('input[name="motivo"]').fill("Control de presión");
+    await page.locator('textarea[name="anamnesis"]').fill("Refiere cefalea matutina hace una semana.");
+    await page.locator('input[name="peso"]').fill("80");
+    await page.locator('input[name="talla"]').fill("170");
+    await expect(page.getByText(/IMC 27\.7/)).toBeVisible(); // se calcula al escribir
+    await page.getByRole("button", { name: "Todo normal" }).click();
+    await expect(page.locator('textarea[name="examenFisico"]')).toHaveValue(/Abdomen: blando/);
+    // Al escribir el código, el nombre del diagnóstico se completa solo
+    await page.locator('input[name="codigoCie10"]').fill("I10");
+    await expect(page.locator('input[name="diagnostico"]')).toHaveValue("Hipertensión esencial (primaria)");
+    await page.locator('textarea[name="receta"]').fill("Losartán 50 mg — 1 tableta — cada 24 horas — 30 días");
+    await page.locator('input[name="control"]').fill("Control en 15 días");
+    await page.getByRole("button", { name: "Guardar consulta" }).click();
+    await expect(page).toHaveURL(new RegExp(`/pacientes/${pacienteId}$`));
+    await expect(page.getByText("Refiere cefalea matutina hace una semana.")).toBeVisible();
+    await expect(page.getByText("Control en 15 días")).toBeVisible();
+    await expect(page.getByText(/Firmada por Dr\. Hazem Ragheb/).first()).toBeVisible();
+
+    // Documento completo para imprimir: encabezado, identificación y las evoluciones firmadas
+    await page.getByRole("link", { name: /Imprimir historia/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/pacientes/${pacienteId}/historia$`));
+    // Next conserva la pantalla anterior oculta: se cuentan sólo los elementos visibles.
+    await expect(page.getByRole("heading", { name: "Historia clínica", level: 1 })).toBeVisible();
+    await expect(page.getByText("Identificación del paciente")).toBeVisible();
+    await expect(page.getByText("Refiere cefalea matutina hace una semana.").filter({ visible: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /Imprimir o guardar PDF/ })).toBeVisible();
+  });
+
   test("otro médico no ve la historia sin declarar emergencia", async ({ page }) => {
     await ingresar(page, "rsalem");
     await page.goto(`/pacientes/${pacienteId}`);

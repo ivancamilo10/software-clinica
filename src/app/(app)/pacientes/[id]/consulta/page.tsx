@@ -1,102 +1,85 @@
 import { forbidden, notFound } from "next/navigation";
-import { accesoHC, auditar } from "@/lib/hc";
 import type { Metadata } from "next";
+import { AlertTriangle, History } from "lucide-react";
+import { accesoHC, auditar, getUltimaConsulta } from "@/lib/hc";
 import { requerir } from "@/lib/auth";
-import { getPaciente, getTurno, listProfesionales } from "@/lib/queries";
-import { crearConsulta } from "@/lib/actions";
-import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { Field, PageHeader } from "@/components/ui";
+import { getPaciente, getTurno } from "@/lib/queries";
+import { ConsultaForm } from "@/components/consulta-form";
+import { edad, fmtFecha } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Nueva consulta" };
 
 export default async function NuevaConsultaPage({ params, searchParams }: PageProps<"/pacientes/[id]/consulta">) {
   const u = await requerir("consultar");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const turnoId = typeof sp.turno === "string" ? Number(sp.turno) : undefined;
-  const [data, pros, turno] = await Promise.all([getPaciente(Number(id)), listProfesionales({ soloActivos: true }), turnoId ? getTurno(turnoId) : null]);
+  const turnoId = typeof sp.turno === "string" ? Number(sp.turno) || undefined : undefined;
+  const pacienteId = Number(id);
+  // Todo en paralelo: una sola espera de red en lugar de cuatro seguidas.
+  const [data, acceso, turno, ultima] = await Promise.all([getPaciente(pacienteId), accesoHC(u, pacienteId), turnoId ? getTurno(turnoId) : null, getUltimaConsulta(pacienteId)]);
   if (!data) notFound();
-  if (!(await accesoHC(u, data.paciente.id)).ok) {
-    await auditar(u, "acceso_denegado", { pacienteId: data.paciente.id, detalle: "Intentó registrar una consulta sin ser tratante" });
+  if (!acceso.ok) {
+    await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó registrar una consulta sin ser tratante" });
     forbidden();
   }
   const p = data.paciente;
   const t = turno && turno.pacienteId === p.id ? turno : null;
-  const yo = pros.find(({ p: pr }) => pr.id === u.profesionalId);
+  const años = edad(p.fechaNacimiento);
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Nueva consulta" subtitle={`${p.nombres} ${p.apellidos} · ${p.tipoDocumento} ${p.documento}`} />
-      {p.alergias && <p className="mb-6 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">⚠ Alergias: {p.alergias}</p>}
-
-      <ActionForm action={crearConsulta} className="space-y-6">
-        <input type="hidden" name="pacienteId" value={p.id} />
-        {t && <input type="hidden" name="turnoId" value={t.id} />}
-
-        <fieldset className="card grid gap-4 p-6 sm:grid-cols-2">
-          <legend className="section-title mb-2">Encabezado</legend>
-          <Field label="Profesional que atiende" hint="Al guardar queda firmada: ya no se puede editar, sólo enmendar.">
-            <input className="input" value={yo ? `${yo.p.nombre} — ${yo.especialidad}` : u.nombre} readOnly />
-          </Field>
-          <Field label="Motivo de consulta *">
-            <input name="motivo" className="input" defaultValue={t?.motivo ?? ""} required />
-          </Field>
-        </fieldset>
-
-        <fieldset className="card p-6">
-          <legend className="section-title mb-4">Signos vitales</legend>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Field label="PA sistólica (mmHg)">
-              <input name="presionSistolica" type="number" inputMode="numeric" className="input" placeholder="120" />
-            </Field>
-            <Field label="PA diastólica (mmHg)">
-              <input name="presionDiastolica" type="number" inputMode="numeric" className="input" placeholder="80" />
-            </Field>
-            <Field label="Frec. cardíaca (lpm)">
-              <input name="frecuenciaCardiaca" type="number" inputMode="numeric" className="input" placeholder="72" />
-            </Field>
-            <Field label="Temperatura (°C)">
-              <input name="temperatura" type="number" step="0.1" inputMode="decimal" className="input" placeholder="36.6" />
-            </Field>
-            <Field label="Saturación O₂ (%)">
-              <input name="saturacion" type="number" inputMode="numeric" className="input" placeholder="98" />
-            </Field>
-            <Field label="Peso (kg)">
-              <input name="peso" type="number" step="0.1" inputMode="decimal" className="input" placeholder="70" />
-            </Field>
-            <Field label="Talla (cm)">
-              <input name="talla" type="number" inputMode="numeric" className="input" placeholder="170" />
-            </Field>
-          </div>
-        </fieldset>
-
-        <fieldset className="card space-y-4 p-6">
-          <legend className="section-title mb-2">Evolución (formato SOAP)</legend>
-          <Field label="S — Subjetivo: anamnesis, lo que refiere el paciente">
-            <textarea name="anamnesis" className="input" />
-          </Field>
-          <Field label="O — Objetivo: examen físico">
-            <textarea name="examenFisico" className="input" />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-[160px_1fr]">
-            <Field label="A — Código CIE-10" hint="Ej. I10, J06.9">
-              <input name="codigoCie10" className="input uppercase" pattern="[A-Za-z][0-9]{2}(\.[0-9]{1,2})?" />
-            </Field>
-            <Field label="A — Diagnóstico">
-              <input name="diagnostico" className="input" />
-            </Field>
-          </div>
-          <Field label="P — Plan: tratamiento e indicaciones">
-            <textarea name="tratamiento" className="input" />
-          </Field>
-          <Field label="Receta / fórmula médica">
-            <textarea name="receta" className="input" placeholder="Medicamento — dosis — frecuencia — duración" />
-          </Field>
-        </fieldset>
-
-        <div className="flex justify-end">
-          <SubmitButton>Guardar consulta</SubmitButton>
+      <div className="mb-6 space-y-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand">Nueva consulta</p>
+          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] sm:text-[30px]">
+            {p.nombres} {p.apellidos}
+          </h1>
+          <p className="mt-1 text-sm font-medium text-muted">
+            {[`${p.tipoDocumento} ${p.documento}`, años != null && `${años} años`, p.sexo && (p.sexo === "F" ? "Femenino" : p.sexo === "M" ? "Masculino" : "Otro"), p.grupoSanguineo && `RH ${p.grupoSanguineo}`, data.cobertura ?? "Particular"].filter(Boolean).join(" · ")}
+          </p>
         </div>
-      </ActionForm>
+        {p.alergias && (
+          <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">
+            <AlertTriangle size={16} /> Alergias: {p.alergias}
+          </p>
+        )}
+        {ultima && (
+          <details className="card text-sm">
+            <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 font-semibold">
+              <History size={15} className="text-brand" />
+              Última consulta · {fmtFecha(ultima.fecha)}
+              <span className="truncate font-normal text-muted">— {ultima.diagnostico ?? ultima.motivo}</span>
+            </summary>
+            <div className="space-y-2 border-t border-line/60 px-4 py-3 text-[13px]">
+              <p>
+                <span className="label">Motivo</span> {ultima.motivo}
+              </p>
+              {ultima.diagnostico && (
+                <p>
+                  <span className="label">Diagnóstico</span> {ultima.codigoCie10 ? `${ultima.codigoCie10} · ` : ""}
+                  {ultima.diagnostico}
+                </p>
+              )}
+              {ultima.tratamiento && (
+                <p className="whitespace-pre-line">
+                  <span className="label">Plan</span> {ultima.tratamiento}
+                </p>
+              )}
+              {ultima.receta && (
+                <p className="whitespace-pre-line">
+                  <span className="label">Fórmula</span> {ultima.receta}
+                </p>
+              )}
+              {ultima.control && (
+                <p>
+                  <span className="label">Control indicado</span> {ultima.control}
+                </p>
+              )}
+            </div>
+          </details>
+        )}
+      </div>
+
+      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} />
     </div>
   );
 }

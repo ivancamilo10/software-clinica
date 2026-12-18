@@ -1,9 +1,9 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, DoorOpen, Stethoscope, UserX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, DoorOpen, UserX, X } from "lucide-react";
 import { getAgenda, listProfesionales } from "@/lib/queries";
-import { cambiarEstadoTurno } from "@/lib/actions";
+import { AtenderBtn, EstadoBtn } from "@/components/turno-botones";
 import { Avatar, Empty, EstadoBadge, LinkButton, PageHeader } from "@/components/ui";
 import { fmtDiaISO, fmtHora, hoyISO, sumarDias } from "@/lib/fechas";
 import type { EstadoTurno } from "@/db/schema";
@@ -133,12 +133,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                   <EstadoBtn id={t.id} estado="en_sala" label="Llegó" icon={<DoorOpen size={14} />} />
                 )}
                 {puedeAtender(t.profesionalId) && t.estado !== "atendido" && t.estado !== "cancelado" && !t.tieneConsulta && (
-                  <Link
-                    href={`/pacientes/${t.pacienteId}/consulta?turno=${t.id}&profesional=${t.profesionalId}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-[var(--shadow-brand)] hover:bg-brand-600"
-                  >
-                    <Stethoscope size={14} /> Atender
-                  </Link>
+                  <AtenderBtn pacienteId={t.pacienteId} turnoId={t.id} profesionalId={t.profesionalId} />
                 )}
                 {(t.estado === "pendiente" || t.estado === "confirmado") && (
                   <>
@@ -152,21 +147,5 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         </ul>
       </section>
     </div>
-  );
-}
-
-function EstadoBtn({ id, estado, label, icon, subtle }: { id: number; estado: EstadoTurno; label: string; icon: React.ReactNode; subtle?: boolean }) {
-  return (
-    <form action={cambiarEstadoTurno}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="estado" value={estado} />
-      <button
-        className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
-          subtle ? "text-muted hover:bg-well hover:text-ink" : "bg-white text-ink shadow-[var(--shadow-soft)] hover:text-brand"
-        }`}
-      >
-        {icon} {label}
-      </button>
-    </form>
   );
 }

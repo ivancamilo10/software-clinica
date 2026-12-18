@@ -2,7 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { APP_TIMEZONE, hoyISO, rangoDia, sumarDias } from "./fechas";
+import { hoyISO, rangoDia, sumarDias } from "./fechas";
 
 const { pacientes, profesionales, turnos, consultas, pagos, especialidades, sedes, profesionalSedes, usuarioSedes, organizacion, planes, aseguradoras } = schema;
 
@@ -14,54 +14,41 @@ const atiendeEn = (sedeId: number) =>
   sql`exists(select 1 from ${profesionalSedes} where ${profesionalSedes.profesionalId} = ${profesionales.id} and ${profesionalSedes.sedeId} = ${sedeId})`;
 
 const nombrePaciente = sql<string>`${pacientes.nombres} || ' ' || ${pacientes.apellidos}`;
-/** Fecha local (YYYY-MM-DD) de un timestamp, en la zona de la clínica. */
-const diaLocal = (col: typeof turnos.inicio | typeof pagos.fecha) =>
-  sql<string>`to_char(${col} AT TIME ZONE ${sql.raw(`'${APP_TIMEZONE}'`)}, 'YYYY-MM-DD')`;
-const horaLocal = sql<number>`extract(hour from ${turnos.inicio} AT TIME ZONE ${sql.raw(`'${APP_TIMEZONE}'`)})::int`;
 
 /* ───────────── Panel ───────────── */
 
-/** Indicadores del panel para UNA sede (los pacientes son de toda la organización). */
-export async function getPanel(sedeId: number) {
+/**
+ * Lo que necesita ver quien abre el sistema: los turnos de hoy y cuatro números. Nada de series históricas:
+ * cada consulta de más es una espera de red más. `profesionalId` limita la agenda al médico que atiende.
+ */
+export async function getPanel(sedeId: number, opciones: { profesionalId?: number; conCaja?: boolean } = {}) {
   await connection();
   const hoy = hoyISO();
   const { inicio, fin } = rangoDia(hoy);
-  const desde14 = rangoDia(sumarDias(hoy, -13)).inicio;
   const inicioMes = rangoDia(`${hoy.slice(0, 8)}01`).inicio;
+  const { profesionalId, conCaja = false } = opciones;
 
-  const [turnosHoy, [{ totalPacientes }], porDia, ingresos, asistencia, porHora, pros, proximo] = await Promise.all([
+  const [turnosHoy, [{ totalPacientes }], [asistencia], [ingresos], pros] = await Promise.all([
     db
       .select({
         id: turnos.id,
         inicio: turnos.inicio,
+        duracion: turnos.duracion,
         estado: turnos.estado,
         motivo: turnos.motivo,
+        sobreturno: turnos.sobreturno,
+        profesionalId: turnos.profesionalId,
         pacienteId: pacientes.id,
         paciente: nombrePaciente,
         profesional: profesionales.nombre,
+        tieneConsulta: sql<boolean>`exists(select 1 from ${consultas} where ${consultas.turnoId} = ${turnos.id})`,
       })
       .from(turnos)
       .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
       .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
-      .where(and(eq(turnos.sedeId, sedeId), gte(turnos.inicio, inicio), lt(turnos.inicio, fin)))
+      .where(and(eq(turnos.sedeId, sedeId), gte(turnos.inicio, inicio), lt(turnos.inicio, fin), profesionalId ? eq(turnos.profesionalId, profesionalId) : undefined))
       .orderBy(asc(turnos.inicio)),
     db.select({ totalPacientes: sql<number>`count(*)::int` }).from(pacientes),
-    db
-      .select({ dia: diaLocal(turnos.inicio), n: sql<number>`count(*)::int` })
-      .from(turnos)
-      .where(and(eq(turnos.sedeId, sedeId), gte(turnos.inicio, desde14), lt(turnos.inicio, fin)))
-      .groupBy(sql`1`)
-      .orderBy(sql`1`),
-    db
-      .select({
-        dia: diaLocal(pagos.fecha),
-        cobrado: sql<number>`coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pagado'), 0)::float`,
-        pendiente: sql<number>`coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pendiente'), 0)::float`,
-      })
-      .from(pagos)
-      .where(and(eq(pagos.sedeId, sedeId), gte(pagos.fecha, inicioMes), lt(pagos.fecha, fin)))
-      .groupBy(sql`1`)
-      .orderBy(sql`1`),
     db
       .select({
         atendidos: sql<number>`count(*) filter (where ${turnos.estado} = 'atendido')::int`,
@@ -69,63 +56,34 @@ export async function getPanel(sedeId: number) {
       })
       .from(turnos)
       .where(and(eq(turnos.sedeId, sedeId), gte(turnos.inicio, rangoDia(sumarDias(hoy, -30)).inicio), lt(turnos.inicio, inicio))),
-    db
-      .select({ dia: diaLocal(turnos.inicio), hora: horaLocal, n: sql<number>`count(*)::int` })
-      .from(turnos)
-      .where(and(eq(turnos.sedeId, sedeId), gte(turnos.inicio, desde14), lt(turnos.inicio, fin)))
-      .groupBy(sql`1`, sql`2`),
-    db
-      .select({
-        id: profesionales.id,
-        nombre: profesionales.nombre,
-        especialidad: especialidades.nombre,
-        hoy: sql<number>`(select count(*)::int from ${turnos} where ${turnos.profesionalId} = ${profesionales.id} and ${turnos.sedeId} = ${sedeId} and ${turnos.inicio} >= ${inicio.toISOString()} and ${turnos.inicio} < ${fin.toISOString()})`,
-      })
-      .from(profesionales)
-      .innerJoin(especialidades, eq(profesionales.especialidadId, especialidades.id))
-      .where(and(eq(profesionales.activo, true), atiendeEn(sedeId)))
-      .orderBy(asc(profesionales.nombre)),
-    db
-      .select({ inicio: turnos.inicio, paciente: nombrePaciente, profesional: profesionales.nombre, pacienteId: pacientes.id })
-      .from(turnos)
-      .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
-      .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
-      .where(and(eq(turnos.sedeId, sedeId), gte(turnos.inicio, new Date()), or(eq(turnos.estado, "pendiente"), eq(turnos.estado, "confirmado"))))
-      .orderBy(asc(turnos.inicio))
-      .limit(1),
+    conCaja
+      ? db
+          .select({
+            cobrado: sql<number>`coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pagado'), 0)::float`,
+            pendiente: sql<number>`coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pendiente'), 0)::float`,
+          })
+          .from(pagos)
+          .where(and(eq(pagos.sedeId, sedeId), gte(pagos.fecha, inicioMes), lt(pagos.fecha, fin)))
+      : Promise.resolve([{ cobrado: 0, pendiente: 0 }]),
+    profesionalId
+      ? Promise.resolve([])
+      : db
+          .select({ id: profesionales.id, nombre: profesionales.nombre, especialidad: especialidades.nombre })
+          .from(profesionales)
+          .innerJoin(especialidades, eq(profesionales.especialidadId, especialidades.id))
+          .where(and(eq(profesionales.activo, true), atiendeEn(sedeId)))
+          .orderBy(asc(profesionales.nombre)),
   ]);
 
-  // Serie de 14 días (rellena días sin turnos con 0)
-  const serie14 = Array.from({ length: 14 }, (_, i) => {
-    const d = sumarDias(hoy, i - 13);
-    return porDia.find((r) => r.dia === d)?.n ?? 0;
-  });
-
-  // Ocupación por hora (8–17): rango min–max de turnos por día en los últimos 14 días
-  const horas = Array.from({ length: 10 }, (_, i) => 8 + i);
-  const dias = Array.from({ length: 14 }, (_, i) => sumarDias(hoy, i - 13));
-  const ocupacion = horas.map((h) => {
-    const valores = dias.map((d) => porHora.find((r) => r.dia === d && r.hora === h)?.n ?? 0);
-    const hoyN = porHora.find((r) => r.dia === hoy && r.hora === h)?.n ?? 0;
-    return { hora: h, min: Math.min(...valores), max: Math.max(...valores), hoy: hoyN };
-  });
-
-  const cobradoMes = ingresos.reduce((a, r) => a + r.cobrado, 0);
-  const pendienteMes = ingresos.reduce((a, r) => a + r.pendiente, 0);
-  const { atendidos, ausentes } = asistencia[0];
-
+  const { atendidos, ausentes } = asistencia;
   return {
     hoy,
     turnosHoy,
     totalPacientes,
-    serie14,
-    ingresosSerie: ingresos.map((r) => r.cobrado),
-    cobradoMes,
-    pendienteMes,
+    cobradoMes: ingresos.cobrado,
+    pendienteMes: ingresos.pendiente,
     tasaAsistencia: atendidos + ausentes ? Math.round((atendidos / (atendidos + ausentes)) * 100) : 100,
-    ocupacion,
     profesionales: pros,
-    proximo: proximo[0] ?? null,
   };
 }
 
@@ -169,26 +127,25 @@ export async function getPaciente(id: number) {
     .leftJoin(aseguradoras, eq(planes.aseguradoraId, aseguradoras.id))
     .where(eq(pacientes.id, id));
   if (!fila) return null;
-  const p = fila.p;
-  const [historia, citas, cobros] = await Promise.all([
-    db
-      .select({ c: consultas, profesional: profesionales.nombre, especialidad: especialidades.nombre })
-      .from(consultas)
-      .innerJoin(profesionales, eq(consultas.profesionalId, profesionales.id))
-      .innerJoin(especialidades, eq(profesionales.especialidadId, especialidades.id))
-      .where(eq(consultas.pacienteId, id))
-      .orderBy(desc(consultas.fecha)),
-    db
-      .select({ t: turnos, profesional: profesionales.nombre, sede: sedes.nombre })
-      .from(turnos)
-      .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
-      .innerJoin(sedes, eq(turnos.sedeId, sedes.id))
-      .where(eq(turnos.pacienteId, id))
-      .orderBy(desc(turnos.inicio))
-      .limit(20),
-    db.select().from(pagos).where(eq(pagos.pacienteId, id)).orderBy(desc(pagos.fecha)).limit(20),
-  ]);
-  return { paciente: p, cobertura: fila.cobertura, historia, turnos: citas, pagos: cobros };
+  return { paciente: fila.p, cobertura: fila.cobertura };
+}
+
+/** Turnos recientes del paciente (la ficha los consulta en paralelo con la historia). */
+export async function getTurnosPaciente(id: number) {
+  await connection();
+  return db
+    .select({ t: turnos, profesional: profesionales.nombre, sede: sedes.nombre })
+    .from(turnos)
+    .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
+    .innerJoin(sedes, eq(turnos.sedeId, sedes.id))
+    .where(eq(turnos.pacienteId, id))
+    .orderBy(desc(turnos.inicio))
+    .limit(8);
+}
+
+export async function getPagosPaciente(id: number) {
+  await connection();
+  return db.select().from(pagos).where(eq(pagos.pacienteId, id)).orderBy(desc(pagos.fecha)).limit(20);
 }
 
 /** Turnos de los últimos 14 días que llegaron (o están por atenderse) y todavía no tienen cobro. */

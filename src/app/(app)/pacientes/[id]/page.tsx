@@ -1,61 +1,103 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Activity, AlertTriangle, CalendarPlus, Droplet, HeartPulse, Lock, Pencil, Scale, ShieldAlert, ShieldCheck, Thermometer } from "lucide-react";
-import { getPaciente } from "@/lib/queries";
+import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAlert, Stethoscope } from "lucide-react";
+import { getPaciente, getPagosPaciente, getTurnosPaciente } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
-import { Avatar, Empty, EstadoBadge, LinkButton, StatCard } from "@/components/ui";
-import { Ticks, Wave } from "@/components/ui/charts";
+import { Avatar, Empty, EstadoBadge } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { accesoHC, auditarLectura, getHistoria, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "@/lib/hc";
+import { accesoHC, auditarLecturaDiferida, getHistoria, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "@/lib/hc";
 import { accesoEmergencia, crearEnmienda } from "@/lib/hc-actions";
 import { packsDePaciente, packsParaVender } from "@/lib/packs";
 import { venderPack } from "@/lib/packs-actions";
 import { PackProgreso } from "@/components/pack-progreso";
+import { ConsultaVista } from "@/components/consulta-vista";
 import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
+import { imc } from "@/lib/hc-plantilla";
 import { edad, fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
   const u = await requerir("pacientes");
   const verCaja = puede(u.rol, "caja");
+  const verPacks = puede(u.rol, "packs");
   const { id } = await params;
-  const data = await getPaciente(Number(id));
+  const pacienteId = Number(id);
+
+  // Todo lo que no depende de lo demás se pide a la vez: la pantalla espera a la consulta más lenta, no a la suma.
+  // La historia se adelanta sólo para roles que podrían verla; si no hay acceso, se descarta sin mostrarse.
+  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo] = await Promise.all([
+    getPaciente(pacienteId),
+    accesoHC(u, pacienteId),
+    puede(u.rol, "historia") ? getHistoria(pacienteId) : null,
+    getTurnosPaciente(pacienteId),
+    verCaja ? getPagosPaciente(pacienteId) : [],
+    verPacks ? packsDePaciente(pacienteId) : [],
+    verPacks && verCaja ? packsParaVender() : [],
+  ]);
   if (!data) notFound();
-  const { paciente: p, turnos, pagos } = data;
+  const { paciente: p } = data;
   const nombre = `${p.nombres} ${p.apellidos}`;
 
   // Paso 7: la HC sólo la ve el médico tratante, o quien declara un acceso de emergencia.
-  const acceso = await accesoHC(u, p.id);
   const verHistoria = acceso.ok;
-  const historia = acceso.ok ? await getHistoria(p.id) : [];
-  if (acceso.ok) await auditarLectura(u, p.id, acceso.via);
-  const verPacks = puede(u.rol, "packs");
-  const [susPacks, catalogo] = verPacks ? await Promise.all([packsDePaciente(p.id), puede(u.rol, "caja") ? packsParaVender() : []]) : [[], []];
+  const historia = acceso.ok ? (historiaPrevia ?? []) : [];
+  if (acceso.ok) await auditarLecturaDiferida(u, p.id, acceso.via);
 
-  // Series de signos vitales (de la más antigua a la más reciente)
-  const cronol = [...historia].reverse().map((h) => h.c);
-  const serie = <K extends keyof (typeof cronol)[number]>(k: K) => cronol.map((c) => Number(c[k])).filter((v) => Number.isFinite(v) && v > 0);
   const ultima = historia[0]?.c;
-  const pas = serie("presionSistolica");
-  const fc = serie("frecuenciaCardiaca");
-  const pesos = serie("peso");
-  const temps = serie("temperatura");
-  const imc = ultima?.peso && ultima?.talla ? Number(ultima.peso) / (ultima.talla / 100) ** 2 : null;
+  // Último valor conocido de cada signo (si la consulta de hoy no midió el peso, se muestra el de la anterior).
+  const ult = <K extends "presionSistolica" | "presionDiastolica" | "frecuenciaCardiaca" | "temperatura" | "saturacion" | "peso" | "talla">(k: K) => historia.find((h) => h.c[k])?.c[k] ?? null;
+  const pesoUlt = ult("peso");
+  const valorImc = imc(pesoUlt ? Number(pesoUlt) : null, ult("talla"));
   const deuda = pagos.filter((x) => x.estado === "pendiente").reduce((a, x) => a + Number(x.monto), 0);
+
+  // Problemas del paciente: diagnósticos distintos con su última fecha.
+  const problemas = new Map<string, { texto: string; veces: number; fecha: Date }>();
+  for (const { c } of historia) {
+    if (!c.diagnostico) continue;
+    const clave = c.codigoCie10 ?? c.diagnostico;
+    const previo = problemas.get(clave);
+    problemas.set(clave, { texto: `${c.codigoCie10 ? `${c.codigoCie10} · ` : ""}${c.diagnostico}`, veces: (previo?.veces ?? 0) + 1, fecha: previo?.fecha ?? c.fecha });
+  }
+
+  const sis = ult("presionSistolica");
+  const dia = ult("presionDiastolica");
+  const fc = ult("frecuenciaCardiaca");
+  const temp = ult("temperatura");
+  const sat = ult("saturacion");
+  const vitales: { k: string; v: string | null }[] = ultima
+    ? [
+        { k: "Presión arterial", v: sis || dia ? `${sis ?? "—"}/${dia ?? "—"} mmHg` : null },
+        { k: "Frec. cardíaca", v: fc ? `${fc} lpm` : null },
+        { k: "Temperatura", v: temp ? `${temp} °C` : null },
+        { k: "SpO₂", v: sat ? `${sat}%` : null },
+        { k: "Peso", v: pesoUlt ? `${pesoUlt} kg` : null },
+        { k: "IMC", v: valorImc ? `${valorImc.valor.toFixed(1)} · ${valorImc.categoria}` : null },
+      ].filter((x) => x.v)
+    : [];
 
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 space-y-8">
+      <div className="min-w-0 space-y-6">
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={nombre} size="lg" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-64 flex-1">
             <h1 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">{nombre}</h1>
             <p className="text-sm text-muted">
               {p.tipoDocumento} {p.documento} · {edad(p.fechaNacimiento) ?? "—"} años · {data.cobertura ?? "Particular"}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {puede(u.rol, "consultar") && verHistoria && (
+              <Link href={`/pacientes/${p.id}/consulta`} className="btn-primary">
+                <Stethoscope size={16} strokeWidth={1.8} /> Nueva consulta
+              </Link>
+            )}
+            {verHistoria && (
+              <Link href={`/pacientes/${p.id}/historia`} className="btn-accion" title="Documento completo de la historia clínica, listo para imprimir o guardar en PDF">
+                <Printer size={13} strokeWidth={1.8} /> Imprimir historia
+              </Link>
+            )}
             <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
               <Pencil size={13} strokeWidth={1.8} /> Editar
             </Link>
@@ -77,110 +119,80 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
 
         {verHistoria && (
           <>
-            <section className="space-y-4">
-              <h2 className="section-title">Signos vitales</h2>
-              {!ultima ? (
-                <Empty>Aún no hay consultas registradas.</Empty>
-              ) : (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <StatCard
-                    icon={Droplet}
-                    label="Presión arterial"
-                    value={`${ultima.presionSistolica ?? "—"}/${ultima.presionDiastolica ?? "—"} mmHg`}
-                    chart={<Ticks data={pas.slice(-12)} />}
-                    chip={ultima.presionSistolica ?? "—"}
-                    chipSub={`/${ultima.presionDiastolica ?? "—"}`}
-                  />
-                  <StatCard
-                    icon={HeartPulse}
-                    label="Frecuencia cardíaca"
-                    value={`${ultima.frecuenciaCardiaca ?? "—"} lpm`}
-                    tone="brand"
-                    chart={<Wave data={fc.length > 1 ? fc : [70, 90, 60, 95, 70]} className="h-full w-full" />}
-                    chip={ultima.frecuenciaCardiaca ?? "—"}
-                    chipSub="lpm"
-                  />
-                  <StatCard
-                    icon={Scale}
-                    label="Peso · IMC"
-                    value={`${ultima.peso ?? "—"} kg · ${imc ? imc.toFixed(1) : "—"}`}
-                    chart={<Wave data={pesos.length > 1 ? pesos : [1, 1]} className="h-full w-full" dot />}
-                    chip={ultima.talla ?? "—"}
-                    chipSub="cm"
-                  />
-                  <StatCard
-                    icon={Thermometer}
-                    label="Temperatura · SpO₂"
-                    value={`${ultima.temperatura ?? "—"} °C`}
-                    chart={<Wave data={temps.length > 1 ? temps : [1, 1]} className="h-full w-full" dot />}
-                    chip={ultima.saturacion ? `${ultima.saturacion}%` : "—"}
-                    chipSub="SpO₂"
-                    chipTone="brand"
-                  />
-                </div>
-              )}
-            </section>
-
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="section-title">Historia clínica</h2>
-                {puede(u.rol, "consultar") && <LinkButton href={`/pacientes/${p.id}/consulta`}>Nueva consulta</LinkButton>}
-              </div>
-              {historia.length === 0 && <Empty>Sin evoluciones registradas.</Empty>}
-              <ol className="relative space-y-4 border-l border-line pl-6">
-                {historia.map(({ c, profesional, registro, especialidad, integra, enmiendas }) => (
-                  <li key={c.id} id={`consulta-${c.id}`} className="relative scroll-mt-24">
-                    <span className="absolute -left-[31px] top-5 size-3 rounded-full bg-brand ring-4 ring-frame" />
-                    <article className="card p-5">
-                      <header className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="font-semibold">{c.motivo}</h3>
-                        <time className="text-xs text-muted">{fmtFechaHora(c.fecha)}</time>
-                      </header>
-                      <p className="text-xs text-muted">
-                        {profesional} · {especialidad}
-                      </p>
-                      <p
-                        className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${integra ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-danger"}`}
-                        title={c.huella ? `Huella SHA-256: ${c.huella}` : undefined}
-                      >
-                        {integra ? <ShieldCheck size={12} /> : <AlertTriangle size={12} />}
-                        {integra
-                          ? `Firmada por ${profesional}${registro ? ` (${registro})` : ""} · ${c.firmadaEn ? fmtFechaHora(c.firmadaEn) : ""}`
-                          : "¡Alterada! El contenido no coincide con la firma"}
-                      </p>
-                      {c.diagnostico && (
-                        <p className="mt-3 inline-flex items-center gap-2 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand">
-                          {c.codigoCie10 && <span className="font-bold">{c.codigoCie10}</span>} {c.diagnostico}
-                        </p>
-                      )}
-                      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                        {c.anamnesis && <Item t="Subjetivo (anamnesis)" v={c.anamnesis} />}
-                        {c.examenFisico && <Item t="Objetivo (examen físico)" v={c.examenFisico} />}
-                        {c.tratamiento && <Item t="Plan / indicaciones" v={c.tratamiento} />}
-                        {c.receta && <Item t="Receta" v={c.receta} />}
-                      </dl>
-                      {enmiendas.map(({ e, profesional: autor }) => (
-                        <div key={e.id} className="mt-3 rounded-xl border-l-4 border-amber-400 bg-amber-50/60 p-3 text-[13px]">
-                          <p className="text-xs font-semibold text-amber-800">
-                            Enmienda · {fmtFechaHora(e.fecha)} · {autor} — {e.motivo}
-                          </p>
-                          <p className="mt-1 whitespace-pre-line">{e.texto}</p>
+            {(vitales.length > 0 || problemas.size > 0 || p.antecedentes) && (
+              <section className="card space-y-4 p-5">
+                <h2 className="section-title">Resumen clínico</h2>
+                {problemas.size > 0 && (
+                  <div>
+                    <p className="label">Diagnósticos registrados</p>
+                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                      {[...problemas.values()].map((x) => (
+                        <li key={x.texto} className="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand" title={`Última vez: ${fmtFecha(x.fecha)}`}>
+                          {x.texto}
+                          {x.veces > 1 ? ` ×${x.veces}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {p.antecedentes && (
+                  <div>
+                    <p className="label">Antecedentes</p>
+                    <p className="mt-1 whitespace-pre-line text-[13.5px]">{p.antecedentes}</p>
+                  </div>
+                )}
+                {vitales.length > 0 && ultima && (
+                  <div>
+                    <p className="label">Últimos signos vitales registrados</p>
+                    <dl className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                      {vitales.map((x) => (
+                        <div key={x.k} className="rounded-xl bg-well px-3 py-2">
+                          <dt className="text-[11px] text-muted">{x.k}</dt>
+                          <dd className="text-[13px] font-semibold">{x.v}</dd>
                         </div>
                       ))}
-                      {u.profesionalId === c.profesionalId && (
-                        <details className="mt-3">
-                          <summary className="cursor-pointer text-xs font-semibold text-brand">Agregar enmienda</summary>
-                          <ActionForm action={crearEnmienda} className="mt-3 space-y-3">
-                            <input type="hidden" name="consultaId" value={c.id} />
-                            <input name="motivo" className="input" placeholder="Motivo (p. ej. dosis mal digitada)" required minLength={5} maxLength={200} />
-                            <textarea name="texto" className="input" placeholder="Corrección o información agregada" required minLength={5} />
-                            <SubmitButton>Firmar enmienda</SubmitButton>
-                          </ActionForm>
+                    </dl>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <section className="space-y-4">
+              <h2 className="section-title">Historia clínica</h2>
+              {historia.length === 0 && <Empty>Sin evoluciones registradas.</Empty>}
+              <ol className="space-y-4">
+                {historia.map((fila, i) => {
+                  const { c, profesional } = fila;
+                  const enmienda = u.profesionalId === c.profesionalId && (
+                    <details className="mt-4 print:hidden">
+                      <summary className="cursor-pointer text-xs font-semibold text-brand">Agregar enmienda</summary>
+                      <ActionForm action={crearEnmienda} className="mt-3 space-y-3">
+                        <input type="hidden" name="consultaId" value={c.id} />
+                        <input name="motivo" className="input" placeholder="Motivo (p. ej. dosis mal digitada)" required minLength={5} maxLength={200} />
+                        <textarea name="texto" className="input" placeholder="Corrección o información agregada" required minLength={5} />
+                        <SubmitButton>Firmar enmienda</SubmitButton>
+                      </ActionForm>
+                    </details>
+                  );
+                  // La consulta más reciente va abierta; las anteriores, plegadas en una línea.
+                  return (
+                    <li key={c.id} id={`consulta-${c.id}`} className="scroll-mt-24">
+                      {i === 0 ? (
+                        <ConsultaVista fila={fila}>{enmienda}</ConsultaVista>
+                      ) : (
+                        <details className="group">
+                          <summary className="card flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 transition hover:bg-white group-open:rounded-b-none">
+                            <span className="w-24 shrink-0 text-xs font-semibold tabular-nums text-muted">{fmtFecha(c.fecha)}</span>
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.motivo}</span>
+                            {c.diagnostico && <span className="max-w-xs truncate text-xs font-medium text-brand">{c.diagnostico}</span>}
+                            <span className="text-xs text-muted">{profesional}</span>
+                          </summary>
+                          <ConsultaVista fila={fila}>{enmienda}</ConsultaVista>
                         </details>
                       )}
-                    </article>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ol>
             </section>
           </>
@@ -232,12 +244,6 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             <Row k="Nacimiento" v={p.fechaNacimiento} />
             <Row k="Grupo sanguíneo" v={p.grupoSanguineo} />
             <Row k="N.º afiliado" v={p.numeroAfiliado} />
-            {verHistoria && p.antecedentes && (
-              <div className="rounded-xl bg-well p-3">
-                <p className="label">Antecedentes</p>
-                <p className="mt-1 text-[13px]">{p.antecedentes}</p>
-              </div>
-            )}
           </div>
         </section>
 
@@ -325,15 +331,6 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           </section>
         )}
       </aside>
-    </div>
-  );
-}
-
-function Item({ t, v }: { t: string; v: string }) {
-  return (
-    <div className="rounded-xl bg-well p-3">
-      <dt className="label">{t}</dt>
-      <dd className="mt-1 whitespace-pre-line text-[13px]">{v}</dd>
     </div>
   );
 }

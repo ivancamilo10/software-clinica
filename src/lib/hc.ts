@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
-import { and, asc, desc, eq, gt, inArray, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { after } from "next/server";
+import { and, asc, desc, eq, gt, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { puede, type Rol } from "./permisos";
 
@@ -23,17 +24,18 @@ export async function ipActual() {
 export async function auditar(
   quien: Quien | { nombre: string },
   accion: Accion,
-  datos: { pacienteId?: number; consultaId?: number; detalle?: string } = {},
+  datos: { pacienteId?: number; consultaId?: number; detalle?: string; ip?: string } = {},
 ) {
   const u = "id" in quien ? quien : null;
+  const { ip, ...resto } = datos;
   await db.insert(auditoria).values({
     usuarioId: u?.id ?? null,
     usuario: (u ? `${u.nombre}${u.usuario ? ` (${u.usuario})` : ""}` : quien.nombre).slice(0, 120),
     rol: u?.rol ?? null,
     accion,
-    ...datos,
+    ...resto,
     detalle: datos.detalle?.slice(0, 1000),
-    ip: await ipActual(),
+    ip: ip ?? (await ipActual()),
   });
 }
 
@@ -45,27 +47,31 @@ export async function auditar(
  */
 export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true; via: "tratante" } | { ok: true; via: "emergencia"; hasta: Date } | { ok: false; puedeSolicitar: boolean }> {
   if (!puede(u.rol, "historia")) return { ok: false, puedeSolicitar: false };
-  if (u.profesionalId) {
-    const [[turno], [consulta]] = await Promise.all([
-      db
-        .select({ id: turnos.id })
-        .from(turnos)
-        .where(and(eq(turnos.pacienteId, pacienteId), eq(turnos.profesionalId, u.profesionalId), ne(turnos.estado, "cancelado")))
-        .limit(1),
-      db
-        .select({ id: consultas.id })
-        .from(consultas)
-        .where(and(eq(consultas.pacienteId, pacienteId), eq(consultas.profesionalId, u.profesionalId)))
-        .limit(1),
-    ]);
-    if (turno || consulta) return { ok: true, via: "tratante" };
-  }
-  const [acc] = await db
-    .select({ hasta: accesosEmergencia.hasta })
-    .from(accesosEmergencia)
-    .where(and(eq(accesosEmergencia.usuarioId, u.id), eq(accesosEmergencia.pacienteId, pacienteId), gt(accesosEmergencia.hasta, new Date())))
-    .orderBy(desc(accesosEmergencia.hasta))
-    .limit(1);
+  // Las tres comprobaciones van en paralelo: una sola espera de red en lugar de dos seguidas.
+  const profesionalId = u.profesionalId;
+  const [turno, consulta, [acc]] = await Promise.all([
+    profesionalId
+      ? db
+          .select({ id: turnos.id })
+          .from(turnos)
+          .where(and(eq(turnos.pacienteId, pacienteId), eq(turnos.profesionalId, profesionalId), ne(turnos.estado, "cancelado")))
+          .limit(1)
+      : [],
+    profesionalId
+      ? db
+          .select({ id: consultas.id })
+          .from(consultas)
+          .where(and(eq(consultas.pacienteId, pacienteId), eq(consultas.profesionalId, profesionalId)))
+          .limit(1)
+      : [],
+    db
+      .select({ hasta: accesosEmergencia.hasta })
+      .from(accesosEmergencia)
+      .where(and(eq(accesosEmergencia.usuarioId, u.id), eq(accesosEmergencia.pacienteId, pacienteId), gt(accesosEmergencia.hasta, new Date())))
+      .orderBy(desc(accesosEmergencia.hasta))
+      .limit(1),
+  ]);
+  if (turno.length || consulta.length) return { ok: true, via: "tratante" };
   if (acc) return { ok: true, via: "emergencia", hasta: acc.hasta };
   return { ok: false, puedeSolicitar: true };
 }
@@ -80,7 +86,7 @@ export function pacienteAccesible(u: Quien, pacienteIdCol: AnyColumn | SQL): SQL
 }
 
 /** Registra "ver_hc" sin llenar el registro: una vez cada 10 minutos por usuario y paciente. */
-export async function auditarLectura(u: Quien, pacienteId: number, via: string) {
+export async function auditarLectura(u: Quien, pacienteId: number, via: string, ip?: string) {
   const [reciente] = await db
     .select({ id: auditoria.id })
     .from(auditoria)
@@ -93,12 +99,58 @@ export async function auditarLectura(u: Quien, pacienteId: number, via: string) 
       ),
     )
     .limit(1);
-  if (!reciente) await auditar(u, "ver_hc", { pacienteId, detalle: via === "emergencia" ? "Acceso de emergencia" : "Médico tratante" });
+  if (!reciente) await auditar(u, "ver_hc", { pacienteId, ip, detalle: via === "emergencia" ? "Acceso de emergencia" : "Médico tratante" });
+}
+
+/**
+ * Registra la lectura de la HC sin retrasar la página: se ejecuta cuando la respuesta ya salió (after).
+ * La IP se resuelve antes porque dentro de after() ya no se puede leer la petición.
+ */
+export async function auditarLecturaDiferida(u: Quien, pacienteId: number, via: string) {
+  const ip = await ipActual();
+  after(() => auditarLectura(u, pacienteId, via, ip).catch((e) => console.error("No se pudo auditar la lectura de la HC", e)));
+}
+
+/** Última consulta firmada del paciente (resumen para el médico antes de atender). */
+export async function getUltimaConsulta(pacienteId: number) {
+  const [fila] = await db
+    .select({
+      fecha: consultas.fecha,
+      motivo: consultas.motivo,
+      diagnostico: consultas.diagnostico,
+      codigoCie10: consultas.codigoCie10,
+      tratamiento: consultas.tratamiento,
+      receta: consultas.receta,
+      control: consultas.control,
+      profesional: profesionales.nombre,
+    })
+    .from(consultas)
+    .innerJoin(profesionales, eq(consultas.profesionalId, profesionales.id))
+    .where(eq(consultas.pacienteId, pacienteId))
+    .orderBy(desc(consultas.fecha))
+    .limit(1);
+  return fila ?? null;
 }
 
 /** Historia clínica del paciente: consultas con su verificación de integridad y sus enmiendas. */
 export async function getHistoria(pacienteId: number) {
-  const filas = await db
+  // Consultas y enmiendas se piden a la vez (la base une por paciente, no por una lista de ids).
+  const [filas, enms] = await Promise.all([getConsultasConIntegridad(pacienteId), getEnmiendasDePaciente(pacienteId)]);
+  return filas.map((f) => ({ ...f, enmiendas: enms.filter((x) => x.e.consultaId === f.c.id) }));
+}
+
+function getEnmiendasDePaciente(pacienteId: number) {
+  return db
+    .select({ e: enmiendas, profesional: profesionales.nombre })
+    .from(enmiendas)
+    .innerJoin(consultas, eq(enmiendas.consultaId, consultas.id))
+    .innerJoin(profesionales, eq(enmiendas.profesionalId, profesionales.id))
+    .where(eq(consultas.pacienteId, pacienteId))
+    .orderBy(asc(enmiendas.fecha));
+}
+
+function getConsultasConIntegridad(pacienteId: number) {
+  return db
     .select({
       c: consultas,
       profesional: profesionales.nombre,
@@ -112,16 +164,6 @@ export async function getHistoria(pacienteId: number) {
     .innerJoin(especialidades, eq(profesionales.especialidadId, especialidades.id))
     .where(eq(consultas.pacienteId, pacienteId))
     .orderBy(desc(consultas.fecha));
-  const ids = filas.map((f) => f.c.id);
-  const enms = ids.length
-    ? await db
-        .select({ e: enmiendas, profesional: profesionales.nombre })
-        .from(enmiendas)
-        .innerJoin(profesionales, eq(enmiendas.profesionalId, profesionales.id))
-        .where(inArray(enmiendas.consultaId, ids))
-        .orderBy(asc(enmiendas.fecha))
-    : [];
-  return filas.map((f) => ({ ...f, enmiendas: enms.filter((x) => x.e.consultaId === f.c.id) }));
 }
 
 /* ───────────── Pantalla de auditoría ───────────── */

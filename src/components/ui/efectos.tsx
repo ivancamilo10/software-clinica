@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
  * Ambos se apagan con "reducir movimiento" del sistema.
  */
 
-export function Spotlight({ children, className = "", color = "rgb(11 99 246 / 0.08)" }: { children: React.ReactNode; className?: string; color?: string }) {
+export function Spotlight({ children, className = "", color = "rgb(152 105 15 / 0.1)" }: { children: React.ReactNode; className?: string; color?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div

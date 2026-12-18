@@ -14,7 +14,7 @@ export function UserMenu({ nombre, rol }: { nombre: string; rol: Rol }) {
   return (
     <details className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl py-1 pl-1 pr-1 transition hover:bg-white hover:shadow-[var(--shadow-soft)] sm:pr-3 [&::-webkit-details-marker]:hidden">
-        <span className="grid size-9 place-items-center rounded-[10px] bg-gradient-to-br from-brand to-sky-400 text-sm font-bold text-white shadow-[var(--shadow-brand)]">
+        <span className="grid size-9 place-items-center rounded-[10px] bg-gradient-to-br from-brand to-[#d9ab3c] text-sm font-bold text-white shadow-[var(--shadow-brand)]">
           {iniciales}
         </span>
         <span className="hidden text-left sm:block">

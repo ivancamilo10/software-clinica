@@ -22,7 +22,7 @@ export function LoginVitrina() {
           {turnos.map((t) => (
             <li key={t.hora} className="flex items-center gap-3 rounded-xl bg-white/70 p-2.5">
               <span className="w-12 text-sm font-semibold">{t.hora}</span>
-              <span className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-50 to-[#c9dbff] text-xs font-bold text-brand">
+              <span className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-50 to-[#ecd9a3] text-xs font-bold text-brand">
                 {t.nombre
                   .split(" ")
                   .map((p) => p[0])

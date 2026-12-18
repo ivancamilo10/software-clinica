@@ -31,7 +31,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-screen bg-frame">
       {/* Riel lateral a toda la altura */}
       {/* Menú lateral a toda la altura: nombre junto a cada icono y desplazamiento propio si no cabe */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-white/40 shadow-[1px_0_0_rgb(16_24_40/0.06)] sm:flex print:!hidden">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-white/40 shadow-[1px_0_0_rgb(16_24_40/0.06)] sm:flex print:!hidden">
         <Link href="/" className="flex shrink-0 items-center justify-center px-5 pb-3 pt-5" aria-label="Dra. Angélica Gnecco, inicio">
           <Image src="/logo.png" alt="Dra. Angélica Gnecco · Centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-44" />
         </Link>

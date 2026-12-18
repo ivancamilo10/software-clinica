@@ -32,7 +32,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
       </form>
 
       <div className="card p-2">
-        <div className="hidden grid-cols-[2fr_1fr_0.6fr_1fr_1fr_auto] gap-4 px-4 py-2 text-xs font-medium text-muted md:grid">
+        <div className="hidden grid-cols-[2fr_1fr_0.6fr_1fr_1fr_auto] gap-4 px-4 py-2 text-xs font-medium text-muted xl:grid">
           <span>Paciente</span>
           <span>Documento</span>
           <span>Edad</span>
@@ -42,7 +42,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
         </div>
         {lista.length === 0 && <Empty>No se encontraron pacientes{q && ` para "${q}"`}.</Empty>}
         {lista.map((p) => (
-          <div key={p.id} className="fila md:grid-cols-[2fr_1fr_0.6fr_1fr_1fr_auto]">
+          <div key={p.id} className="fila xl:grid-cols-[2fr_1fr_0.6fr_1fr_1fr_auto]">
             <Link href={`/pacientes/${p.id}`} className="flex min-w-0 items-center gap-3 hover:text-brand">
               <Avatar name={p.nombre} size="sm" />
               <span className="min-w-0">

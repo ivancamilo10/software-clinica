@@ -84,7 +84,7 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
     .join("")
     .toUpperCase();
   // tono estable según el nombre
-  const hues = ["from-sky-200 to-blue-300", "from-rose-200 to-red-300", "from-slate-200 to-slate-300", "from-indigo-200 to-blue-300", "from-teal-200 to-cyan-300"];
+  const hues = ["from-amber-200 to-yellow-300", "from-rose-200 to-orange-300", "from-stone-200 to-stone-300", "from-yellow-200 to-amber-300", "from-orange-100 to-amber-200"];
   const hue = hues[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % hues.length];
   const dim = size === "sm" ? "size-8 text-[11px]" : size === "lg" ? "size-16 text-lg" : "size-10 text-xs";
   return (

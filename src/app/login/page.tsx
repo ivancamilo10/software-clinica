@@ -52,7 +52,7 @@ async function Formulario({
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <div className="grid min-h-screen bg-gradient-to-br from-[#e4edff] to-[#c9dbff] lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
+    <div className="grid min-h-screen bg-gradient-to-br from-[#f8f1e1] to-[#e7cf93] lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
       {/* Panel de marca */}
       <section className="relative flex flex-col gap-6 px-8 pb-4 pt-8 sm:px-12 lg:pb-12 lg:pt-12">
         <Image src="/logo.png" alt="Dra. Angélica Gnecco · Centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-56 rounded-3xl bg-white p-4 shadow-[var(--shadow-soft)]" />

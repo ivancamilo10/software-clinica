@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, CalendarDays, CalendarClock, Users, FileHeart, Stethoscope, Wallet, Receipt, UserCog, ShieldCheck, FileText, HandCoins, BellRing, Layers, Building2 } from "lucide-react";
+import { LayoutGrid, CalendarDays, CalendarClock, Users, FileHeart, Stethoscope, Wallet, Receipt, UserCog, ShieldCheck, FileText, HandCoins, BellRing, Layers, Building2, FileSignature, MessageCircle } from "lucide-react";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú agrupado por área de trabajo, con el nombre siempre visible junto al icono. */
@@ -12,6 +12,7 @@ const grupos = [
     items: [
       { href: "/", label: "Panel", icon: LayoutGrid, permiso: "panel" },
       { href: "/agenda", label: "Agenda", icon: CalendarDays, permiso: "agenda" },
+      { href: "/chat", label: "Chat de WhatsApp", icon: MessageCircle, permiso: "chat" },
       { href: "/disponibilidad", label: "Disponibilidad", icon: CalendarClock, permiso: "disponibilidad" },
       { href: "/recordatorios", label: "Recordatorios y portal", icon: BellRing, permiso: "recordatorios" },
     ],
@@ -39,6 +40,7 @@ const grupos = [
       { href: "/profesionales", label: "Profesionales", icon: Stethoscope, permiso: "profesionales" },
       { href: "/usuarios", label: "Usuarios", icon: UserCog, permiso: "usuarios" },
       { href: "/organizacion", label: "Organización y sedes", icon: Building2, permiso: "organizacion" },
+      { href: "/consentimientos", label: "Consentimientos", icon: FileSignature, permiso: "plantillas" },
       { href: "/auditoria", label: "Auditoría", icon: ShieldCheck, permiso: "auditoria" },
     ],
   },

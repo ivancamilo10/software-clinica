@@ -22,6 +22,10 @@ const MATRIZ = {
   editarPaciente: ["admin", "recepcion", "medico"],
   historia: ["admin", "medico"], // pedir acceso a la HC: el médico tratante entra directo; el resto, por emergencia
   auditoria: ["admin"], // registro de auditoría e integridad de la HC
+  chat: ["admin", "recepcion"], // bandeja de WhatsApp: responder a los pacientes
+  revisionChat: ["admin"], // leer todas las conversaciones y evaluar a las asesoras
+  consentimientos: ["admin", "medico", "recepcion"], // firmar y consultar consentimientos de un paciente (no contienen datos clínicos)
+  plantillas: ["admin"], // redactar los textos de consentimiento
   consultar: ["medico"], // escribir evoluciones (sólo el médico, con su nombre)
   caja: ["admin", "recepcion", "contador"],
   packs: ["admin", "recepcion", "contador"], // paquetes de sesiones: vender, agendar en serie, seguimiento

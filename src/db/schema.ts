@@ -489,6 +489,102 @@ export const consentimientos = pgTable(
   (t) => [index("consentimientos_paciente_idx").on(t.pacienteId, t.tipo), index("consentimientos_ip_fecha_idx").on(t.ip, t.fecha)],
 );
 
+/**
+ * Textos de consentimiento que la institución firma con sus pacientes. Al editar uno sube su versión;
+ * los documentos ya firmados conservan el texto exacto que se firmó (ver consentimientosFirmados).
+ */
+export const plantillasConsentimiento = pgTable("plantillas_consentimiento", {
+  id: serial("id").primaryKey(),
+  tipo: varchar("tipo", { length: 20 }).notNull(), // datos | atencion | procedimiento
+  nombre: varchar("nombre", { length: 120 }).notNull(),
+  // Admite {{paciente}}, {{documento}}, {{clinica}}, {{procedimiento}} y {{fecha}}.
+  texto: text("texto").notNull(),
+  version: integer("version").notNull().default(1),
+  activa: boolean("activa").notNull().default(true),
+  actualizadaEn: timestamp("actualizada_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Consentimiento informado firmado en pantalla. Es un documento: guarda el texto firmado, quién firmó
+ * (el paciente o su representante), la firma manuscrita y una huella SHA-256 de todo lo anterior.
+ * La base no admite modificarlo.
+ */
+export const consentimientosFirmados = pgTable(
+  "consentimientos_firmados",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    plantillaId: integer("plantilla_id").references(() => plantillasConsentimiento.id, { onDelete: "set null" }),
+    tipo: varchar("tipo", { length: 20 }).notNull(),
+    titulo: varchar("titulo", { length: 120 }).notNull(),
+    version: integer("version").notNull(),
+    texto: text("texto").notNull(), // copia exacta de lo que se firmó
+    procedimiento: varchar("procedimiento", { length: 200 }),
+    decision: varchar("decision", { length: 10 }).notNull(), // acepta | rechaza (disentimiento)
+    firmanteNombre: varchar("firmante_nombre", { length: 120 }).notNull(),
+    firmanteDocumento: varchar("firmante_documento", { length: 30 }).notNull(),
+    firmanteRelacion: varchar("firmante_relacion", { length: 20 }).notNull(), // paciente | representante
+    parentesco: varchar("parentesco", { length: 60 }),
+    firma: text("firma").notNull(), // imagen PNG en data URL
+    registradoPor: integer("registrado_por").references(() => usuarios.id),
+    profesionalId: integer("profesional_id").references(() => profesionales.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+    ip: varchar("ip", { length: 64 }),
+    huella: varchar("huella", { length: 64 }).notNull(),
+  },
+  (t) => [index("consent_firmados_paciente_idx").on(t.pacienteId, t.fecha)],
+);
+
+/** Conversación de WhatsApp con un número. Una por teléfono; la asesora que la toma queda como responsable. */
+export const waConversaciones = pgTable(
+  "wa_conversaciones",
+  {
+    id: serial("id").primaryKey(),
+    telefono: varchar("telefono", { length: 20 }).notNull().unique(), // sólo dígitos con indicativo, ej. 573001234567
+    nombre: varchar("nombre", { length: 120 }), // nombre del perfil de WhatsApp
+    pacienteId: integer("paciente_id").references(() => pacientes.id, { onDelete: "set null" }),
+    asesoraId: integer("asesora_id").references(() => usuarios.id),
+    estado: varchar("estado", { length: 10 }).notNull().default("abierta"), // abierta | cerrada
+    noLeidos: integer("no_leidos").notNull().default(0),
+    ultimoMensajeEn: timestamp("ultimo_mensaje_en", { withTimezone: true }).notNull().defaultNow(),
+    ultimoTexto: varchar("ultimo_texto", { length: 160 }),
+  },
+  (t) => [index("wa_conv_estado_idx").on(t.estado, t.ultimoMensajeEn)],
+);
+
+/**
+ * Cada mensaje queda registrado con quién lo envió (paciente, asesora o respuesta automática).
+ * No se puede borrar ni cambiar el texto: es la evidencia con la que el administrador revisa a las asesoras.
+ */
+export const waMensajes = pgTable(
+  "wa_mensajes",
+  {
+    id: serial("id").primaryKey(),
+    conversacionId: integer("conversacion_id")
+      .notNull()
+      .references(() => waConversaciones.id, { onDelete: "cascade" }),
+    direccion: varchar("direccion", { length: 8 }).notNull(), // entrante | saliente
+    origen: varchar("origen", { length: 10 }).notNull(), // paciente | asesora | bot
+    usuarioId: integer("usuario_id").references(() => usuarios.id), // asesora que escribió
+    texto: text("texto").notNull(),
+    waId: varchar("wa_id", { length: 100 }).unique(), // id del mensaje en WhatsApp (evita duplicados)
+    estado: varchar("estado", { length: 12 }).notNull().default("enviado"), // simulado | enviado | entregado | leido | fallido
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("wa_msj_conv_idx").on(t.conversacionId, t.fecha)],
+);
+
+/** Respuestas automáticas: si el mensaje contiene alguna palabra clave, se contesta con el texto. */
+export const waReglas = pgTable("wa_reglas", {
+  id: serial("id").primaryKey(),
+  nombre: varchar("nombre", { length: 80 }).notNull(),
+  palabras: text("palabras").notNull(), // separadas por coma
+  respuesta: text("respuesta").notNull(),
+  activa: boolean("activa").notNull().default(true),
+});
+
 export const estadoRecordatorio = pgEnum("estado_recordatorio", ["pendiente", "enviado", "fallido", "cancelado"]);
 
 /** Cola de mensajes: se programan al dar el turno y un proceso periódico los envía. */

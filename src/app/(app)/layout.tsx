@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Bell } from "lucide-react";
@@ -31,13 +32,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       {/* Riel lateral a toda la altura */}
       {/* Menú lateral a toda la altura: nombre junto a cada icono y desplazamiento propio si no cabe */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-white/40 shadow-[1px_0_0_rgb(16_24_40/0.06)] sm:flex print:!hidden">
-        <Link href="/" className="flex shrink-0 items-center gap-3 px-5 pb-4 pt-6" aria-label="Clínica+ inicio">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-card text-lg font-extrabold tracking-tight shadow-[var(--shadow-soft)]">
-            C<span className="-mt-2.5 text-xs text-brand">+</span>
-          </span>
-          <span className="text-[17px] font-bold tracking-[-0.03em]">
-            Clínica<span className="text-brand">+</span>
-          </span>
+        <Link href="/" className="flex shrink-0 items-center justify-center px-5 pb-3 pt-5" aria-label="Dra. Angélica Gnecco, inicio">
+          <Image src="/logo.png" alt="Dra. Angélica Gnecco · Centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-44" />
         </Link>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 [scrollbar-width:thin]">
           <Suspense fallback={null}>
@@ -48,8 +44,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-4 bg-frame/80 px-4 py-4 backdrop-blur-xl backdrop-saturate-150 sm:px-8 lg:px-10 print:hidden">
-          <Link href="/" className="flex size-10 items-center justify-center rounded-xl bg-card text-lg font-extrabold shadow-[var(--shadow-soft)] sm:hidden" aria-label="Inicio">
-            C<span className="-mt-2 text-xs text-brand">+</span>
+          <Link href="/" className="flex size-10 items-center justify-center rounded-xl bg-white p-1 shadow-[var(--shadow-soft)] sm:hidden" aria-label="Inicio">
+            <Image src="/monograma.png" alt="" width={160} height={137} className="h-auto w-full" />
           </Link>
           <BusquedaRapida />
           <div className="ml-auto flex items-center gap-3">

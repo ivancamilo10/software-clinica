@@ -56,7 +56,9 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
       </div>
 
       <header className="border-b-2 border-ink pb-3">
-        <p className="text-lg font-bold tracking-tight">{org?.nombre ?? "Clínica"}</p>
+        {/* eslint-disable-next-line @next/next/no-img-element -- logo estático para impresión */}
+        <img src="/logo.png" alt="" className="mb-2 h-16 w-auto" />
+        <p className="text-lg font-bold tracking-tight">{org?.nombre ?? "Dra. Angélica Gnecco"}</p>
         <p className="text-xs text-muted">{[org?.nit && `NIT ${org.nit}`, org?.codigoPrestador && `Cód. prestador ${org.codigoPrestador}`, org?.direccion, org?.telefono].filter(Boolean).join(" · ")}</p>
         <h1 className="mt-3 text-2xl font-bold tracking-tight">Historia clínica</h1>
         <p className="text-xs text-muted">Impresa el {fmtFechaHora(new Date())} por {u.nombre}</p>

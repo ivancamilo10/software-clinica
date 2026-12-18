@@ -8,8 +8,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Clínica+", template: "%s · Clínica+" },
-  description: "Software de gestión para clínicas y consultorios: agenda, pacientes, historias clínicas y caja.",
+  title: { default: "Dra. Angélica Gnecco", template: "%s · Dra. Angélica Gnecco" },
+  description: "Gestión del centro de medicina estética, dermatología y láser: agenda, pacientes, historias clínicas y caja.",
+  icons: { icon: "/monograma.png" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

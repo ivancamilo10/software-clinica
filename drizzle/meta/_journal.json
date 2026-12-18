@@ -113,6 +113,20 @@
       "when": 1797601429039,
       "tag": "0015_hc_estructurada",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797622761554,
+      "tag": "0016_consentimiento_informado",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797623730789,
+      "tag": "0017_whatsapp_chat",
+      "breakpoints": true
     }
   ]
 }

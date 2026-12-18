@@ -15,6 +15,7 @@ import { ConsultaVista } from "@/components/consulta-vista";
 import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
 import { imc } from "@/lib/hc-plantilla";
+import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
 import { edad, fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
@@ -26,7 +27,8 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
 
   // Todo lo que no depende de lo demás se pide a la vez: la pantalla espera a la consulta más lenta, no a la suma.
   // La historia se adelanta sólo para roles que podrían verla; si no hay acceso, se descarta sin mostrarse.
-  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo] = await Promise.all([
+  const verConsent = puede(u.rol, "consentimientos");
+  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     puede(u.rol, "historia") ? getHistoria(pacienteId) : null,
@@ -34,6 +36,8 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
     verCaja ? getPagosPaciente(pacienteId) : [],
     verPacks ? packsDePaciente(pacienteId) : [],
     verPacks && verCaja ? packsParaVender() : [],
+    verConsent ? getConsentimientosPaciente(pacienteId) : [],
+    verConsent ? tieneAutorizacionDatos(pacienteId) : true,
   ]);
   if (!data) notFound();
   const { paciente: p } = data;
@@ -246,6 +250,35 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             <Row k="N.º afiliado" v={p.numeroAfiliado} />
           </div>
         </section>
+
+        {verConsent && (
+          <section className="space-y-4">
+            <h2 className="section-title">Consentimientos</h2>
+            <div className="card space-y-2 p-3 text-sm">
+              {!autorizaDatos && (
+                <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                  <AlertTriangle size={14} className="mt-0.5 shrink-0" /> Falta la autorización de tratamiento de datos personales.
+                </p>
+              )}
+              {firmados.length === 0 && <Empty>Sin consentimientos firmados.</Empty>}
+              {firmados.map((c) => (
+                <Link key={c.id} href={`/pacientes/${p.id}/consentimiento/${c.id}`} className="flex items-center gap-2 rounded-lg bg-well/60 p-2.5 transition hover:bg-well">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold">{c.titulo}</span>
+                    <span className="block truncate text-[11px] text-muted">
+                      {fmtFecha(c.fecha)}
+                      {c.procedimiento ? ` · ${c.procedimiento}` : ""}
+                    </span>
+                  </span>
+                  <span className={`pill text-[10px] ${c.decision === "acepta" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-danger"}`}>{c.decision === "acepta" ? "Acepta" : "No acepta"}</span>
+                </Link>
+              ))}
+              <Link href={`/pacientes/${p.id}/consentimiento`} className="btn-ghost w-full justify-center text-xs">
+                Firmar consentimiento
+              </Link>
+            </div>
+          </section>
+        )}
 
         <section className="space-y-4">
           <h2 className="section-title">Turnos</h2>

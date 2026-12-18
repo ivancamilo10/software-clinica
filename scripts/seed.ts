@@ -81,7 +81,7 @@ async function sembrarUsuarios() {
 
 /** Organización y sedes. La migración ya creó "Sede principal"; aquí se le da nombre real y se agrega otra. */
 async function sembrarSedes() {
-  await db.update(organizacion).set({ nombre: "Clínica+ Salud", nit: "900.123.456-7", telefono: "+57 601 555 0100" });
+  await db.update(organizacion).set({ nombre: "Dra. Angélica Gnecco", nit: "900.123.456-7", telefono: "+57 601 555 0100" });
   await db.update(sedes).set({ nombre: "Sede Centro", direccion: "Cra. 7 # 32-16, Bogotá" }).where(eq(sedes.nombre, "Sede principal"));
   const [norte] = await db.insert(sedes).values({ nombre: "Sede Norte", direccion: "Calle 127 # 15-30, Bogotá" }).onConflictDoNothing().returning();
   const [centro] = await db.select().from(sedes).where(eq(sedes.nombre, "Sede Centro"));

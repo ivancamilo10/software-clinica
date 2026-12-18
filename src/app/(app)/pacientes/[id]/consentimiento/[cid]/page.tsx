@@ -1,0 +1,68 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { AlertTriangle, ArrowLeft, ShieldCheck } from "lucide-react";
+import { db, schema } from "@/db";
+import { requerir } from "@/lib/auth";
+import { getConsentimiento } from "@/lib/consentimientos";
+import { fmtFechaHora } from "@/lib/fechas";
+import { BotonImprimir } from "@/components/boton-imprimir";
+
+export const metadata: Metadata = { title: "Consentimiento firmado" };
+
+export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/pacientes/[id]/consentimiento/[cid]">) {
+  await requerir("consentimientos");
+  const { id, cid } = await params;
+  const [c, [org]] = await Promise.all([getConsentimiento(Number(cid), Number(id)), db.select().from(schema.organizacion).limit(1)]);
+  if (!c) notFound();
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 print:max-w-none">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <Link href={`/pacientes/${c.pacienteId}`} className="btn-ghost">
+          <ArrowLeft size={15} /> Volver a la ficha
+        </Link>
+        <BotonImprimir />
+      </div>
+
+      <header className="border-b-2 border-ink pb-3">
+        {/* eslint-disable-next-line @next/next/no-img-element -- logo estático para impresión */}
+        <img src="/logo.png" alt="" className="mb-2 h-16 w-auto" />
+        <p className="text-lg font-bold tracking-tight">{org?.nombre ?? "Dra. Angélica Gnecco"}</p>
+        <p className="text-xs text-muted">{[org?.nit && `NIT ${org.nit}`, org?.direccion, org?.telefono].filter(Boolean).join(" · ")}</p>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight">{c.titulo}</h1>
+        <p className="text-xs text-muted">
+          Versión {c.version} · {fmtFechaHora(c.fecha)}
+        </p>
+      </header>
+
+      <p
+        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold print:border ${c.decision === "acepta" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-danger"}`}
+      >
+        {c.decision === "acepta" ? "El paciente ACEPTA" : "El paciente NO ACEPTA (disentimiento)"}
+        {c.procedimiento && ` · ${c.procedimiento}`}
+      </p>
+
+      <article className="whitespace-pre-line text-[14px] leading-relaxed">{c.texto}</article>
+
+      <section className="break-inside-avoid space-y-3 border-t border-line pt-4">
+        {/* eslint-disable-next-line @next/next/no-img-element -- imagen de firma en data URL, no hay nada que optimizar */}
+        <img src={c.firma} alt={`Firma de ${c.firmanteNombre}`} className="h-28 w-auto max-w-full rounded-lg border border-line bg-white" />
+        <p className="text-sm">
+          <span className="font-semibold">{c.firmanteNombre}</span> · documento {c.firmanteDocumento}
+          <br />
+          <span className="text-muted">{c.firmanteRelacion === "paciente" ? "Firma el paciente" : `Firma como representante (${c.parentesco})`}</span>
+        </p>
+      </section>
+
+      <footer className="space-y-1 border-t border-line pt-3 text-[11px] text-muted">
+        <p className={`flex items-center gap-1.5 font-semibold ${c.integro ? "text-emerald-700" : "text-danger"}`}>
+          {c.integro ? <ShieldCheck size={12} /> : <AlertTriangle size={12} />}
+          {c.integro ? "Documento íntegro: la huella coincide con su contenido." : "¡Alterado! La huella no coincide con el contenido del documento."}
+        </p>
+        <p className="break-all">Huella SHA-256: {c.huella}</p>
+        <p>Registrado por {c.registradoPor ?? "—"}{c.ip ? ` · IP ${c.ip}` : ""}</p>
+      </footer>
+    </div>
+  );
+}

@@ -9,7 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
  *   npx playwright show-report  → informe HTML del último run
  */
 const PUERTO = 3200;
-const env = { PGLITE_DIR: "./.data/e2e", DATABASE_URL: "", APP_URL: `http://localhost:${PUERTO}` };
+const env = { PGLITE_DIR: "./.data/e2e", DATABASE_URL: "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e" };
 
 export default defineConfig({
   testDir: "./e2e",

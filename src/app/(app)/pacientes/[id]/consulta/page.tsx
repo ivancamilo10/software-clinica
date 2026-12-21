@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { forbidden, notFound } from "next/navigation";
+import { getConsentimientosPaciente } from "@/lib/consentimientos";
 import type { Metadata } from "next";
 import { AlertTriangle, History } from "lucide-react";
 import { accesoHC, auditar, getUltimaConsulta } from "@/lib/hc";
@@ -15,7 +17,14 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
   const turnoId = typeof sp.turno === "string" ? Number(sp.turno) || undefined : undefined;
   const pacienteId = Number(id);
   // Todo en paralelo: una sola espera de red en lugar de cuatro seguidas.
-  const [data, acceso, turno, ultima] = await Promise.all([getPaciente(pacienteId), accesoHC(u, pacienteId), turnoId ? getTurno(turnoId) : null, getUltimaConsulta(pacienteId)]);
+  const [data, acceso, turno, ultima, consentimientos] = await Promise.all([
+    getPaciente(pacienteId),
+    accesoHC(u, pacienteId),
+    turnoId ? getTurno(turnoId) : null,
+    getUltimaConsulta(pacienteId),
+    getConsentimientosPaciente(pacienteId),
+  ]);
+  const conConsentimiento = consentimientos.some((c) => (c.tipo === "atencion" || c.tipo === "procedimiento") && c.decision === "acepta" && !c.revocadoEn);
   if (!data) notFound();
   if (!acceso.ok) {
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó registrar una consulta sin ser tratante" });
@@ -37,6 +46,14 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
             {[`${p.tipoDocumento} ${p.documento}`, años != null && `${años} años`, p.sexo && (p.sexo === "F" ? "Femenino" : p.sexo === "M" ? "Masculino" : "Otro"), p.grupoSanguineo && `RH ${p.grupoSanguineo}`, data.cobertura ?? "Particular"].filter(Boolean).join(" · ")}
           </p>
         </div>
+        {!conConsentimiento && (
+          <p className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+            <AlertTriangle size={16} /> Sin consentimiento informado vigente. No registres procedimientos sin él.
+            <Link href={`/pacientes/${p.id}/consentimiento`} className="underline">
+              Firmar ahora
+            </Link>
+          </p>
+        )}
         {p.alergias && (
           <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">
             <AlertTriangle size={16} /> Alergias: {p.alergias}

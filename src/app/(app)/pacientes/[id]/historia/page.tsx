@@ -8,7 +8,8 @@ import { accesoHC, auditar, auditarLecturaDiferida, getHistoria } from "@/lib/hc
 import { getPaciente } from "@/lib/queries";
 import { edad, fmtFecha, fmtFechaHora } from "@/lib/fechas";
 import { ConsultaVista } from "@/components/consulta-vista";
-import { BotonImprimir } from "@/components/boton-imprimir";
+import { BotonImprimirHistoria } from "@/components/boton-imprimir-historia";
+import { getConsentimientosPaciente } from "@/lib/consentimientos";
 
 export const metadata: Metadata = { title: "Historia clínica" };
 
@@ -20,11 +21,12 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
   const u = await requerir("pacientes");
   const { id } = await params;
   const pacienteId = Number(id);
-  const [data, acceso, historia, [org]] = await Promise.all([
+  const [data, acceso, historia, [org], consentimientos] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     getHistoria(pacienteId),
     db.select().from(schema.organizacion).limit(1),
+    getConsentimientosPaciente(pacienteId),
   ]);
   if (!data) notFound();
   if (!acceso.ok) {
@@ -52,7 +54,7 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
         <Link href={`/pacientes/${p.id}`} className="btn-ghost">
           <ArrowLeft size={15} /> Volver a la ficha
         </Link>
-        <BotonImprimir />
+        <BotonImprimirHistoria pacienteId={p.id} />
       </div>
 
       <header className="border-b-2 border-ink pb-3">
@@ -95,6 +97,20 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
           <ConsultaVista key={fila.c.id} fila={fila} />
         ))}
       </section>
+
+      {consentimientos.length > 0 && (
+        <section className="break-inside-avoid">
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">Consentimientos ({consentimientos.length})</h2>
+          <ul className="space-y-1 text-[13px]">
+            {consentimientos.map((c) => (
+              <li key={c.id}>
+                {fmtFechaHora(c.fecha)} · {c.titulo}
+                {c.procedimiento && ` (${c.procedimiento})`} · {c.revocadoEn ? `revocado el ${fmtFecha(c.revocadoEn)}` : c.decision === "acepta" ? "aceptado" : "no aceptado"} · firmó {c.firmante}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <footer className="border-t border-line pt-3 text-[11px] text-muted">
         Documento confidencial (Ley 23 de 1981, Resolución 1995 de 1999). Cada evolución está firmada digitalmente; la huella SHA-256 permite verificar que su contenido no fue alterado.

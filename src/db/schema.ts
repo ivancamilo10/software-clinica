@@ -538,6 +538,22 @@ export const consentimientosFirmados = pgTable(
 );
 
 /**
+ * Revocatoria de un consentimiento (el paciente puede retirarlo cuando quiera). No se toca el documento
+ * firmado: se anexa este registro, también inmodificable, con quién la recibió y cuándo.
+ */
+export const consentimientoRevocatorias = pgTable("consentimiento_revocatorias", {
+  id: serial("id").primaryKey(),
+  consentimientoId: integer("consentimiento_id")
+    .notNull()
+    .unique()
+    .references(() => consentimientosFirmados.id),
+  solicitante: varchar("solicitante", { length: 120 }).notNull(), // paciente o representante que la pide
+  motivo: text("motivo"),
+  registradoPor: integer("registrado_por").references(() => usuarios.id),
+  fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Fotos clínicas (antes / después) de un paciente, tomadas con la cámara del sistema. Sólo se guardan con un
  * consentimiento fotográfico firmado y aceptado. Son evidencia: no se modifican ni se borran, y cada una lleva
  * una huella SHA-256 de la imagen, el paciente y la fecha.

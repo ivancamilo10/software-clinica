@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 
-const { fotosPaciente, consentimientosFirmados, usuarios } = schema;
+const { fotosPaciente, consentimientosFirmados, consentimientoRevocatorias, usuarios } = schema;
 
 export const TIPOS_FOTO = [
   { v: "antes", l: "Antes" },
@@ -23,12 +23,13 @@ export const huellaFoto = (pacienteId: number, datos: string, fecha: Date) =>
 export async function consentimientoFotos(pacienteId: number) {
   await connection();
   const filas = await db
-    .select({ id: consentimientosFirmados.id, decision: consentimientosFirmados.decision, tipo: consentimientosFirmados.tipo })
+    .select({ id: consentimientosFirmados.id, decision: consentimientosFirmados.decision, tipo: consentimientosFirmados.tipo, revocado: consentimientoRevocatorias.id })
     .from(consentimientosFirmados)
+    .leftJoin(consentimientoRevocatorias, eq(consentimientoRevocatorias.consentimientoId, consentimientosFirmados.id))
     .where(eq(consentimientosFirmados.pacienteId, pacienteId))
     .orderBy(desc(consentimientosFirmados.fecha), desc(consentimientosFirmados.id));
   const ultimo = filas.find((f) => f.tipo === "imagenes");
-  return ultimo && ultimo.decision === "acepta" ? { id: ultimo.id } : null;
+  return ultimo && ultimo.decision === "acepta" && !ultimo.revocado ? { id: ultimo.id } : null;
 }
 
 /** Fotos del paciente, sin la imagen (se piden aparte por /api/fotos/ID). */

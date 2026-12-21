@@ -7,6 +7,9 @@ import { requerir } from "@/lib/auth";
 import { getConsentimiento } from "@/lib/consentimientos";
 import { fmtFechaHora } from "@/lib/fechas";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { Field } from "@/components/ui";
+import { revocarConsentimiento } from "@/lib/consentimientos-actions";
 
 export const metadata: Metadata = { title: "Consentimiento firmado" };
 
@@ -43,6 +46,13 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
         {c.procedimiento && ` · ${c.procedimiento}`}
       </p>
 
+      {c.revocatoria && (
+        <p className="rounded-xl border border-danger bg-rose-50 px-4 py-3 text-sm font-semibold text-danger print:bg-transparent">
+          REVOCADO el {fmtFechaHora(c.revocatoria.fecha)} a solicitud de {c.revocatoria.solicitante}
+          {c.revocatoria.motivo && `. Motivo: ${c.revocatoria.motivo}`}
+        </p>
+      )}
+
       <article className="whitespace-pre-line text-[14px] leading-relaxed">{c.texto}</article>
 
       <section className="break-inside-avoid space-y-3 border-t border-line pt-4">
@@ -54,6 +64,23 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
           <span className="text-muted">{c.firmanteRelacion === "paciente" ? "Firma el paciente" : `Firma como representante (${c.parentesco})`}</span>
         </p>
       </section>
+
+      {c.decision === "acepta" && !c.revocatoria && (
+        <details className="card p-4 print:hidden">
+          <summary className="cursor-pointer text-sm font-semibold text-danger">Revocar este consentimiento</summary>
+          <ActionForm action={revocarConsentimiento} className="mt-4 space-y-4">
+            <input type="hidden" name="consentimientoId" value={c.id} />
+            <Field label="Quién pide la revocatoria">
+              <input name="solicitante" className="input" defaultValue={c.firmanteNombre} required />
+            </Field>
+            <Field label="Motivo (opcional)">
+              <textarea name="motivo" className="input min-h-20" />
+            </Field>
+            <p className="text-xs text-muted">La revocatoria queda registrada de forma permanente. El documento firmado se conserva.</p>
+            <SubmitButton>Registrar revocatoria</SubmitButton>
+          </ActionForm>
+        </details>
+      )}
 
       <footer className="space-y-1 border-t border-line pt-3 text-[11px] text-muted">
         <p className={`flex items-center gap-1.5 font-semibold ${c.integro ? "text-emerald-700" : "text-danger"}`}>

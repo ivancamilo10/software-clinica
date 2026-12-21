@@ -12,7 +12,7 @@ import { ipActual } from "./hc";
 import { getNombreClinica, getPlantilla, huellaConsentimiento } from "./consentimientos";
 import { renderizarTexto } from "./consentimiento-texto";
 
-const { pacientes, plantillasConsentimiento, consentimientosFirmados } = schema;
+const { pacientes, plantillasConsentimiento, consentimientosFirmados, consentimientoRevocatorias } = schema;
 
 const FirmaSchema = z.object({
   pacienteId: z.coerce.number().int().positive(),
@@ -83,6 +83,30 @@ export async function firmarConsentimiento(_: ActionState, fd: FormData): Promis
 
   revalidatePath(`/pacientes/${p.id}`);
   redirect(`/pacientes/${p.id}/consentimiento/${nuevo.id}`);
+}
+
+const RevocaSchema = z.object({
+  consentimientoId: z.coerce.number().int().positive(),
+  solicitante: z.string("escribe quién pide la revocatoria").trim().min(3, "escribe quién pide la revocatoria").max(120),
+  motivo: z.string().max(1000).optional(),
+});
+
+/** El paciente retira su consentimiento: se anexa la revocatoria sin tocar el documento firmado. */
+export async function revocarConsentimiento(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requerir("consentimientos");
+  const parsed = RevocaSchema.safeParse(formToObject(fd));
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const d = parsed.data;
+  const [c] = await db
+    .select({ pacienteId: consentimientosFirmados.pacienteId, decision: consentimientosFirmados.decision })
+    .from(consentimientosFirmados)
+    .where(eq(consentimientosFirmados.id, d.consentimientoId));
+  if (!c) return { error: "Consentimiento no encontrado." };
+  if (c.decision !== "acepta") return { error: "Sólo se revoca un consentimiento aceptado." };
+  const [nueva] = await db.insert(consentimientoRevocatorias).values({ ...d, registradoPor: u.id }).onConflictDoNothing().returning({ id: consentimientoRevocatorias.id });
+  if (!nueva) return { error: "Este consentimiento ya estaba revocado." };
+  revalidatePath(`/pacientes/${c.pacienteId}`);
+  redirect(`/pacientes/${c.pacienteId}/consentimiento/${d.consentimientoId}`);
 }
 
 /* ───────────── Administración de los textos ───────────── */

@@ -282,7 +282,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
                       {c.procedimiento ? ` · ${c.procedimiento}` : ""}
                     </span>
                   </span>
-                  <span className={`pill text-[10px] ${c.decision === "acepta" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-danger"}`}>{c.decision === "acepta" ? "Acepta" : "No acepta"}</span>
+                  <span className={`pill text-[10px] ${c.decision === "acepta" && !c.revocadoEn ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-danger"}`}>{c.revocadoEn ? "Revocado" : c.decision === "acepta" ? "Acepta" : "No acepta"}</span>
                 </Link>
               ))}
               <Link href={`/pacientes/${p.id}/consentimiento`} className="btn-ghost w-full justify-center text-xs">

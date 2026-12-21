@@ -52,3 +52,12 @@ export async function crearEnmienda(_: ActionState, fd: FormData): Promise<Actio
   revalidatePath(`/pacientes/${c.pacienteId}`);
   redirect(`/pacientes/${c.pacienteId}#consulta-${d.consultaId}`);
 }
+
+/** Deja en la bitácora cada impresión o descarga de la historia (copia para el paciente o una autoridad). */
+export async function registrarImpresionHC(pacienteId: number, destinatario: string) {
+  const u = await requerir("pacientes");
+  const id = z.coerce.number().int().positive().parse(pacienteId);
+  const para = z.string().trim().max(160).parse(destinatario);
+  if (!(await accesoHC(u, id)).ok) throw new Error("Sin permiso");
+  await auditar(u, "exportar", { pacienteId: id, detalle: `Imprimió o descargó la historia clínica${para ? ` para: ${para}` : ""}` });
+}

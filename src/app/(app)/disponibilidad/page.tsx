@@ -34,8 +34,14 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
   const anio = Number(hoyISO().slice(0, 4));
 
   const mensaje =
-    sp.ok === "horario"
-      ? "Horario agregado."
+    typeof sp.citas === "string"
+      ? `⚠ ${sp.citas}`
+      : sp.ok === "quitado"
+      ? "Horario quitado."
+      : sp.ok === "horario"
+      ? Number(sp.reemplazados) > 0
+        ? "Horario guardado. Reemplazó los bloques que se cruzaban."
+        : "Horario agregado."
       : sp.ok === "festivos"
         ? `Festivos cargados: ${sp.n ?? 0} nuevos.`
         : sp.ok === "bloqueo"
@@ -94,16 +100,18 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
                               </button>
                             </form>
                           ) : (
-                            <div
-                              key={h.id}
-                              title={`Atiende en ${nombreSede}`}
-                              className="rounded-md bg-white px-1 py-1 text-center text-[10px] leading-tight text-faint"
-                            >
-                              {h.horaInicio}
-                              <br />
-                              {h.horaFin}
-                              <span className="block truncate text-[9px]">{nombreSede}</span>
-                            </div>
+                            <form key={h.id} action={eliminarHorario}>
+                              <input type="hidden" name="id" value={h.id} />
+                              <button
+                                title={`Quitar este bloque de ${nombreSede}`}
+                                className="w-full rounded-md bg-white px-1 py-1 text-center text-[10px] leading-tight text-faint transition hover:bg-danger hover:text-white"
+                              >
+                                {h.horaInicio}
+                                <br />
+                                {h.horaFin}
+                                <span className="block truncate text-[9px]">{nombreSede}</span>
+                              </button>
+                            </form>
                           ),
                         )}
                       </div>
@@ -143,7 +151,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
             </article>
           ))}
           <p className="text-xs text-muted">
-            Bloques azules: horario en esta sede (clic para quitarlo). Bloques grises: horario del mismo profesional en otra sede; no se pueden cruzar.
+            Azul: horario en esta sede. Blanco: en otra sede. Clic en un bloque para quitarlo. Un horario nuevo reemplaza al que se cruce; si hay citas agendadas, no se puede cambiar.
           </p>
         </section>
 

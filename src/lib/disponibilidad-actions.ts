@@ -9,7 +9,7 @@ import { db, schema } from "@/db";
 import { requerir } from "./auth";
 import { requerirSede, puedeOperarEnSede } from "./sede";
 import { formToObject, primerError, type ActionState } from "./action-state";
-import { aMinutos, DIAS, rangoDia } from "./fechas";
+import { aMinutos, diaSemana, fmtFechaHora, horaHHMM, hoyISO, rangoDia } from "./fechas";
 import { festivosColombia } from "./festivos";
 
 const { horarios, bloqueos, profesionalSedes, turnos } = schema;
@@ -34,29 +34,53 @@ export async function agregarHorario(_: ActionState, fd: FormData): Promise<Acti
     .where(and(eq(profesionalSedes.profesionalId, profesionalId), eq(profesionalSedes.sedeId, sede.id)));
   if (!atiende) return { error: `Ese profesional no está asignado a ${sede.nombre}.` };
 
-  // Un bloque no puede pisar otro del mismo profesional el mismo día, en NINGUNA sede.
-  const existentes = await db
-    .select({ dia: horarios.diaSemana, desde: horarios.horaInicio, hasta: horarios.horaFin })
-    .from(horarios)
-    .where(and(eq(horarios.profesionalId, profesionalId), inArray(horarios.diaSemana, dias)));
-  const choque = existentes.find((h) => aMinutos(h.desde) < aMinutos(hasta) && aMinutos(desde) < aMinutos(h.hasta));
-  if (choque) return { error: `Se cruza con su horario del ${DIAS[choque.dia].toLowerCase()} de ${choque.desde} a ${choque.hasta} (puede ser en otra sede).` };
+  // El horario nuevo manda: reemplaza lo que se cruce (de cualquier sede), salvo que deje citas sin horario.
+  const actuales = await db.select().from(horarios).where(eq(horarios.profesionalId, profesionalId));
+  const cruzados = actuales.filter((h) => dias.includes(h.diaSemana) && aMinutos(h.horaInicio) < aMinutos(hasta) && aMinutos(desde) < aMinutos(h.horaFin));
+  const nuevos = dias.map((diaSemana) => ({ profesionalId, sedeId: sede.id, diaSemana, horaInicio: desde, horaFin: hasta }));
+  const citas = await citasSinHorario(profesionalId, actuales, [...actuales.filter((h) => !cruzados.includes(h)), ...nuevos]);
+  if (citas.length) return { error: mensajeCitas(citas) };
 
-  await db.insert(horarios).values(dias.map((diaSemana) => ({ profesionalId, sedeId: sede.id, diaSemana, horaInicio: desde, horaFin: hasta })));
+  await db.transaction(async (tx) => {
+    if (cruzados.length) await tx.delete(horarios).where(inArray(horarios.id, cruzados.map((h) => h.id)));
+    await tx.insert(horarios).values(nuevos);
+  });
   revalidatePath("/disponibilidad");
-  redirect("/disponibilidad?ok=horario");
+  redirect(`/disponibilidad?ok=horario&reemplazados=${cruzados.length}`);
 }
 
 export async function eliminarHorario(fd: FormData) {
   await requerir("disponibilidad");
   const id = Number(fd.get("id"));
-  const [h] = await db.select({ sedeId: horarios.sedeId }).from(horarios).where(eq(horarios.id, id));
+  const [h] = await db.select().from(horarios).where(eq(horarios.id, id));
   if (!h || !(await puedeOperarEnSede(h.sedeId))) return;
-  // Los turnos ya dados NO se borran: quedan en la agenda para reprogramarlos a mano.
+  const actuales = await db.select().from(horarios).where(eq(horarios.profesionalId, h.profesionalId));
+  const citas = await citasSinHorario(h.profesionalId, actuales, actuales.filter((x) => x.id !== id));
+  if (citas.length) redirect(`/disponibilidad?citas=${encodeURIComponent(mensajeCitas(citas))}`);
   await db.delete(horarios).where(eq(horarios.id, id));
   revalidatePath("/disponibilidad");
+  redirect("/disponibilidad?ok=quitado");
 }
 
+type Franja = { sedeId: number; diaSemana: number; horaInicio: string; horaFin: string };
+
+/** Citas futuras que hoy caen dentro del horario y con el cambio quedarían por fuera. */
+async function citasSinHorario(profesionalId: number, antes: Franja[], despues: Franja[]) {
+  const futuras = await db
+    .select({ inicio: turnos.inicio, duracion: turnos.duracion, sedeId: turnos.sedeId })
+    .from(turnos)
+    .where(and(eq(turnos.profesionalId, profesionalId), gte(turnos.inicio, new Date()), inArray(turnos.estado, ["pendiente", "confirmado", "en_sala"])))
+    .orderBy(turnos.inicio);
+  return futuras.filter((t) => {
+    const dia = diaSemana(hoyISO(t.inicio));
+    const desde = aMinutos(horaHHMM(t.inicio));
+    const cubre = (f: Franja) => f.sedeId === t.sedeId && f.diaSemana === dia && aMinutos(f.horaInicio) <= desde && desde + t.duracion <= aMinutos(f.horaFin);
+    return antes.some(cubre) && !despues.some(cubre);
+  });
+}
+
+const mensajeCitas = (citas: { inicio: Date }[]) =>
+  `No se puede: hay ${citas.length} cita(s) agendada(s) en ese horario (${citas.slice(0, 3).map((c) => fmtFechaHora(c.inicio)).join("; ")}${citas.length > 3 ? "…" : ""}). Reprográmalas o cancélalas en la agenda primero.`;
 /* ───────────── Bloqueos ───────────── */
 
 const BloqueoSchema = z

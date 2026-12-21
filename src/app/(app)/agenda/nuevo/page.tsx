@@ -7,7 +7,7 @@ import { requerirSede } from "@/lib/sede";
 import { listProfesionales } from "@/lib/queries";
 import { pacientePorId } from "@/lib/buscar-actions";
 import { BuscadorPaciente } from "@/components/buscador-paciente";
-import { getDisponibilidad } from "@/lib/disponibilidad";
+import { getDisponibilidad, proximoConHorario } from "@/lib/disponibilidad";
 import { servicioPorDefecto, serviciosPara } from "@/lib/tarifas";
 import { crearTurno } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -25,11 +25,14 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
   const fecha = typeof sp.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) && sp.fecha >= hoy ? sp.fecha : hoy;
   const pacienteSel = typeof sp.paciente === "string" ? sp.paciente : "";
   const [pacInicial, pros] = await Promise.all([pacientePorId(Number(pacienteSel)), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
-  const profesionalId = Number(sp.profesional) || undefined;
+  // Si en la sede sólo atiende una persona, no hace falta elegirla.
+  const profesionalId = Number(sp.profesional) || (pros.length === 1 ? pros[0].p.id : undefined);
   const pro = pros.find(({ p }) => p.id === profesionalId);
   const [disp, svs, svDefecto] = pro
     ? await Promise.all([getDisponibilidad(pro.p.id, sede.id, fecha), serviciosPara(pro.p.especialidadId), servicioPorDefecto(pro.p.especialidadId)])
     : [null, [], null];
+
+  const sinHorario = pro && disp && !disp.bloqueo && disp.slots.length === 0 ? await proximoConHorario(pro.p.id, sede.id, fecha) : null;
 
   const url = (f: string) => `/agenda/nuevo?fecha=${f}&profesional=${profesionalId ?? ""}&paciente=${pacienteSel}`;
   const libres = disp?.slots.filter((s) => s.estado === "libre").length ?? 0;
@@ -39,7 +42,8 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
       <PageHeader title="Nuevo turno" subtitle={`Reserva una cita en ${sede.nombre}. Sólo se ofrecen huecos dentro del horario del profesional.`} />
 
       {/* Paso 1: elegir profesional y día (GET: no guarda nada) */}
-      <form action="/agenda/nuevo" className="card flex flex-wrap items-end gap-4 p-5">
+      {/* key: al cambiar de día con las flechas, los campos deben mostrar el día nuevo */}
+      <form key={`${fecha}-${profesionalId ?? ""}`} action="/agenda/nuevo" className="card flex flex-wrap items-end gap-4 p-5">
         <input type="hidden" name="paciente" value={pacienteSel} />
         <Field label="Profesional *">
           <select name="profesional" className="input min-w-64" defaultValue={profesionalId ?? ""} required>
@@ -88,7 +92,25 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
               <CalendarOff size={16} /> No se atiende este día: {disp.bloqueo.motivo}
             </p>
           ) : disp.slots.length === 0 ? (
-            <Empty>Este profesional no tiene horario en {sede.nombre} este día. Prueba otro día o configúralo en Disponibilidad.</Empty>
+            <Empty>
+              {sinHorario?.dias.length ? (
+                <>
+                  Este día no atiende en {sede.nombre}. Aquí atiende: {sinHorario.dias.join(", ")}.
+                  {sinHorario.fecha && (
+                    <Link href={url(sinHorario.fecha)} className="btn-primary mx-auto mt-4 w-fit">
+                      Ir al {fmtDiaISO(sinHorario.fecha)}
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <>
+                  No tiene horario en {sede.nombre}.{sinHorario?.otrasSedes.length ? ` Atiende en ${sinHorario.otrasSedes.join(" y ")}: cambia de sede en el menú, o agrégale horario aquí.` : ""}
+                  <Link href="/disponibilidad" className="mt-3 block font-semibold text-brand underline">
+                    Configurar horario
+                  </Link>
+                </>
+              )}
+            </Empty>
           ) : (
             <fieldset>
               <legend className="label mb-3">Hora *</legend>

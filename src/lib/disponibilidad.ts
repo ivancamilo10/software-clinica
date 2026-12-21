@@ -74,6 +74,26 @@ export async function getDisponibilidad(profesionalId: number, sedeId: number, f
   };
 }
 
+/** Para una sede sin huecos ese día: qué días atiende allí, cuál es el próximo y en qué otras sedes está. */
+export async function proximoConHorario(profesionalId: number, sedeId: number, desde: string) {
+  const filas = await db
+    .select({ dia: horarios.diaSemana, sedeId: horarios.sedeId, sede: sedes.nombre })
+    .from(horarios)
+    .innerJoin(sedes, eq(horarios.sedeId, sedes.id))
+    .where(eq(horarios.profesionalId, profesionalId));
+  const aqui = new Set(filas.filter((f) => f.sedeId === sedeId).map((f) => f.dia));
+  let fecha: string | null = null;
+  for (let i = 1; i <= 60 && aqui.size && !fecha; i++) {
+    const f = sumarDias(desde, i);
+    if (aqui.has(diaSemana(f)) && !(await bloqueoDelDia(f, sedeId, profesionalId))) fecha = f;
+  }
+  return {
+    dias: [1, 2, 3, 4, 5, 6, 0].filter((d) => aqui.has(d)).map((d) => DIAS[d].toLowerCase()),
+    fecha,
+    otrasSedes: [...new Set(filas.filter((f) => f.sedeId !== sedeId).map((f) => f.sede))],
+  };
+}
+
 /* ───────────── Validación al reservar ───────────── */
 
 /**

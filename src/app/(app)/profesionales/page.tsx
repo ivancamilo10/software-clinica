@@ -12,14 +12,27 @@ import { editarProfesional, eliminarProfesional } from "@/lib/crud-actions";
 
 export const metadata: Metadata = { title: "Profesionales" };
 
-export default async function ProfesionalesPage() {
+export default async function ProfesionalesPage({ searchParams }: PageProps<"/profesionales">) {
   await requerir("profesionales");
-  const [lista, sedes, especialidades] = await Promise.all([listProfesionales(), listSedes(), listEspecialidades()]);
+  const sp = await searchParams;
+  const verInactivos = sp.inactivos === "1";
+  const [todos, sedes, especialidades] = await Promise.all([listProfesionales(), listSedes(), listEspecialidades()]);
+  const inactivos = todos.filter((x) => !x.p.activo).length;
+  const lista = verInactivos ? todos : todos.filter((x) => x.p.activo);
 
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0">
         <PageHeader title="Profesionales" subtitle="Médicos y especialistas de la organización, y las sedes donde atiende cada uno." />
+        {inactivos > 0 && (
+          <p className="mb-4 text-sm text-muted">
+            {verInactivos ? (
+              <Link href="/profesionales" className="font-semibold text-brand">Ocultar inactivos</Link>
+            ) : (
+              <Link href="/profesionales?inactivos=1" className="font-semibold text-brand">{`Ver inactivos (${inactivos})`}</Link>
+            )}
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {lista.map(({ p, especialidad, sedeIds, sedesNombres, atendidos30, proximos }) => (
             <article key={p.id} className={`card p-4 ${p.activo ? "" : "opacity-60"}`}>

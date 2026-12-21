@@ -89,10 +89,15 @@ export async function editarProfesional(_: ActionState, fd: FormData): Promise<A
 export async function eliminarProfesional(_: ActionState, fd: FormData): Promise<ActionState> {
   await requerir("profesionales");
   const id = idDe(fd);
-  const [u] = await db.select({ usuario: usuarios.usuario }).from(usuarios).where(eq(usuarios.profesionalId, id));
-  if (u) return { error: `Tiene el usuario "${u.usuario}" vinculado: elimínalo o desvincúlalo primero en Usuarios.` };
-  const r = await borrar(() => db.delete(profesionales).where(eq(profesionales.id, id)), "Ya tiene turnos, consultas u honorarios registrados: no se puede borrar. Usa Desactivar.");
-  if (!r.error) revalidatePath("/profesionales");
+  // Si es un usuario médico sin movimientos propios, se elimina junto con la ficha; si ya tiene historial, se pide Desactivar.
+  const r = await borrar(
+    () =>
+      db.transaction(async (tx) => {
+        await tx.delete(usuarios).where(and(eq(usuarios.profesionalId, id), eq(usuarios.rol, "medico")));
+        await tx.delete(profesionales).where(eq(profesionales.id, id));
+      }),
+    "Ya tiene turnos, consultas, honorarios o un usuario con movimientos registrados: no se puede borrar. Usa Desactivar.",
+  );  if (!r.error) revalidatePath("/profesionales");
   return r;
 }
 

@@ -8,32 +8,32 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #fefdfb; /* fondo de página */
-  --color-frame: #faf8f4; /* marco de la app */
+  --color-canvas: #f7fafc; /* fondo de página */
+  --color-frame: #f0f6f9; /* marco de la app */
   --color-card: #ffffff; /* tarjetas */
-  --color-well: #f8f6f1; /* pozos internos (gráficos, campos) */
-  --color-line: #ede8dc;
-  --color-ink: #1b1710; /* texto principal */
-  --color-muted: #6e6455; /* texto secundario (más contraste) */
-  --color-faint: #a2967f;
+  --color-well: #eef4f7; /* pozos internos (gráficos, campos) */
+  --color-line: #dbe6ec;
+  --color-ink: #0f2433; /* texto principal */
+  --color-muted: #51697a; /* texto secundario (más contraste) */
+  --color-faint: #8aa0b0;
 
-  --color-brand: #98690f;
-  --color-brand-600: #7d550b;
-  --color-brand-700: #614108;
-  --color-brand-50: #fcf6e6;
+  --color-brand: #0e7c8c;
+  --color-brand-600: #0b6573;
+  --color-brand-700: #084e5a;
+  --color-brand-50: #e6f5f7;
 
   --color-danger: #e5364a;
   --color-success: #0f9f65;
   --color-warning: #f59e0b;
 
   /* Anillo de 1 px + sombras en capas: el "borde con sombra" de las tarjetas */
-  --ring-line: 0 0 0 1px rgb(40 28 8 / 0.07);
-  --shadow-soft: 0 0 0 1px rgb(40 28 8 / 0.06), 0 1px 2px rgb(40 28 8 / 0.05), 0 6px 16px -6px rgb(40 28 8 / 0.1);
-  --shadow-hover: 0 0 0 1px rgb(40 28 8 / 0.08), 0 2px 4px rgb(40 28 8 / 0.05), 0 14px 32px -10px rgb(40 28 8 / 0.18);
-  --shadow-float: 0 0 0 1px rgb(40 28 8 / 0.07), 0 4px 8px -2px rgb(40 28 8 / 0.06), 0 24px 48px -12px rgb(40 28 8 / 0.22);
-  --shadow-brand: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 1px rgb(97 65 8 / 0.9), 0 6px 16px -6px rgb(152 105 15 / 0.6);
-  --shadow-inset: inset 0 1px 2px rgb(40 28 8 / 0.05);
-  --shadow-focus: 0 0 0 4px rgb(152 105 15 / 0.14);
+  --ring-line: 0 0 0 1px rgb(15 36 51 / 0.07);
+  --shadow-soft: 0 0 0 1px rgb(15 36 51 / 0.06), 0 1px 2px rgb(15 36 51 / 0.05), 0 6px 16px -6px rgb(15 36 51 / 0.1);
+  --shadow-hover: 0 0 0 1px rgb(15 36 51 / 0.08), 0 2px 4px rgb(15 36 51 / 0.05), 0 14px 32px -10px rgb(15 36 51 / 0.18);
+  --shadow-float: 0 0 0 1px rgb(15 36 51 / 0.07), 0 4px 8px -2px rgb(15 36 51 / 0.06), 0 24px 48px -12px rgb(15 36 51 / 0.22);
+  --shadow-brand: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 1px rgb(8 78 90 / 0.9), 0 6px 16px -6px rgb(14 124 140 / 0.6);
+  --shadow-inset: inset 0 1px 2px rgb(15 36 51 / 0.05);
+  --shadow-focus: 0 0 0 4px rgb(14 124 140 / 0.14);
 
   --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -54,13 +54,13 @@ body {
 }
 
 ::selection {
-  background: rgb(152 105 15 / 0.16);
+  background: rgb(14 124 140 / 0.16);
 }
 
 /* Barras de desplazamiento finas y discretas */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(40 28 8 / 0.18) transparent;
+  scrollbar-color: rgb(15 36 51 / 0.18) transparent;
 }
 
 :focus-visible {
@@ -145,11 +145,11 @@ body {
     box-shadow: var(--shadow-soft);
   }
   .btn-accion:hover {
-    box-shadow: 0 0 0 1px rgb(152 105 15 / 0.45), 0 4px 12px -6px rgb(152 105 15 / 0.4);
+    box-shadow: 0 0 0 1px rgb(14 124 140 / 0.45), 0 4px 12px -6px rgb(14 124 140 / 0.4);
   }
   details[open] > summary.btn-accion {
     @apply text-brand;
-    box-shadow: 0 0 0 1px rgb(152 105 15 / 0.5);
+    box-shadow: 0 0 0 1px rgb(14 124 140 / 0.5);
   }
   details[open] > summary.btn-accion + * {
     animation: aparecer 0.2s var(--ease-suave) both;
@@ -172,11 +172,11 @@ body {
   .btn-primary {
     @apply inline-flex h-12 cursor-pointer items-center justify-between gap-3 rounded-xl px-6 text-[15px] font-semibold tracking-[-0.01em] text-white transition
       active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
-    background: linear-gradient(180deg, #c99a2e 0%, var(--color-brand) 55%, var(--color-brand-600) 100%);
+    background: linear-gradient(180deg, #1aa3a6 0%, var(--color-brand) 55%, var(--color-brand-600) 100%);
     box-shadow: var(--shadow-brand);
   }
   .btn-primary:hover {
-    background: linear-gradient(180deg, #b9871f 0%, var(--color-brand-600) 60%, var(--color-brand-700) 100%);
+    background: linear-gradient(180deg, #158f92 0%, var(--color-brand-600) 60%, var(--color-brand-700) 100%);
   }
 
   .btn-ghost {
@@ -195,7 +195,7 @@ body {
   }
   .icon-tile[data-tone="brand"] {
     @apply text-white;
-    background: linear-gradient(180deg, #c99a2e, var(--color-brand-600));
+    background: linear-gradient(180deg, #1aa3a6, var(--color-brand-600));
     box-shadow: var(--shadow-brand);
   }
 
@@ -206,7 +206,7 @@ body {
   .section-title::before {
     content: "";
     @apply size-1.5 rounded-full bg-brand;
-    box-shadow: 0 0 0 3px rgb(152 105 15 / 0.15);
+    box-shadow: 0 0 0 3px rgb(14 124 140 / 0.15);
   }
 
   .label {
@@ -216,10 +216,10 @@ body {
   .input {
     @apply h-12 w-full rounded-xl bg-white px-4 text-[15px] font-medium text-ink outline-none transition placeholder:font-normal placeholder:text-faint;
     border: 1px solid var(--color-line);
-    box-shadow: 0 1px 2px rgb(40 28 8 / 0.04);
+    box-shadow: 0 1px 2px rgb(15 36 51 / 0.04);
   }
   .input:hover {
-    border-color: #d8cdb4;
+    border-color: #c3d3dd;
   }
   .input:focus,
   .input:focus-visible {
@@ -274,7 +274,7 @@ body {
   /* Esqueleto de carga con brillo */
   .esqueleto {
     @apply rounded-xl;
-    background: linear-gradient(90deg, #efe8d6 0%, #faf6ec 40%, #efe8d6 80%) 0 0 / 200% 100%;
+    background: linear-gradient(90deg, #e3edf2 0%, #f4f8fa 40%, #e3edf2 80%) 0 0 / 200% 100%;
     animation: brillo 1.6s linear infinite;
   }
 
@@ -284,4 +284,17 @@ body {
     box-shadow: var(--shadow-float);
     animation: aparecer 0.18s var(--ease-suave) both;
   }
+}
+
+/* Pantalla de ingreso: paleta clínica (azul profundo y verde azulado) en lugar del dorado de la marca. */
+.tema-clinico .btn-primary {
+  background: linear-gradient(180deg, #1aa3a6 0%, #0f7c8a 60%, #0b5f73 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 6px 16px -6px rgb(15 124 138 / 0.6);
+}
+.tema-clinico .btn-primary:hover {
+  background: linear-gradient(180deg, #158f92 0%, #0b6c7a 60%, #094c5e 100%);
+}
+.tema-clinico .input:focus {
+  border-color: #0f7c8a;
+  box-shadow: 0 0 0 4px rgb(15 124 138 / 0.15);
 }

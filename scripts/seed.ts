@@ -408,42 +408,53 @@ async function main() {
       (t) => t.servicioId === servicioId && t.planId === planId && t.vigenteDesde <= fecha && (!t.vigenteHasta || t.vigenteHasta >= fecha),
     );
 
+  // Por defecto la clínica tiene una sola profesional: la Dra. Angélica Gnecco.
+  // Las pruebas automáticas necesitan varios médicos (SEED_VARIOS_PROFESIONALES=1, lo pone e2e/preparar-db.ts).
+  const varios = process.env.SEED_VARIOS_PROFESIONALES === "1";
   const pros = await db
     .insert(profesionales)
-    .values([
-      { nombre: "Dra. Rania Salem", especialidadId: espId("Cardiología"), registro: "RM-10234", email: "rsalem@clinica.co", duracionTurno: 30 },
-      { nombre: "Dr. Hazem Ragheb", especialidadId: espId("Medicina general"), registro: "RM-20871", email: "hragheb@clinica.co", duracionTurno: 20 },
-      { nombre: "Dr. Samy El-Adl", especialidadId: espId("Medicina interna"), registro: "RM-31145", email: "selad@clinica.co", duracionTurno: 30 },
-      { nombre: "Dra. Lucía Prieto", especialidadId: espId("Pediatría"), registro: "RM-41902", email: "lprieto@clinica.co", duracionTurno: 20 },
-    ])
+    .values(
+      varios
+        ? [
+            { nombre: "Dra. Rania Salem", especialidadId: espId("Cardiología"), registro: "RM-10234", email: "rsalem@clinica.co", duracionTurno: 30 },
+            { nombre: "Dr. Hazem Ragheb", especialidadId: espId("Medicina general"), registro: "RM-20871", email: "hragheb@clinica.co", duracionTurno: 20 },
+            { nombre: "Dr. Samy El-Adl", especialidadId: espId("Medicina interna"), registro: "RM-31145", email: "selad@clinica.co", duracionTurno: 30 },
+            { nombre: "Dra. Lucía Prieto", especialidadId: espId("Pediatría"), registro: "RM-41902", email: "lprieto@clinica.co", duracionTurno: 20 },
+          ]
+        : [{ nombre: "Dra. Angélica Gnecco", especialidadId: espId("Dermatología"), registro: "RM-00000", email: "agnecco@clinica.co", duracionTurno: 30 }],
+    )
     .returning();
 
-  // Rania y Lucía atienden en las dos sedes; Hazem sólo en Centro; Samy sólo en Norte.
-  const sedesDe: Record<number, number[]> = {
-    [pros[0].id]: [centro.id, norte.id],
-    [pros[1].id]: [centro.id],
-    [pros[2].id]: [norte.id],
-    [pros[3].id]: [centro.id, norte.id],
-  };
+  // Con varios médicos: Rania y Lucía atienden en las dos sedes; Hazem sólo en Centro; Samy sólo en Norte.
+  const sedesDe: Record<number, number[]> = Object.fromEntries(
+    pros.map((p, i) => [p.id, varios ? [[centro.id, norte.id], [centro.id], [norte.id], [centro.id, norte.id]][i] : [centro.id, norte.id]]),
+  );
   await db.insert(profesionalSedes).values(pros.flatMap((p) => sedesDe[p.id].map((sedeId) => ({ profesionalId: p.id, sedeId }))));
 
   // Horarios de atención: [profesional, sede, días (1=lun … 6=sáb), desde, hasta]
   const [rania, hazem, samy, lucia] = pros;
-  const plan: [number, number, number[], string, string][] = [
-    [rania.id, centro.id, [1, 3, 5], "08:00", "12:00"],
-    [rania.id, centro.id, [1, 3, 5], "14:00", "17:00"],
-    [rania.id, norte.id, [2, 4], "08:00", "12:00"],
-    [rania.id, norte.id, [2, 4], "14:00", "17:00"],
-    [hazem.id, centro.id, [1, 2, 3, 4, 5], "07:00", "12:00"],
-    [hazem.id, centro.id, [1, 2, 3, 4, 5], "13:00", "17:00"],
-    [hazem.id, centro.id, [6], "08:00", "12:00"],
-    [samy.id, norte.id, [1, 2, 3, 4, 5], "08:00", "12:00"],
-    [samy.id, norte.id, [1, 2, 3, 4, 5], "14:00", "18:00"],
-    [lucia.id, centro.id, [1, 2, 3], "08:00", "13:00"],
-    [lucia.id, norte.id, [4, 5], "08:00", "13:00"],
-    [lucia.id, norte.id, [4, 5], "14:00", "17:00"],
-  ];
-  const franjas = await db
+  const plan: [number, number, number[], string, string][] = varios
+    ? [
+        [rania.id, centro.id, [1, 3, 5], "08:00", "12:00"],
+        [rania.id, centro.id, [1, 3, 5], "14:00", "17:00"],
+        [rania.id, norte.id, [2, 4], "08:00", "12:00"],
+        [rania.id, norte.id, [2, 4], "14:00", "17:00"],
+        [hazem.id, centro.id, [1, 2, 3, 4, 5], "07:00", "12:00"],
+        [hazem.id, centro.id, [1, 2, 3, 4, 5], "13:00", "17:00"],
+        [hazem.id, centro.id, [6], "08:00", "12:00"],
+        [samy.id, norte.id, [1, 2, 3, 4, 5], "08:00", "12:00"],
+        [samy.id, norte.id, [1, 2, 3, 4, 5], "14:00", "18:00"],
+        [lucia.id, centro.id, [1, 2, 3], "08:00", "13:00"],
+        [lucia.id, norte.id, [4, 5], "08:00", "13:00"],
+        [lucia.id, norte.id, [4, 5], "14:00", "17:00"],
+      ]
+    : [
+        [rania.id, centro.id, [1, 3, 5], "08:00", "12:00"],
+        [rania.id, centro.id, [1, 3, 5], "14:00", "17:00"],
+        [rania.id, norte.id, [2, 4], "08:00", "12:00"],
+        [rania.id, norte.id, [2, 4], "14:00", "17:00"],
+        [rania.id, centro.id, [6], "08:00", "12:00"],
+      ];  const franjas = await db
     .insert(horarios)
     .values(plan.flatMap(([profesionalId, sedeId, dias, horaInicio, horaFin]) => dias.map((diaSemana) => ({ profesionalId, sedeId, diaSemana, horaInicio, horaFin }))))
     .returning();

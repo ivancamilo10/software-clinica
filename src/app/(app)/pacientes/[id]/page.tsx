@@ -17,6 +17,7 @@ import { eliminarPaciente } from "@/lib/crud-actions";
 import { imc } from "@/lib/hc-plantilla";
 import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
 import { consentimientoFotos, getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
+import { ESTADOS_PRESUPUESTO, listPresupuestos } from "@/lib/presupuestos";
 import { edad, fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
@@ -30,7 +31,8 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   // La historia se adelanta sólo para roles que podrían verla; si no hay acceso, se descarta sin mostrarse.
   const verConsent = puede(u.rol, "consentimientos");
   const verFotos = puede(u.rol, "fotos");
-  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos, fotos, permisoFotos] = await Promise.all([
+  const verPresupuestos = puede(u.rol, "presupuestos");
+  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos, fotos, permisoFotos, presupuestosPaciente] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     puede(u.rol, "historia") ? getHistoria(pacienteId) : null,
@@ -42,6 +44,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
     verConsent ? tieneAutorizacionDatos(pacienteId) : true,
     verFotos ? getFotosPaciente(pacienteId) : [],
     verFotos ? consentimientoFotos(pacienteId) : null,
+    verPresupuestos ? listPresupuestos({ pacienteId }) : [],
   ]);
   if (!data) notFound();
   const { paciente: p } = data;
@@ -104,6 +107,11 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             {verHistoria && (
               <Link href={`/pacientes/${p.id}/historia`} className="btn-accion" title="Documento completo de la historia clínica, listo para imprimir o guardar en PDF">
                 <Printer size={13} strokeWidth={1.8} /> Imprimir historia
+              </Link>
+            )}
+            {verHistoria && (
+              <Link href={`/pacientes/${p.id}/dermatologia`} className="btn-accion">
+                Ficha dermatológica
               </Link>
             )}
             <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
@@ -284,6 +292,23 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           </section>
         )}
 
+        {verPresupuestos && (
+          <section className="space-y-4">
+            <h2 className="section-title">Presupuestos</h2>
+            <div className="card space-y-2 p-3">
+              {presupuestosPaciente.length === 0 && <Empty>Sin presupuestos.</Empty>}
+              {presupuestosPaciente.map((x) => (
+                <Link key={x.p.id} href={`/presupuestos/${x.p.id}`} className="flex items-center justify-between gap-2 rounded-lg bg-well/60 px-3 py-2 text-xs hover:bg-brand-50">
+                  <span className="min-w-0 truncate font-semibold">{x.p.titulo}</span>
+                  <span className={`pill shrink-0 ${ESTADOS_PRESUPUESTO[x.p.estado as keyof typeof ESTADOS_PRESUPUESTO].cls}`}>{ESTADOS_PRESUPUESTO[x.p.estado as keyof typeof ESTADOS_PRESUPUESTO].label}</span>
+                </Link>
+              ))}
+              <Link href={`/presupuestos/nuevo?paciente=${p.id}`} className="btn-ghost w-full justify-center text-xs">
+                Nuevo presupuesto
+              </Link>
+            </div>
+          </section>
+        )}
         {verFotos && (
           <section className="space-y-4">
             <h2 className="section-title">Fotos antes y después</h2>

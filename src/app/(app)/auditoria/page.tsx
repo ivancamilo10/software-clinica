@@ -18,6 +18,7 @@ const ACCIONES: Record<(typeof schema.accionAuditoria.enumValues)[number], strin
   acceso_emergencia: "Acceso de emergencia",
   acceso_denegado: "Acceso denegado",
   exportar: "Exportó datos",
+  registro_dermato: "Dermatología",
 };
 const TONO: Partial<Record<keyof typeof ACCIONES, string>> = {
   inicio_fallido: "bg-rose-50 text-danger",

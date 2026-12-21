@@ -9,8 +9,10 @@ import { auditar } from "@/lib/hc";
 import { facturasDelMes, getHonorariosMes, numeroFactura, rangoMes } from "@/lib/facturacion";
 import { hoyISO } from "@/lib/fechas";
 import { CATEGORIAS_EGRESO } from "@/lib/arqueo";
+import { listPresupuestos } from "@/lib/presupuestos";
+import { getEncuestas } from "@/lib/encuestas";
 
-const { aseguradoras, egresos, pacientes, pagos, sedes } = schema;
+const { aseguradoras, egresos, movimientosInventario, pacientes, pagos, productos, sedes, ventasProductos } = schema;
 
 const celda = (v: unknown) => {
   const s = v == null ? "" : String(v);
@@ -103,8 +105,46 @@ export async function GET(req: Request, ctx: RouteContext<"/exportar/[tipo]">) {
       );
       break;
     }
-    default:
-      return new Response("Reporte no encontrado", { status: 404 });
+    case "presupuestos": {
+      const rows = await listPresupuestos();
+      cuerpo = csv(
+        ["N°", "Fecha", "Paciente", "Documento", "Título", "Estado", "Total", "Abonado", "Saldo"],
+        rows
+          .filter((r) => dia(r.p.creadoEn).startsWith(mes))
+          .map((r) => [r.p.id, dia(r.p.creadoEn), r.paciente, r.documento, r.p.titulo, r.p.estado, pesos(r.total), pesos(r.abonado), r.p.estado === "aceptado" ? pesos(r.total - Number(r.abonado)) : ""]),
+      );
+      break;
+    }
+    case "ventas-productos": {
+      const rows = await db
+        .select({ v: ventasProductos, sede: sedes.nombre })
+        .from(ventasProductos)
+        .innerJoin(sedes, eq(ventasProductos.sedeId, sedes.id))
+        .where(and(gte(ventasProductos.fecha, inicio), lt(ventasProductos.fecha, fin), eq(ventasProductos.anulada, false)))
+        .orderBy(asc(ventasProductos.fecha));
+      cuerpo = csv(["Fecha", "Sede", "Cliente", "Método", "Total"], rows.map((r) => [dia(r.v.fecha), r.sede, r.v.cliente, r.v.metodo, pesos(r.v.total)]));
+      break;
+    }
+    case "inventario": {
+      const rows = await db
+        .select({ m: movimientosInventario, producto: productos.nombre, sede: sedes.nombre })
+        .from(movimientosInventario)
+        .innerJoin(productos, eq(movimientosInventario.productoId, productos.id))
+        .innerJoin(sedes, eq(movimientosInventario.sedeId, sedes.id))
+        .where(and(gte(movimientosInventario.fecha, inicio), lt(movimientosInventario.fecha, fin)))
+        .orderBy(asc(movimientosInventario.fecha));
+      cuerpo = csv(["Fecha", "Sede", "Producto", "Tipo", "Cantidad", "Lote", "Vence", "Nota"], rows.map((r) => [dia(r.m.fecha), r.sede, r.producto, r.m.tipo, r.m.cantidad, r.m.lote, r.m.venceEn, r.m.nota]));
+      break;
+    }
+    case "encuestas": {
+      const { filas } = await getEncuestas();
+      cuerpo = csv(
+        ["Fecha", "Profesional", "Puntaje", "Recomendaría (0-10)", "Comentario"],
+        filas.filter((f) => f.e.respondidaEn && dia(f.e.respondidaEn).startsWith(mes)).map((f) => [dia(f.e.respondidaEn!), f.profesional, f.e.puntaje, f.e.recomendaria, f.e.comentario]),
+      );
+      break;
+    }
+    default:      return new Response("Reporte no encontrado", { status: 404 });
   }
 
   // Los reportes con datos de pacientes salen de la clínica: queda registrado quién los descargó.

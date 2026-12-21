@@ -793,6 +793,7 @@ export const accionAuditoria = pgEnum("accion_auditoria", [
   "acceso_emergencia",
   "acceso_denegado", // intentó abrir una HC sin permiso
   "exportar", // descargó un reporte o RIPS con datos de pacientes (Paso 8)
+  "registro_dermato", // registró o consultó lesiones, seguimientos o biopsias
 ]);
 
 /**
@@ -833,3 +834,191 @@ export type Turno = typeof turnos.$inferSelect;
 export type Consulta = typeof consultas.$inferSelect;
 export type Pago = typeof pagos.$inferSelect;
 export type EstadoTurno = (typeof estadoTurno.enumValues)[number];
+
+/* ───────────── Presupuestos ───────────── */
+
+export const presupuestos = pgTable(
+  "presupuestos",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    profesionalId: integer("profesional_id").references(() => profesionales.id),
+    titulo: varchar("titulo", { length: 120 }).notNull(),
+    // borrador → enviado → aceptado | rechazado | anulado
+    estado: varchar("estado", { length: 10 }).notNull().default("borrador"),
+    descuento: numeric("descuento", { precision: 12, scale: 2 }).notNull().default("0"),
+    notas: text("notas"),
+    venceEn: date("vence_en"),
+    creadoPor: integer("creado_por").references(() => usuarios.id),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+    aceptadoEn: timestamp("aceptado_en", { withTimezone: true }),
+  },
+  (t) => [index("presupuestos_paciente_idx").on(t.pacienteId, t.creadoEn)],
+);
+
+export const presupuestoItems = pgTable(
+  "presupuesto_items",
+  {
+    id: serial("id").primaryKey(),
+    presupuestoId: integer("presupuesto_id")
+      .notNull()
+      .references(() => presupuestos.id, { onDelete: "cascade" }),
+    descripcion: varchar("descripcion", { length: 200 }).notNull(),
+    cantidad: integer("cantidad").notNull().default(1),
+    precioUnitario: numeric("precio_unitario", { precision: 12, scale: 2 }).notNull(),
+    servicioId: integer("servicio_id").references(() => servicios.id),
+  },
+  (t) => [index("presupuesto_items_idx").on(t.presupuestoId)],
+);
+
+/** Pagos recibidos contra un presupuesto aceptado (cada abono es un pago normal de la caja). */
+export const presupuestoAbonos = pgTable(
+  "presupuesto_abonos",
+  {
+    id: serial("id").primaryKey(),
+    presupuestoId: integer("presupuesto_id")
+      .notNull()
+      .references(() => presupuestos.id, { onDelete: "cascade" }),
+    pagoId: integer("pago_id")
+      .notNull()
+      .references(() => pagos.id),
+  },
+  (t) => [index("presupuesto_abonos_idx").on(t.presupuestoId)],
+);
+
+/* ───────────── Inventario y venta de productos (separado de los datos del paciente) ───────────── */
+
+export const productos = pgTable("productos", {
+  id: serial("id").primaryKey(),
+  nombre: varchar("nombre", { length: 140 }).notNull().unique(),
+  codigo: varchar("codigo", { length: 30 }),
+  tipo: varchar("tipo", { length: 10 }).notNull().default("venta"), // venta (cosmecéuticos) | insumo (se consume en procedimientos)
+  precio: numeric("precio", { precision: 12, scale: 2 }).notNull().default("0"),
+  costo: numeric("costo", { precision: 12, scale: 2 }).notNull().default("0"),
+  exentoIva: boolean("exento_iva").notNull().default(true),
+  stockMinimo: integer("stock_minimo").notNull().default(0),
+  activo: boolean("activo").notNull().default(true),
+});
+
+export const ventasProductos = pgTable(
+  "ventas_productos",
+  {
+    id: serial("id").primaryKey(),
+    sedeId: integer("sede_id")
+      .notNull()
+      .references(() => sedes.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+    metodo: metodoPago("metodo").notNull().default("efectivo"),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull(),
+    cliente: varchar("cliente", { length: 120 }), // texto libre: no se enlaza a la historia clínica
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    anulada: boolean("anulada").notNull().default(false),
+  },
+  (t) => [index("ventas_productos_fecha_idx").on(t.sedeId, t.fecha)],
+);
+
+export const movimientosInventario = pgTable(
+  "movimientos_inventario",
+  {
+    id: serial("id").primaryKey(),
+    productoId: integer("producto_id")
+      .notNull()
+      .references(() => productos.id),
+    sedeId: integer("sede_id")
+      .notNull()
+      .references(() => sedes.id),
+    tipo: varchar("tipo", { length: 10 }).notNull(), // entrada | salida | venta | ajuste
+    cantidad: integer("cantidad").notNull(), // con signo: entradas +, salidas y ventas −
+    precioUnitario: numeric("precio_unitario", { precision: 12, scale: 2 }), // venta: precio; entrada: costo
+    lote: varchar("lote", { length: 40 }),
+    venceEn: date("vence_en"),
+    nota: varchar("nota", { length: 200 }),
+    ventaId: integer("venta_id").references(() => ventasProductos.id),
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("mov_inv_producto_idx").on(t.productoId, t.sedeId), index("mov_inv_fecha_idx").on(t.fecha)],
+);
+
+/* ───────────── Encuestas de satisfacción ───────────── */
+
+export const encuestas = pgTable(
+  "encuestas",
+  {
+    id: serial("id").primaryKey(),
+    turnoId: integer("turno_id")
+      .notNull()
+      .references(() => turnos.id, { onDelete: "cascade" })
+      .unique(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    profesionalId: integer("profesional_id").references(() => profesionales.id),
+    token: varchar("token", { length: 32 }).notNull().unique(), // enlace secreto que recibe el paciente
+    puntaje: integer("puntaje"), // 1 a 5
+    recomendaria: integer("recomendaria"), // 0 a 10 (NPS)
+    comentario: text("comentario"),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    respondidaEn: timestamp("respondida_en", { withTimezone: true }),
+  },
+  (t) => [index("encuestas_respondida_idx").on(t.respondidaEn)],
+);
+
+/* ───────────── Dermatología: lesiones, seguimiento y biopsias ───────────── */
+
+export const lesiones = pgTable(
+  "lesiones",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    zona: varchar("zona", { length: 30 }).notNull(), // clave del mapa corporal
+    tipo: varchar("tipo", { length: 20 }).notNull(), // mácula, pápula, placa, nódulo, úlcera, tumor, otra
+    descripcion: text("descripcion").notNull(),
+    presuntivo: varchar("presuntivo", { length: 160 }),
+    estado: varchar("estado", { length: 12 }).notNull().default("vigilancia"), // vigilancia | tratada | resuelta
+    creadaPor: integer("creada_por").references(() => usuarios.id),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lesiones_paciente_idx").on(t.pacienteId)],
+);
+
+/** Controles de una lesión (tamaño, dermatoscopia, foto). Sólo se agregan: no se editan. */
+export const lesionSeguimientos = pgTable(
+  "lesion_seguimientos",
+  {
+    id: serial("id").primaryKey(),
+    lesionId: integer("lesion_id")
+      .notNull()
+      .references(() => lesiones.id, { onDelete: "cascade" }),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+    tamanoMm: numeric("tamano_mm", { precision: 6, scale: 1 }),
+    nota: text("nota").notNull(),
+    fotoId: integer("foto_id").references(() => fotosPaciente.id),
+    registradoPor: integer("registrado_por").references(() => usuarios.id),
+  },
+  (t) => [index("lesion_seg_idx").on(t.lesionId, t.fecha)],
+);
+
+export const biopsias = pgTable(
+  "biopsias",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    lesionId: integer("lesion_id").references(() => lesiones.id),
+    tecnica: varchar("tecnica", { length: 20 }).notNull(), // punch | afeitado | escision | incisional
+    sitio: varchar("sitio", { length: 120 }).notNull(),
+    laboratorio: varchar("laboratorio", { length: 120 }),
+    estado: varchar("estado", { length: 10 }).notNull().default("pendiente"), // pendiente | recibida
+    resultado: text("resultado"),
+    tomadaEn: timestamp("tomada_en", { withTimezone: true }).notNull().defaultNow(),
+    resultadoEn: timestamp("resultado_en", { withTimezone: true }),
+    tomadaPor: integer("tomada_por").references(() => usuarios.id),
+  },
+  (t) => [index("biopsias_paciente_idx").on(t.pacienteId, t.estado)],
+);

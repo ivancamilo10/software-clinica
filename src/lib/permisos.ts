@@ -27,6 +27,10 @@ const MATRIZ = {
   revisionChat: ["admin"], // leer todas las conversaciones y evaluar a las asesoras
   consentimientos: ["admin", "medico", "recepcion"], // firmar y consultar consentimientos de un paciente (no contienen datos clínicos)
   plantillas: ["admin"], // redactar los textos de consentimiento
+  presupuestos: ["admin", "medico", "recepcion"], // armar y presentar presupuestos de tratamiento (cobrar exige el permiso de caja)
+  inventario: ["admin", "recepcion", "contador"], // productos, existencias y ventas de mostrador (separado de las historias)
+  tareas: ["admin", "medico", "recepcion"], // pendientes calculados solos: cumpleaños, seguimientos, saldos, controles vencidos
+  encuestas: ["admin"], // resultados de satisfacción
   consultar: ["medico"], // escribir evoluciones (sólo el médico, con su nombre)
   caja: ["admin", "recepcion", "contador"],
   packs: ["admin", "recepcion", "contador"], // paquetes de sesiones: vender, agendar en serie, seguimiento

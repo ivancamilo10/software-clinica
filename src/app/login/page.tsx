@@ -7,7 +7,7 @@ import { getSesion } from "@/lib/auth";
 import { iniciarSesion } from "@/lib/auth-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field } from "@/components/ui";
-import { LoginVitrina } from "@/components/login-vitrina";
+import { CalendarCheck, Camera, ClipboardText } from "@phosphor-icons/react/dist/ssr";
 import { CampoClave } from "@/components/campo-clave";
 
 export const metadata: Metadata = { title: "Ingresar" };
@@ -45,41 +45,49 @@ async function Formulario({
   );
 }
 
+const puntos = [
+  { icon: CalendarCheck, titulo: "Agenda y recordatorios", texto: "Turnos por profesional y avisos a tus pacientes." },
+  { icon: ClipboardText, titulo: "Historia clínica y consentimientos", texto: "Todo firmado y guardado, listo para imprimir." },
+  { icon: Camera, titulo: "Fotos antes y después", texto: "Con el consentimiento del paciente, desde el celular." },
+] as const;
+
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <div className="grid min-h-screen bg-gradient-to-br from-[#fdfaf3] to-[#f3e7c7] lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
-      {/* Panel de marca */}
-      <section className="relative flex flex-col gap-6 px-8 pb-4 pt-8 sm:px-12 lg:pb-12 lg:pt-12">
-        <Image src="/logo.png" alt="Dra. Angélica Gnecco · Centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-56 rounded-3xl bg-white p-4 shadow-[var(--shadow-soft)]" />
-        <p className="max-w-sm text-2xl font-medium leading-snug tracking-tight text-ink/80">
-          Cuidamos cada detalle de la atención de tus pacientes.
-        </p>
-        <div className="hidden flex-1 items-center lg:flex">
-          <LoginVitrina />
+    <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      {/* Marca: fondo claro azulado, propio de un entorno clínico */}
+      <section className="relative flex flex-col justify-between gap-10 overflow-hidden bg-gradient-to-br from-[#f2f9fb] to-[#d8ecf2] px-8 py-10 sm:px-14 lg:py-14">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-[420px] rounded-full bg-[radial-gradient(circle,rgb(15_139_141/0.18),transparent_65%)]" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 size-[360px] rounded-full bg-[radial-gradient(circle,rgb(11_58_91/0.10),transparent_65%)]" />
+        <Image src="/logo.png" alt="Dra. Angélica Gnecco · Centro de medicina estética, dermatología y láser" width={600} height={459} priority className="relative h-auto w-48 sm:w-60 lg:w-72" />
+
+        <div className="relative hidden space-y-8 lg:block">
+          <h2 className="max-w-md text-4xl font-light leading-tight tracking-tight text-[#0b3a5b]">Cuidamos cada detalle de la atención de tus pacientes.</h2>
+          <ul className="space-y-5">
+            {puntos.map(({ icon: Icono, titulo, texto }) => (
+              <li key={titulo} className="flex items-start gap-4">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#0f7c8a] shadow-[0_2px_8px_-2px_rgb(11_58_91/0.18)]">
+                  <Icono size={22} weight="duotone" />
+                </span>
+                <span>
+                  <span className="block font-semibold text-[#0b3a5b]">{titulo}</span>
+                  <span className="block text-sm text-[#4a6a7d]">{texto}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      {/* Panel del formulario: la curva del borde izquierdo forma la división */}
-      <section className="relative z-10 flex flex-col rounded-t-[40px] bg-card px-6 py-10 shadow-[-16px_0_48px_-12px_rgb(11_99_246/0.3)] sm:px-14 lg:rounded-l-[64px] lg:rounded-tr-none lg:py-14">
+      {/* Formulario */}
+      <section className="flex flex-col px-6 py-12 sm:px-14 lg:py-14">
         <div className="mx-auto my-auto w-full max-w-sm">
-          <h1 className="text-[30px] font-bold tracking-tight">
-            Iniciar sesión
-          </h1>
-          <p className="mb-8 mt-1 text-sm text-muted">
-            Ingresa con el usuario que te asignó el administrador.
-          </p>
-          <Suspense
-            fallback={
-              <div className="h-60 animate-pulse rounded-2xl bg-well" />
-            }
-          >
+          <h1 className="text-[32px] font-bold tracking-tight">Iniciar sesión</h1>
+          <p className="mb-8 mt-1 text-[15px] text-muted">Ingresa con el usuario que te dio el administrador.</p>
+          <Suspense fallback={<div className="h-60 animate-pulse rounded-2xl bg-well" />}>
             <Formulario searchParams={searchParams} />
           </Suspense>
           <p className="mt-6 text-center text-sm text-muted">
-            ¿Olvidaste tu contraseña?{" "}
-            <span className="font-semibold text-brand">
-              Pídele al administrador que la restablezca.
-            </span>
+            ¿Olvidaste tu contraseña? <span className="font-semibold text-[#0f7c8a]">Pídele al administrador que la restablezca.</span>
           </p>
         </div>
         <p className="mt-10 flex items-center justify-center gap-2 text-xs text-faint">

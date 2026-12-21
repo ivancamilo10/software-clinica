@@ -537,6 +537,34 @@ export const consentimientosFirmados = pgTable(
   (t) => [index("consent_firmados_paciente_idx").on(t.pacienteId, t.fecha)],
 );
 
+/**
+ * Fotos clínicas (antes / después) de un paciente, tomadas con la cámara del sistema. Sólo se guardan con un
+ * consentimiento fotográfico firmado y aceptado. Son evidencia: no se modifican ni se borran, y cada una lleva
+ * una huella SHA-256 de la imagen, el paciente y la fecha.
+ */
+export const fotosPaciente = pgTable(
+  "fotos_paciente",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    tipo: varchar("tipo", { length: 10 }).notNull(), // antes | despues | otra
+    zona: varchar("zona", { length: 120 }), // zona o tratamiento, ej. "Rostro · bioestimulación"
+    nota: text("nota"),
+    mime: varchar("mime", { length: 30 }).notNull(),
+    datos: text("datos").notNull(), // imagen en base64
+    miniatura: text("miniatura").notNull(), // versión pequeña en base64 para la galería
+    bytes: integer("bytes").notNull(),
+    consentimientoId: integer("consentimiento_id").references(() => consentimientosFirmados.id),
+    tomadaPor: integer("tomada_por").references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+    ip: varchar("ip", { length: 64 }),
+    huella: varchar("huella", { length: 64 }).notNull(),
+  },
+  (t) => [index("fotos_paciente_idx").on(t.pacienteId, t.fecha)],
+);
+
 /** Conversación de WhatsApp con un número. Una por teléfono; la asesora que la toma queda como responsable. */
 export const waConversaciones = pgTable(
   "wa_conversaciones",

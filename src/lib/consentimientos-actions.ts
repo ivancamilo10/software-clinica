@@ -89,7 +89,7 @@ export async function firmarConsentimiento(_: ActionState, fd: FormData): Promis
 
 const PlantillaSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
-  tipo: z.enum(["datos", "atencion", "procedimiento"], "elige el tipo"),
+  tipo: z.enum(["datos", "atencion", "procedimiento", "imagenes"], "elige el tipo"),
   nombre: z.string().min(4, "nombre muy corto").max(120),
   texto: z.string().min(40, "el texto es muy corto").max(12000),
 });

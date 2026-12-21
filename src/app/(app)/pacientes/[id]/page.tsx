@@ -16,6 +16,7 @@ import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
 import { imc } from "@/lib/hc-plantilla";
 import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
+import { consentimientoFotos, getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
 import { edad, fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
@@ -28,7 +29,8 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   // Todo lo que no depende de lo demás se pide a la vez: la pantalla espera a la consulta más lenta, no a la suma.
   // La historia se adelanta sólo para roles que podrían verla; si no hay acceso, se descarta sin mostrarse.
   const verConsent = puede(u.rol, "consentimientos");
-  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos] = await Promise.all([
+  const verFotos = puede(u.rol, "fotos");
+  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos, fotos, permisoFotos] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     puede(u.rol, "historia") ? getHistoria(pacienteId) : null,
@@ -38,6 +40,8 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
     verPacks && verCaja ? packsParaVender() : [],
     verConsent ? getConsentimientosPaciente(pacienteId) : [],
     verConsent ? tieneAutorizacionDatos(pacienteId) : true,
+    verFotos ? getFotosPaciente(pacienteId) : [],
+    verFotos ? consentimientoFotos(pacienteId) : null,
   ]);
   if (!data) notFound();
   const { paciente: p } = data;
@@ -280,6 +284,37 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           </section>
         )}
 
+        {verFotos && (
+          <section className="space-y-4">
+            <h2 className="section-title">Fotos antes y después</h2>
+            <div className="card space-y-3 p-3">
+              {!permisoFotos && (
+                <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                  <AlertTriangle size={14} className="mt-0.5 shrink-0" /> Para tomar fotos primero hay que firmar el consentimiento fotográfico.
+                </p>
+              )}
+              {fotos.length === 0 && <Empty>Sin fotos.</Empty>}
+              {fotos.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {fotos.map((f) => (
+                    <a key={f.id} href={`/api/fotos/${f.id}`} target="_blank" rel="noreferrer" className="group relative block overflow-hidden rounded-lg bg-well">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- miniatura protegida por sesión */}
+                      <img src={`/api/fotos/${f.id}?m=1`} alt={`${nombreTipoFoto(f.tipo)} · ${f.zona ?? "foto"}`} loading="lazy" className="aspect-[4/3] w-full object-cover transition group-hover:scale-105" />
+                      <span className={`absolute left-1.5 top-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white ${f.tipo === "antes" ? "bg-ink/70" : f.tipo === "despues" ? "bg-brand" : "bg-stone-500"}`}>{nombreTipoFoto(f.tipo)}</span>
+                      <span className="block truncate bg-card px-2 py-1 text-[10.5px] text-muted">
+                        {fmtFecha(f.fecha)}
+                        {f.zona ? ` · ${f.zona}` : ""}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              )}
+              <Link href={permisoFotos ? `/fotos?paciente=${p.id}` : `/pacientes/${p.id}/consentimiento`} className="btn-ghost w-full justify-center text-xs">
+                {permisoFotos ? "Tomar foto" : "Firmar consentimiento fotográfico"}
+              </Link>
+            </div>
+          </section>
+        )}
         <section className="space-y-4">
           <h2 className="section-title">Turnos</h2>
           <div className="card space-y-1 p-2">

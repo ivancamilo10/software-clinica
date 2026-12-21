@@ -1,0 +1,20 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm use 22 || true
+        - npm ci
+    build:
+      commands:
+        # Amplify no pasa las variables de la consola al servidor (SSR) por sí solo: se escriben en .env.production.
+        - env | grep -E '^(DATABASE_URL|DATABASE_SSL|CRON_SECRET|APP_URL|RECORDATORIOS_MODO|WHATSAPP_[A-Z_]+)=' >> .env.production || true
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*

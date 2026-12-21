@@ -1,14 +1,16 @@
 import "dotenv/config";
 
-/** Aplica las migraciones de ./drizzle a Neon (si hay DATABASE_URL) o a PGlite local. */
+/** Aplica las migraciones de ./drizzle a PostgreSQL (si hay DATABASE_URL) o a PGlite local. */
 async function main() {
   const url = process.env.DATABASE_URL;
   if (url) {
-    const { neon } = await import("@neondatabase/serverless");
-    const { drizzle } = await import("drizzle-orm/neon-http");
-    const { migrate } = await import("drizzle-orm/neon-http/migrator");
-    await migrate(drizzle(neon(url)), { migrationsFolder: "./drizzle" });
-    console.log("✔ Migraciones aplicadas en Neon");
+    const { Pool } = await import("pg");
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    const { migrate } = await import("drizzle-orm/node-postgres/migrator");
+    const pool = new Pool({ connectionString: url, ssl: process.env.DATABASE_SSL === "off" ? false : { rejectUnauthorized: false } });
+    await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+    await pool.end();
+    console.log("✔ Migraciones aplicadas en PostgreSQL");
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
     const { drizzle } = await import("drizzle-orm/pglite");

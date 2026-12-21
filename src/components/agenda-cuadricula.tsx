@@ -1,0 +1,103 @@
+import Link from "next/link";
+import type { EstadoTurno } from "@/db/schema";
+import { aMinutos, deMinutos, fmtHora } from "@/lib/fechas";
+
+type TurnoCuadricula = {
+  id: number;
+  inicio: Date;
+  duracion: number;
+  estado: EstadoTurno;
+  motivo: string | null;
+  sobreturno: boolean;
+  pacienteId: number;
+  paciente: string;
+  profesionalId: number;
+};
+
+const PX_POR_15 = 44;
+const COLORES: Record<EstadoTurno, string> = {
+  pendiente: "bg-[#f3e9a6] border-[#d9c95a] text-ink",
+  confirmado: "bg-[#8fd1a4] border-[#4fa56b] text-ink",
+  en_sala: "bg-[#e6c6ee] border-[#b985c7] text-ink",
+  atendido: "bg-[#b9d7ee] border-[#6fa6cc] text-ink",
+  ausente: "bg-[#f6b5b5] border-[#d97a7a] text-ink",
+  cancelado: "bg-stone-200 border-stone-300 text-muted line-through",
+};
+const ETIQUETA: Record<EstadoTurno, string> = {
+  pendiente: "Pendiente",
+  confirmado: "Confirmado",
+  en_sala: "En sala",
+  atendido: "Atendido",
+  ausente: "Ausente",
+  cancelado: "Cancelado",
+};
+
+/** Agenda del día en columnas por profesional, con eje de horas cada 15 minutos. */
+export function AgendaCuadricula({ turnos, columnas }: { turnos: TurnoCuadricula[]; columnas: { id: number; nombre: string; especialidad?: string }[] }) {
+  const mins = turnos.map((t) => ({ t, ini: aMinutos(fmtHora(t.inicio)) }));
+  const desde = Math.floor(Math.min(7 * 60, ...mins.map((m) => m.ini)) / 60) * 60;
+  const hasta = Math.ceil(Math.max(19 * 60, ...mins.map((m) => m.ini + m.t.duracion)) / 60) * 60;
+  const filas = (hasta - desde) / 15;
+  const alto = filas * PX_POR_15;
+  const marcas = Array.from({ length: filas }, (_, i) => desde + i * 15);
+
+  return (
+    <section className="card overflow-x-auto p-0" aria-label="Agenda por profesional">
+      <div className="min-w-fit" style={{ minWidth: 64 + columnas.length * 220 }}>
+        {/* Encabezados */}
+        <div className="sticky top-0 z-20 grid border-b border-line bg-card" style={{ gridTemplateColumns: `64px repeat(${columnas.length}, minmax(200px, 1fr))` }}>
+          <div />
+          {columnas.map((c) => (
+            <div key={c.id} className="border-l border-line px-3 py-3 text-center">
+              <p className="truncate text-sm font-bold">{c.nombre}</p>
+              {c.especialidad && <p className="truncate text-[11px] text-muted">{c.especialidad}</p>}
+            </div>
+          ))}
+        </div>
+
+        <div className="grid" style={{ gridTemplateColumns: `64px repeat(${columnas.length}, minmax(200px, 1fr))` }}>
+          {/* Eje de horas */}
+          <div className="relative" style={{ height: alto }}>
+            {marcas.map((m, i) => (
+              <span key={m} className={`absolute right-2 -translate-y-1/2 text-[11px] tabular-nums ${m % 60 === 0 ? "font-semibold text-ink" : "text-faint"}`} style={{ top: i * PX_POR_15 + (i === 0 ? 8 : 0) }}>
+                {deMinutos(m)}
+              </span>
+            ))}
+          </div>
+
+          {columnas.map((c) => (
+            <div key={c.id} className="relative border-l border-line" style={{ height: alto }}>
+              {marcas.map((m, i) => (
+                <div key={m} className={`absolute inset-x-0 border-t ${m % 60 === 0 ? "border-line" : "border-line/50"}`} style={{ top: i * PX_POR_15 }} />
+              ))}
+              {mins
+                .filter((m) => m.t.profesionalId === c.id)
+                .map(({ t, ini }) => {
+                  const top = ((ini - desde) / 15) * PX_POR_15;
+                  const h = Math.max(PX_POR_15, (t.duracion / 15) * PX_POR_15) - 2;
+                  return (
+                    <Link
+                      key={t.id}
+                      href={`/pacientes/${t.pacienteId}`}
+                      title={`${fmtHora(t.inicio)} · ${t.paciente} · ${ETIQUETA[t.estado]}${t.motivo ? ` · ${t.motivo}` : ""}`}
+                      className={`absolute inset-x-1.5 overflow-hidden rounded-md border px-2 py-1 text-xs shadow-sm transition hover:z-10 hover:shadow-md ${COLORES[t.estado]}`}
+                      style={{ top: top + 1, height: h }}
+                    >
+                      <span className="block truncate font-semibold">
+                        {fmtHora(t.inicio)} · {t.paciente}
+                      </span>
+                      <span className="block truncate text-[11px] opacity-80">
+                        {ETIQUETA[t.estado]}
+                        {t.sobreturno ? " · Sobreturno" : ""}
+                        {t.motivo ? ` · ${t.motivo}` : ""}
+                      </span>
+                    </Link>
+                  );
+                })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

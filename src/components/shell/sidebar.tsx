@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sparkles, CalendarHeart, Hourglass, ScanFace, ClipboardPlus, Gem, CircleDollarSign, Handshake, ReceiptText, BadgeDollarSign, GraduationCap, KeyRound, Landmark, ScrollText, Signature, MessageCircleHeart, BellDot } from "lucide-react";
+import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera } from "@phosphor-icons/react";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú agrupado por área de trabajo, con el nombre siempre visible junto al icono. */
@@ -10,38 +10,39 @@ const grupos = [
   {
     titulo: "Atención",
     items: [
-      { href: "/", label: "Panel", icon: Sparkles, permiso: "panel" },
-      { href: "/agenda", label: "Agenda", icon: CalendarHeart, permiso: "agenda" },
-      { href: "/chat", label: "Chat de WhatsApp", icon: MessageCircleHeart, permiso: "chat" },
-      { href: "/disponibilidad", label: "Disponibilidad", icon: Hourglass, permiso: "disponibilidad" },
-      { href: "/recordatorios", label: "Recordatorios", icon: BellDot, permiso: "recordatorios" },
+      { href: "/", label: "Panel", icon: SquaresFour, permiso: "panel" },
+      { href: "/agenda", label: "Agenda", icon: CalendarCheck, permiso: "agenda" },
+      { href: "/chat", label: "Chat de WhatsApp", icon: ChatsCircle, permiso: "chat" },
+      { href: "/disponibilidad", label: "Disponibilidad", icon: HourglassMedium, permiso: "disponibilidad" },
+      { href: "/recordatorios", label: "Recordatorios", icon: BellRinging, permiso: "recordatorios" },
     ],
   },
   {
     titulo: "Pacientes",
     items: [
-      { href: "/pacientes", label: "Pacientes", icon: ScanFace, permiso: "pacientes" },
-      { href: "/historias", label: "Historias clínicas", icon: ClipboardPlus, permiso: "historia" },
-      { href: "/packs", label: "Paquetes", icon: Gem, permiso: "packs" },
+      { href: "/pacientes", label: "Pacientes", icon: UserFocus, permiso: "pacientes" },
+      { href: "/fotos", label: "Fotos", icon: Camera, permiso: "fotos" },
+      { href: "/historias", label: "Historias clínicas", icon: ClipboardText, permiso: "historia" },
+      { href: "/packs", label: "Paquetes", icon: Diamond, permiso: "packs" },
     ],
   },
   {
     titulo: "Finanzas",
     items: [
-      { href: "/caja", label: "Caja", icon: CircleDollarSign, permiso: "caja" },
+      { href: "/caja", label: "Caja", icon: Wallet, permiso: "caja" },
       { href: "/convenios", label: "Convenios y tarifas", icon: Handshake, permiso: "convenios" },
-      { href: "/facturacion", label: "Facturación EPS", icon: ReceiptText, permiso: "facturacion" },
-      { href: "/honorarios", label: "Honorarios", icon: BadgeDollarSign, permiso: "honorarios" },
+      { href: "/facturacion", label: "Facturación EPS", icon: Receipt, permiso: "facturacion" },
+      { href: "/honorarios", label: "Honorarios", icon: Coins, permiso: "honorarios" },
     ],
   },
   {
     titulo: "Administración",
     items: [
-      { href: "/profesionales", label: "Profesionales", icon: GraduationCap, permiso: "profesionales" },
-      { href: "/usuarios", label: "Usuarios", icon: KeyRound, permiso: "usuarios" },
-      { href: "/organizacion", label: "Organización", icon: Landmark, permiso: "organizacion" },
-      { href: "/consentimientos", label: "Consentimientos", icon: Signature, permiso: "plantillas" },
-      { href: "/auditoria", label: "Auditoría", icon: ScrollText, permiso: "auditoria" },
+      { href: "/profesionales", label: "Profesionales", icon: Stethoscope, permiso: "profesionales" },
+      { href: "/usuarios", label: "Usuarios", icon: Key, permiso: "usuarios" },
+      { href: "/organizacion", label: "Organización", icon: Buildings, permiso: "organizacion" },
+      { href: "/consentimientos", label: "Consentimientos", icon: PenNib, permiso: "plantillas" },
+      { href: "/auditoria", label: "Auditoría", icon: Scroll, permiso: "auditoria" },
     ],
   },
 ] as const;
@@ -63,7 +64,7 @@ export function Sidebar({ rol, variant }: { rol: Rol; variant: "rail" | "bar" })
             aria-current={isActive(href) ? "page" : undefined}
             className="flex w-[72px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold text-muted transition active:scale-95 data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:shadow-[var(--shadow-brand)]"
           >
-            <Icon size={18} strokeWidth={1.6} />
+            <Icon size={22} weight="duotone" />
             <span className="w-full truncate text-center">{label.split(" ")[0]}</span>
           </Link>
         ))}
@@ -85,8 +86,8 @@ export function Sidebar({ rol, variant }: { rol: Rol; variant: "rail" | "bar" })
                   aria-current={isActive(href) ? "page" : undefined}
                   className="group relative flex items-center gap-3 rounded-lg py-2 pl-2 pr-3 text-[14.5px] font-semibold tracking-[-0.01em] text-ink/70 transition duration-200 hover:bg-white hover:text-ink hover:shadow-[var(--shadow-soft)] active:scale-[0.98] data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:shadow-[var(--shadow-brand)]"
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-card text-ink/80 shadow-[var(--shadow-soft)] transition group-hover:text-brand group-data-[active=true]:bg-white/15 group-data-[active=true]:text-white group-data-[active=true]:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.2)]">
-                    <Icon size={18} strokeWidth={1.5} />
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand transition group-hover:bg-white group-data-[active=true]:bg-white/15 group-data-[active=true]:text-white group-data-[active=true]:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.2)]">
+                    <Icon size={22} weight="duotone" />
                   </span>
                   <span className="truncate">{label}</span>
                 </Link>

@@ -8,11 +8,11 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #faf8f3; /* fondo de página */
-  --color-frame: #f4efe4; /* marco de la app */
+  --color-canvas: #fefdfb; /* fondo de página */
+  --color-frame: #faf8f4; /* marco de la app */
   --color-card: #ffffff; /* tarjetas */
-  --color-well: #f7f3ea; /* pozos internos (gráficos, campos) */
-  --color-line: #e8e0cf;
+  --color-well: #f8f6f1; /* pozos internos (gráficos, campos) */
+  --color-line: #ede8dc;
   --color-ink: #1b1710; /* texto principal */
   --color-muted: #6e6455; /* texto secundario (más contraste) */
   --color-faint: #a2967f;
@@ -20,7 +20,7 @@
   --color-brand: #98690f;
   --color-brand-600: #7d550b;
   --color-brand-700: #614108;
-  --color-brand-50: #fbf3df;
+  --color-brand-50: #fcf6e6;
 
   --color-danger: #e5364a;
   --color-success: #0f9f65;

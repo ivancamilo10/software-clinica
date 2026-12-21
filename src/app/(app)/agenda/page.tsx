@@ -11,6 +11,7 @@ import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { puede } from "@/lib/permisos";
 import { VistaToggle } from "@/components/vista-toggle";
+import { AgendaCuadricula } from "@/components/agenda-cuadricula";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -23,11 +24,13 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   // Un médico ve por defecto sólo su propia agenda ("Todos" usa profesional=todos).
   const profesionalId =
     typeof sp.profesional === "string" ? Number(sp.profesional) || undefined : u.rol === "medico" ? (u.profesionalId ?? undefined) : undefined;
+  const lista = sp.vista === "lista";
   const puedeAgendar = puede(u.rol, "agendar");
   const puedeAtender = (proId: number) => puede(u.rol, "consultar") && u.profesionalId === proId;
   const [turnos, pros] = await Promise.all([getAgenda(fecha, sede.id, profesionalId), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
 
-  const q = (f: string, p?: number | "todos") => `/agenda?fecha=${f}${p ? `&profesional=${p}` : ""}`;
+  const q = (f: string, p?: number | "todos") => `/agenda?fecha=${f}${p ? `&profesional=${p}` : ""}${lista ? "&vista=lista" : ""}`;
+  const columnas = pros.filter(({ p }) => !profesionalId || p.id === profesionalId).map(({ p, especialidad }) => ({ id: p.id, nombre: p.nombre, especialidad }));
   const resumen = (e: EstadoTurno) => turnos.filter((t) => t.estado === e).length;
 
   return (
@@ -40,6 +43,9 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <VistaToggle actual="dia" dia={fecha} semana={fecha} profesional={profesionalId} />
+        <Link href={`/agenda?fecha=${fecha}${profesionalId ? `&profesional=${profesionalId}` : ""}${lista ? "" : "&vista=lista"}`} className="btn-ghost">
+          {lista ? "Ver cuadrícula" : "Ver lista con acciones"}
+        </Link>
         {/* Selector de fecha estilo píldora */}
         <div className="flex items-center gap-1 rounded-full bg-card p-1 border border-white shadow-[var(--shadow-soft)]">
           <Link
@@ -65,6 +71,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         )}
         <form action="/agenda" className="flex items-center gap-2">
           <input type="hidden" name="profesional" value={profesionalId ?? ""} />
+          {lista && <input type="hidden" name="vista" value="lista" />}
           <input type="date" name="fecha" defaultValue={fecha} className="input h-10 w-40" aria-label="Ir a fecha" />
           <button className="btn-ghost">Ir</button>
         </form>
@@ -97,7 +104,8 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         ))}
       </div>
 
-      <section className="card p-2">
+      {!lista && <AgendaCuadricula turnos={turnos} columnas={columnas} />}
+      {lista && <section className="card p-2">
         {turnos.length === 0 && <Empty>No hay turnos para este día.</Empty>}
         <ul className="divide-y divide-line/60">
           {turnos.map((t) => (
@@ -145,7 +153,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
     </div>
   );
 }

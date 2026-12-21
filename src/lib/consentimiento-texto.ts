@@ -4,6 +4,7 @@ export const TIPOS_CONSENTIMIENTO = [
   { v: "datos", l: "Tratamiento de datos personales" },
   { v: "atencion", l: "Atención en salud" },
   { v: "procedimiento", l: "Procedimiento" },
+  { v: "imagenes", l: "Registro fotográfico" },
 ] as const;
 
 export const nombreTipo = (v: string) => TIPOS_CONSENTIMIENTO.find((t) => t.v === v)?.l ?? v;

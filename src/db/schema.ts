@@ -916,6 +916,7 @@ export const productos = pgTable("productos", {
   costo: numeric("costo", { precision: 12, scale: 2 }).notNull().default("0"),
   exentoIva: boolean("exento_iva").notNull().default(true),
   stockMinimo: integer("stock_minimo").notNull().default(0),
+  foto: text("foto"), // miniatura JPEG como data URL, reducida en el navegador antes de enviarse
   activo: boolean("activo").notNull().default(true),
 });
 

@@ -21,6 +21,7 @@ const ProductoSchema = z.object({
   precio: z.coerce.number().min(0, "precio inválido"),
   costo: z.coerce.number().min(0, "costo inválido"),
   stockMinimo: z.coerce.number().int().min(0).default(0),
+  foto: z.string().max(400_000, "la foto pesa demasiado").startsWith("data:image/jpeg;base64,", "foto inválida").optional(),
   cantidadInicial: z.coerce.number().int("cantidad inválida").min(0, "cantidad inválida").max(100_000).default(0),
 });
 
@@ -44,6 +45,7 @@ export async function crearProducto(_: ActionState, fd: FormData): Promise<Actio
         costo: d.costo.toFixed(2),
         exentoIva: fd.get("exentoIva") === "on",
         stockMinimo: d.stockMinimo,
+        foto: d.foto ?? null,
       })
       .returning({ id: productos.id });
     if (d.cantidadInicial)
@@ -61,7 +63,7 @@ export async function editarProducto(_: ActionState, fd: FormData): Promise<Acti
   const id = Number(fd.get("id"));
   const [dup] = await db.select({ id: productos.id }).from(productos).where(eq(productos.nombre, d.nombre));
   if (dup && dup.id !== id) return { error: "Ya existe un producto con ese nombre." };
-  await db.update(productos).set({ nombre: d.nombre, precio: d.precio.toFixed(2), costo: d.costo.toFixed(2), stockMinimo: d.stockMinimo }).where(eq(productos.id, id));
+  await db.update(productos).set({ nombre: d.nombre, precio: d.precio.toFixed(2), costo: d.costo.toFixed(2), stockMinimo: d.stockMinimo, ...(d.foto && { foto: d.foto }) }).where(eq(productos.id, id));
   refrescar();
   return { error: null };
 }

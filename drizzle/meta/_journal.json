@@ -169,6 +169,13 @@
       "when": 1797975785898,
       "tag": "0023_venta_caja",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797976220150,
+      "tag": "0024_producto_foto",
+      "breakpoints": true
     }
   ]
 }

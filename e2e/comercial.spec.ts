@@ -36,6 +36,9 @@ test.describe("presupuestos, inventario y encuestas", () => {
     await alta.getByPlaceholder(/Protector solar/).fill(nombre);
     await alta.locator('input[name="precio"]').fill("85000");
     await alta.locator('input[name="cantidadInicial"]').fill("5");
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    await alta.getByLabel("Foto del producto").setInputFiles({ name: "crema.png", mimeType: "image/png", buffer: png });
+    await expect(alta.getByText("Cambiar foto")).toBeVisible();
     await alta.getByRole("button", { name: "Guardar producto" }).click();
     await expect(page.getByText("5 und.").first()).toBeVisible();
 

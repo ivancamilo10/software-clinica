@@ -1,11 +1,11 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { Banknote, CreditCard, Landmark, Minus, Plus, Search } from "lucide-react";
+import { Banknote, CreditCard, Landmark, Minus, Package, Plus, Search } from "lucide-react";
 import { venderProductos } from "@/lib/inventario-actions";
 import { fmtMoneda } from "@/lib/fechas";
 
-type Producto = { id: number; nombre: string; precio: number; stock: number };
+type Producto = { id: number; nombre: string; precio: number; stock: number; foto: string | null };
 
 const METODOS = [
   { v: "efectivo", l: "Efectivo", icono: Banknote },
@@ -69,7 +69,7 @@ export function PuntoDeVenta({ productos, cajaAbierta }: { productos: Producto[]
             <input className="input pl-11" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" />
           </label>
         )}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {visibles.map((p) => (
             <button
               key={p.id}
@@ -78,6 +78,14 @@ export function PuntoDeVenta({ productos, cajaAbierta }: { productos: Producto[]
               disabled={(carrito[p.id] ?? 0) >= p.stock}
               className="card card-hover flex cursor-pointer flex-col items-start gap-1 p-4 text-left disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {p.foto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={p.foto} alt="" className="mb-2 aspect-square w-full rounded-lg object-cover" />
+              ) : (
+                <span className="mb-2 grid aspect-square w-full place-items-center rounded-lg bg-well text-faint">
+                  <Package size={40} strokeWidth={1.2} />
+                </span>
+              )}
               <span className="text-[15px] font-semibold">{p.nombre}</span>
               <span className="text-lg font-bold tabular-nums text-brand">{fmtMoneda(p.precio)}</span>
               <span className="text-xs text-muted">{p.stock} disponibles</span>

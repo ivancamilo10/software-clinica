@@ -16,7 +16,7 @@ export default async function VentasPage() {
   await requerir("inventario");
   const sede = await requerirSede();
   const [lista, ventas, abierta] = await Promise.all([getProductosConStock(sede.id), getVentasRecientes(sede.id), getCajaAbierta(sede.id)]);
-  const enVenta = lista.filter((x) => x.p.activo && x.p.tipo === "venta" && x.stock > 0).map((x) => ({ id: x.p.id, nombre: x.p.nombre, precio: Number(x.p.precio), stock: x.stock }));
+  const enVenta = lista.filter((x) => x.p.activo && x.p.tipo === "venta" && x.stock > 0).map((x) => ({ id: x.p.id, nombre: x.p.nombre, precio: Number(x.p.precio), stock: x.stock, foto: x.p.foto }));
 
   return (
     <div className="space-y-6">

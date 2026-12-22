@@ -5,6 +5,7 @@ import { getMovimientos, getPorVencer, getProductosConStock, TIPOS_MOVIMIENTO, T
 import { alternarProducto, crearProducto, editarProducto, registrarMovimiento } from "@/lib/inventario-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Empty, Field, PageHeader } from "@/components/ui";
+import { FotoProducto } from "@/components/foto-producto";
 import { Desplegable } from "@/components/ui/desplegable";
 import { fmtDiaISO, fmtFechaHora, fmtMoneda, hoyISO } from "@/lib/fechas";
 
@@ -27,6 +28,7 @@ export default async function InventarioPage() {
 
         <Desplegable titulo="Agregar producto">
           <ActionForm action={crearProducto} limpiar className="card space-y-3 p-4">
+            <FotoProducto />
             <Field label="Nombre">
               <input name="nombre" className="input" required placeholder="Ej. Protector solar 50+" />
             </Field>
@@ -97,6 +99,10 @@ export default async function InventarioPage() {
             {lista.map(({ p, stock }) => (
               <div key={p.id} className={`border-b border-line/60 px-4 py-4 last:border-0 ${p.activo ? "" : "opacity-50"}`}>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  {p.foto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.foto} alt="" className="size-16 rounded-lg object-cover" />
+                  ) : null}
                   <span className="min-w-48 flex-1">
                     <span className="block text-[15px] font-semibold">{p.nombre}</span>
                     <span className="block text-xs text-muted">
@@ -129,6 +135,9 @@ export default async function InventarioPage() {
                     <summary className="btn-accion w-fit list-none">Editar</summary>
                     <ActionForm action={editarProducto} className="mt-3 grid items-end gap-3 sm:grid-cols-2">
                       <input type="hidden" name="id" value={p.id} />
+                      <div className="sm:col-span-2">
+                        <FotoProducto actual={p.foto} />
+                      </div>
                       <Field label="Nombre">
                         <input name="nombre" className="input" defaultValue={p.nombre} required />
                       </Field>

@@ -10,10 +10,30 @@ import { hoyISO } from "../src/lib/fechas";
  * Crea sólo lo indispensable, sin datos de demostración:
  *  - el usuario administrador (ADMIN_USUARIO, con la contraseña inicial SEED_PASSWORD),
  *  - los festivos de Colombia del año actual y el siguiente.
- * Organización, sedes, profesionales, convenios y demás usuarios se cargan desde la aplicación.
+ *  - la consulta de la Dra. (datos, sede Riomar y horario).
+ * Convenios, servicios y demás usuarios se cargan desde la aplicación.
  * Se puede volver a correr: lo que ya existe no se toca.
  */
 const { usuarios, bloqueos } = schema;
+
+/** Datos de la consulta, confirmables y editables después desde Organización, Profesionales y Disponibilidad. */
+const CONSULTA = { direccion: "Cra. 53 #91-150, Riomar, Barranquilla", telefono: "300 824 8665", desde: "09:00", hasta: "18:30", dias: [1, 2, 3, 4, 5] };
+
+/** Sólo en una base sin profesionales: la Dra., su sede y su horario real. */
+async function cargarConsulta() {
+  const { organizacion, sedes, especialidades, profesionales, profesionalSedes, horarios } = schema;
+  if ((await db.select({ id: profesionales.id }).from(profesionales).limit(1)).length) return console.log("Ya hay profesionales; no se cargan datos de la consulta.");
+  const { direccion, telefono } = CONSULTA;
+  await db.update(organizacion).set({ nombre: "Dra. Angélica Gnecco", direccion, telefono });
+  const [sede] = await db.select({ id: sedes.id }).from(sedes).orderBy(sedes.id).limit(1);
+  await db.update(sedes).set({ nombre: "Riomar", direccion, telefono }).where(eq(sedes.id, sede.id));
+  await db.insert(especialidades).values({ nombre: "Dermatología" }).onConflictDoNothing();
+  const [esp] = await db.select({ id: especialidades.id }).from(especialidades).where(eq(especialidades.nombre, "Dermatología"));
+  const [dra] = await db.insert(profesionales).values({ nombre: "Dra. Angélica Gnecco", especialidadId: esp.id }).returning({ id: profesionales.id });
+  await db.insert(profesionalSedes).values({ profesionalId: dra.id, sedeId: sede.id });
+  await db.insert(horarios).values(CONSULTA.dias.map((diaSemana) => ({ profesionalId: dra.id, sedeId: sede.id, diaSemana, horaInicio: CONSULTA.desde, horaFin: CONSULTA.hasta })));
+  console.log("✔ Consulta cargada: Dra. Angélica Gnecco, sede Riomar, lunes a viernes 09:00–18:30.");
+}
 
 async function main() {
   const usuario = (process.env.ADMIN_USUARIO ?? "admin").trim().toLowerCase();
@@ -33,6 +53,7 @@ async function main() {
   const nuevos = [...festivosColombia(anio), ...festivosColombia(anio + 1)].filter((f) => !hay.has(f.fecha));
   if (nuevos.length) await db.insert(bloqueos).values(nuevos.map((f) => ({ tipo: "feriado" as const, desde: f.fecha, hasta: f.fecha, motivo: `Festivo: ${f.nombre}` })));
   console.log(`✔ Festivos: ${nuevos.length} agregados.`);
+  await cargarConsulta();
 }
 
 main()

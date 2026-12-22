@@ -16,6 +16,7 @@ import {
   guardarTarifa,
 } from "@/lib/convenios-actions";
 import { Empty, Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Editar, Eliminar } from "@/components/ui/crud";
 import { editarAseguradora, editarServicio, eliminarAseguradora, eliminarPlan, eliminarServicio } from "@/lib/crud-actions";
@@ -294,8 +295,7 @@ export default async function ConveniosPage({ searchParams }: PageProps<"/conven
 
         {/* Altas */}
         <aside className="space-y-6">
-          <div>
-            <h2 className="section-title mb-4">Nueva aseguradora</h2>
+          <Desplegable titulo="Nueva aseguradora">
             <ActionForm action={crearAseguradora} className="card space-y-4 p-5">
               <Field label="Nombre *">
                 <input name="nombre" className="input" placeholder="Salud Total EPS" required />
@@ -316,10 +316,9 @@ export default async function ConveniosPage({ searchParams }: PageProps<"/conven
               </div>
               <SubmitButton>Crear</SubmitButton>
             </ActionForm>
-          </div>
+          </Desplegable>
 
-          <div>
-            <h2 className="section-title mb-4">Nuevo plan</h2>
+          <Desplegable titulo="Nuevo plan">
             <ActionForm action={crearPlan} className="card space-y-4 p-5">
               <Field label="Aseguradora *">
                 <select name="aseguradoraId" className="input" required defaultValue="">
@@ -344,10 +343,9 @@ export default async function ConveniosPage({ searchParams }: PageProps<"/conven
               </div>
               <SubmitButton>Crear plan</SubmitButton>
             </ActionForm>
-          </div>
+          </Desplegable>
 
-          <div>
-            <h2 className="section-title mb-4">Nuevo servicio</h2>
+          <Desplegable titulo="Nuevo servicio">
             <ActionForm action={crearServicio} className="card space-y-4 p-5">
               <div className="grid grid-cols-[110px_1fr] gap-3">
                 <Field label="Código *">
@@ -372,7 +370,7 @@ export default async function ConveniosPage({ searchParams }: PageProps<"/conven
               </Field>
               <SubmitButton>Agregar</SubmitButton>
             </ActionForm>
-          </div>
+          </Desplegable>
         </aside>
       </div>
     </div>

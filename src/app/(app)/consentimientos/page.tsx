@@ -5,6 +5,7 @@ import { listPlantillas } from "@/lib/consentimientos";
 import { TIPOS_CONSENTIMIENTO, nombreTipo } from "@/lib/consentimiento-texto";
 import { alternarPlantilla, guardarPlantilla } from "@/lib/consentimientos-actions";
 import { Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 
 export const metadata: Metadata = { title: "Consentimientos" };
@@ -73,10 +74,9 @@ export default async function ConsentimientosPage({ searchParams }: PageProps<"/
         ))}
       </section>
 
-      <section className="card space-y-4 p-6">
-        <h2 className="section-title">Nuevo consentimiento</h2>
+      <Desplegable titulo="Nuevo consentimiento">
         <Formulario />
-      </section>
+      </Desplegable>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  doublePrecision,
   boolean,
   date,
   index,
@@ -1037,4 +1038,22 @@ export const biopsias = pgTable(
     tomadaPor: integer("tomada_por").references(() => usuarios.id),
   },
   (t) => [index("biopsias_paciente_idx").on(t.pacienteId, t.estado)],
+);
+
+/** Cada llamada al proveedor de IA: quién, para qué paciente, cuánto se consumió y cuánto costó (aprox.). */
+export const iaUso = pgTable(
+  "ia_uso",
+  {
+    id: serial("id").primaryKey(),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+    usuarioId: integer("usuario_id"),
+    pacienteId: integer("paciente_id"),
+    tipo: varchar("tipo", { length: 20 }).notNull(), // dictado | resumen
+    modelo: varchar("modelo", { length: 60 }).notNull(),
+    tokensEntrada: integer("tokens_entrada").notNull().default(0),
+    tokensSalida: integer("tokens_salida").notNull().default(0),
+    segundos: integer("segundos").notNull().default(0),
+    costoUsd: doublePrecision("costo_usd").notNull().default(0),
+  },
+  (t) => [index("ia_uso_fecha_idx").on(t.fecha)],
 );

@@ -1,0 +1,2 @@
+/** Campos del formulario de consulta que el dictado puede rellenar (nunca el código CIE-10 ni signos vitales). */
+export const CAMPOS_DICTADO = ["motivo", "anamnesis", "antecedentes", "revisionSistemas", "examenFisico", "analisis", "diagnostico", "tratamiento", "receta", "ordenes", "recomendaciones", "control"];

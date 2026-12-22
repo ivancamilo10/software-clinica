@@ -155,6 +155,13 @@
       "when": 1797885938500,
       "tag": "0021_proteger_consentimientos",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797974906304,
+      "tag": "0022_ia_uso",
+      "breakpoints": true
     }
   ]
 }

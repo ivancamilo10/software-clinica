@@ -5,6 +5,7 @@ import { Building2, CalendarDays } from "lucide-react";
 import { listEspecialidades, listProfesionales, listSedes } from "@/lib/queries";
 import { actualizarSedesProfesional, alternarProfesional, crearProfesional } from "@/lib/actions";
 import { Avatar, Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { SedesCheckboxes } from "@/components/sedes-checkboxes";
 import { Editar, Eliminar } from "@/components/ui/crud";
@@ -120,8 +121,7 @@ export default async function ProfesionalesPage({ searchParams }: PageProps<"/pr
         </div>
       </div>
 
-      <aside>
-        <h2 className="section-title mb-4">Nuevo profesional</h2>
+      <Desplegable titulo="Nuevo profesional">
         <ActionForm action={crearProfesional} className="card space-y-4 p-5">
           <Field label="Nombre completo *">
             <input name="nombre" className="input" placeholder="Dra. Ana Pérez" required />
@@ -150,7 +150,7 @@ export default async function ProfesionalesPage({ searchParams }: PageProps<"/pr
           </Field>
           <SubmitButton>Agregar</SubmitButton>
         </ActionForm>
-      </aside>
+      </Desplegable>
     </div>
   );
 }

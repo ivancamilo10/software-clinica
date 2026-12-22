@@ -14,6 +14,7 @@ import { crearPago, marcarPagado } from "@/lib/actions";
 import { cobrarTurno } from "@/lib/convenios-actions";
 import { liquidar, servicioPorDefecto } from "@/lib/tarifas";
 import { Empty, Field, PageHeader, StatCard } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { fmtFecha, fmtMoneda, horaHHMM, hoyISO } from "@/lib/fechas";
 
@@ -319,8 +320,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
         </div>
 
         {puede(u.rol, "egresos") && (
-          <div>
-            <h2 className="section-title mb-4">Registrar egreso</h2>
+          <Desplegable titulo="Registrar egreso">
             <ActionForm action={registrarEgreso} className="card space-y-4 p-5">
               <Field label="Concepto *">
                 <input name="concepto" className="input" placeholder="Guantes y tapabocas" required />
@@ -355,7 +355,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
               </div>
               <SubmitButton>Registrar egreso</SubmitButton>
             </ActionForm>
-          </div>
+          </Desplegable>
         )}
       </aside>
     </div>

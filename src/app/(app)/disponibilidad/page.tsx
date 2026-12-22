@@ -6,6 +6,7 @@ import { requerirSede } from "@/lib/sede";
 import { getConfigDisponibilidad } from "@/lib/disponibilidad";
 import { agregarHorario, cargarFestivos, crearBloqueo, eliminarBloqueo, eliminarHorario } from "@/lib/disponibilidad-actions";
 import { Avatar, Empty, Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { DIAS, DIAS_CORTOS, hoyISO } from "@/lib/fechas";
 
@@ -196,8 +197,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
             </div>
           </div>
 
-          <div>
-            <h2 className="section-title mb-4">Nuevo bloqueo</h2>
+          <Desplegable titulo="Nuevo bloqueo">
             <ActionForm action={crearBloqueo} className="card space-y-4 p-5">
               <Field label="Tipo *" hint={`Cierre de sede aplica a ${sede.nombre}. Licencia: elige el profesional.`}>
                 <select name="tipo" className="input" defaultValue="licencia">
@@ -233,7 +233,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
                 <CalendarOff size={15} /> Crear bloqueo
               </SubmitButton>
             </ActionForm>
-          </div>
+          </Desplegable>
         </aside>
       </div>
     </div>

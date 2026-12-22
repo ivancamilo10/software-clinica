@@ -4,6 +4,7 @@ import { requerir } from "@/lib/auth";
 import { getOrganizacion } from "@/lib/queries";
 import { alternarEspecialidad, alternarSede, crearEspecialidad, crearSede, guardarOrganizacion } from "@/lib/org-actions";
 import { Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Editar, Eliminar } from "@/components/ui/crud";
 import { editarEspecialidad, editarSede, eliminarEspecialidad, eliminarSede } from "@/lib/crud-actions";
@@ -147,8 +148,7 @@ export default async function OrganizacionPage({ searchParams }: PageProps<"/org
             </ActionForm>
           </div>
 
-          <div>
-            <h2 className="section-title mb-4">Nueva sede</h2>
+          <Desplegable titulo="Nueva sede">
             <ActionForm action={crearSede} className="card space-y-4 p-5">
               <Field label="Nombre *">
                 <input name="nombre" className="input" placeholder="Sede Norte" required />
@@ -161,17 +161,16 @@ export default async function OrganizacionPage({ searchParams }: PageProps<"/org
               </Field>
               <SubmitButton>Crear sede</SubmitButton>
             </ActionForm>
-          </div>
+          </Desplegable>
 
-          <div>
-            <h2 className="section-title mb-4">Nueva especialidad</h2>
+          <Desplegable titulo="Nueva especialidad">
             <ActionForm action={crearEspecialidad} className="card space-y-4 p-5">
               <Field label="Nombre *">
                 <input name="nombre" className="input" placeholder="Dermatología" required />
               </Field>
               <SubmitButton>Agregar</SubmitButton>
             </ActionForm>
-          </div>
+          </Desplegable>
         </aside>
       </div>
     </div>

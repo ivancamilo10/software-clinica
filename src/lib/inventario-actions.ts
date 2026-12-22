@@ -143,6 +143,9 @@ export async function venderProductos(_: ActionState, fd: FormData): Promise<Act
     );
     return { error: null };
   });
-  if (!res.error) revalidatePath("/inventario");
+  if (!res.error) {
+    revalidatePath("/inventario");
+    revalidatePath("/ventas");
+  }
   return res;
 }

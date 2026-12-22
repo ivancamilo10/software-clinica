@@ -6,6 +6,7 @@ import { getCatalogoPacks, packsEnCurso, serviciosParaPacks } from "@/lib/packs"
 import { alternarPack, crearPack } from "@/lib/packs-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Empty, Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { PackProgreso } from "@/components/pack-progreso";
 import { Editar, Eliminar } from "@/components/ui/crud";
 import { editarPack, eliminarPack } from "@/lib/crud-actions";
@@ -102,8 +103,7 @@ export default async function PacksPage() {
         </section>
 
         {editar && (
-          <section className="space-y-4">
-            <h2 className="section-title">Nuevo paquete</h2>
+          <Desplegable titulo="Nuevo paquete">
             <ActionForm action={crearPack} className="card space-y-3 p-4">
               <Field label="Nombre">
                 <input name="nombre" className="input" placeholder="Ej. 6 sesiones de láser" required />
@@ -133,7 +133,7 @@ export default async function PacksPage() {
               </div>
               <SubmitButton>Crear paquete</SubmitButton>
             </ActionForm>
-          </section>
+          </Desplegable>
         )}
       </aside>
     </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { forbidden, notFound } from "next/navigation";
-import { getConsentimientosPaciente } from "@/lib/consentimientos";
+import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
+import { modoIA } from "@/lib/ia";
 import type { Metadata } from "next";
 import { AlertTriangle, History } from "lucide-react";
 import { accesoHC, auditar, getUltimaConsulta } from "@/lib/hc";
@@ -24,6 +25,7 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
     getUltimaConsulta(pacienteId),
     getConsentimientosPaciente(pacienteId),
   ]);
+  const ia = modoIA() === "sin_clave" ? "sin_clave" : (await tieneAutorizacionDatos(pacienteId)) ? "lista" : "sin_autorizacion";
   const conConsentimiento = consentimientos.some((c) => (c.tipo === "atencion" || c.tipo === "procedimiento") && c.decision === "acepta" && !c.revocadoEn);
   if (!data) notFound();
   if (!acceso.ok) {
@@ -96,7 +98,7 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
         )}
       </div>
 
-      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} />
+      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} ia={ia} />
     </div>
   );
 }

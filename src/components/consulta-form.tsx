@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ClipboardCheck, Plus } from "lucide-react";
 import { crearConsulta } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { IaConsulta, type EstadoIA } from "@/components/ia-consulta";
 import { CIE10, codigoCie10De, nombreCie10 } from "@/lib/cie10";
 import { CAUSAS_EXTERNAS, EXAMEN_FISICO_BLANCO, EXAMEN_FISICO_NORMAL, FINALIDADES, imc, REVISION_SISTEMAS_NORMAL, TIPOS_DIAGNOSTICO } from "@/lib/hc-plantilla";
 
@@ -14,6 +15,7 @@ type Props = {
   antecedentes?: string | null;
   /** Último control: sirve para pre-llenar "tipo de diagnóstico" y recordar de qué se trató. */
   profesional: string;
+  ia: EstadoIA;
 };
 
 const CLAVE = (id: number) => `hc-borrador-${id}`;
@@ -58,7 +60,7 @@ function Seccion({ n, titulo, sub, children, abierta = true }: { n: number; titu
   );
 }
 
-export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, profesional }: Props) {
+export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, profesional, ia }: Props) {
   const formRef = useRef<HTMLDivElement>(null);
   const [pesoTalla, setPesoTalla] = useState<{ peso?: number; talla?: number }>({});
   const [recuperado, setRecuperado] = useState(false);
@@ -72,6 +74,16 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
     if (!el) return;
     el.value = valor;
     el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
+  /* El dictado nunca pisa lo escrito: en textos largos se agrega al final; en campos de una línea sólo si están vacíos. */
+  const alDictar = (campos: Record<string, string>) => {
+    for (const [nombre, valor] of Object.entries(campos)) {
+      const el = campo(nombre);
+      if (!el || !valor.trim()) continue;
+      if (!el.value.trim()) poner(nombre, valor);
+      else if (el instanceof HTMLTextAreaElement) poner(nombre, `${el.value.replace(/\s+$/, "")}\n${valor}`);
+    }
   };
 
   /* Borrador local: si se cierra el navegador o se cae la conexión a mitad de consulta, no se pierde lo escrito. */
@@ -174,6 +186,8 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           </button>
         </p>
       )}
+
+      <IaConsulta pacienteId={pacienteId} estado={ia} alDictar={alDictar} />
 
       <ActionForm action={crearConsulta} className="space-y-4" >
         <FormEvents onSubmit={alEnviar} />

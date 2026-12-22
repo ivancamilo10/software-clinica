@@ -31,6 +31,7 @@ test.describe("presupuestos, inventario y encuestas", () => {
     const nombre = `Protector ${Date.now()}`;
     await ingresar(page, "admin");
     await page.goto("/inventario");
+    await page.locator("summary", { hasText: "Nuevo producto" }).click();
     await page.getByPlaceholder(/Protector solar/).fill(nombre);
     await page.locator('input[name="precio"]').fill("85000");
     await page.getByRole("button", { name: "Crear producto" }).click();
@@ -42,11 +43,17 @@ test.describe("presupuestos, inventario y encuestas", () => {
     await page.getByRole("button", { name: "Registrar movimiento" }).click();
     await expect(page.getByText("5 und.").first()).toBeVisible();
 
+    await page.goto("/ventas");
+    await page.waitForLoadState("networkidle");
     const sel = page.getByLabel("Producto 1");
     await sel.selectOption(await sel.locator("option", { hasText: nombre }).getAttribute("value"));
     await page.getByLabel("Cantidad 1").fill("2");
     await page.getByRole("button", { name: "Registrar venta" }).click();
+    await page.goto("/inventario");
     await expect(page.getByText("3 und.").first()).toBeVisible();
+    await page.goto("/ventas");
+    await page.waitForLoadState("networkidle");
+    await sel.selectOption(await sel.locator("option", { hasText: nombre }).getAttribute("value"));
 
     await page.getByLabel("Cantidad 1").fill("9");
     await page.getByRole("button", { name: "Registrar venta" }).click();

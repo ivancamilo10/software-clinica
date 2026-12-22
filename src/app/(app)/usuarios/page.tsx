@@ -5,6 +5,7 @@ import { listProfesionales, listSedes, listUsuarios } from "@/lib/queries";
 import { actualizarSedesUsuario, alternarUsuario, crearUsuario, restablecerPassword } from "@/lib/usuarios-actions";
 import { SedesCheckboxes } from "@/components/sedes-checkboxes";
 import { Avatar, Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { ROL_LABEL, ROLES, veTodasLasSedes } from "@/lib/permisos";
 import { PASSWORD_MIN } from "@/lib/password";
@@ -166,8 +167,7 @@ export default async function UsuariosPage() {
         </div>
       </div>
 
-      <aside>
-        <h2 className="section-title mb-4">Nuevo usuario</h2>
+      <Desplegable titulo="Nuevo usuario">
         <ActionForm action={crearUsuario} className="card space-y-4 p-5">
           <Field label="Nombre *">
             <input name="nombre" className="input" required />
@@ -202,7 +202,7 @@ export default async function UsuariosPage() {
           </Field>
           <SubmitButton>Crear usuario</SubmitButton>
         </ActionForm>
-      </aside>
+      </Desplegable>
     </div>
   );
 }

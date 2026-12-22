@@ -1,34 +1,33 @@
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { getMovimientos, getPorVencer, getProductosConStock, getVentasRecientes, TIPOS_MOVIMIENTO, TIPOS_PRODUCTO } from "@/lib/inventario";
-import { alternarProducto, crearProducto, registrarMovimiento, venderProductos } from "@/lib/inventario-actions";
+import { getMovimientos, getPorVencer, getProductosConStock, TIPOS_MOVIMIENTO, TIPOS_PRODUCTO } from "@/lib/inventario";
+import { alternarProducto, crearProducto, registrarMovimiento } from "@/lib/inventario-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Empty, Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
 import { fmtDiaISO, fmtFechaHora, fmtMoneda, hoyISO } from "@/lib/fechas";
 
-export const metadata: Metadata = { title: "Inventario y ventas" };
+export const metadata: Metadata = { title: "Inventario de productos" };
 
 export default async function InventarioPage() {
   await requerir("inventario");
   const sede = await requerirSede();
-  const [lista, movs, ventas, porVencer] = await Promise.all([getProductosConStock(sede.id), getMovimientos(sede.id), getVentasRecientes(sede.id), getPorVencer(sede.id)]);
+  const [lista, movs, porVencer] = await Promise.all([getProductosConStock(sede.id), getMovimientos(sede.id), getPorVencer(sede.id)]);
   const activos = lista.filter((x) => x.p.activo);
-  const enVenta = activos.filter((x) => x.p.tipo === "venta" && x.stock > 0);
   const bajos = activos.filter((x) => x.stock <= x.p.stockMinimo);
 
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-8">
         <PageHeader
-          title="Inventario y ventas"
-          subtitle={`Existencias de ${sede.nombre}. Las ventas de mostrador no se enlazan a la historia clínica; los productos exentos de IVA se marcan en su ficha.`}
+          title="Inventario de productos"
+          subtitle={`Existencias de ${sede.nombre}. Entradas, consumos y productos. Para cobrar usa «Vender productos».`}
         />
 
         <p className="text-xs text-muted">
           Excel del mes:{" "}
-          <a href={`/exportar/inventario?mes=${hoyISO().slice(0, 7)}`} className="font-semibold text-brand hover:underline">movimientos</a> ·{" "}
-          <a href={`/exportar/ventas-productos?mes=${hoyISO().slice(0, 7)}`} className="font-semibold text-brand hover:underline">ventas</a>
+          <a href={`/exportar/inventario?mes=${hoyISO().slice(0, 7)}`} className="font-semibold text-brand hover:underline">movimientos</a>
         </p>
 
         {(bajos.length > 0 || porVencer.length > 0) && (
@@ -97,54 +96,9 @@ export default async function InventarioPage() {
             ))}
           </div>
         </section>
-
-        {ventas.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="section-title">Ventas recientes</h2>
-            <div className="card p-2">
-              {ventas.map((v) => (
-                <div key={v.id} className="fila md:grid-cols-[1fr_1fr_auto]">
-                  <span className="text-xs text-muted">{fmtFechaHora(v.fecha)}</span>
-                  <span className="truncate text-sm">{v.cliente ?? "Mostrador"} · {v.metodo}</span>
-                  <span className="text-sm font-bold tabular-nums">{fmtMoneda(v.total)}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
       </div>
 
       <aside className="space-y-6 xl:pt-10">
-        <section className="space-y-4">
-          <h2 className="section-title">Vender productos</h2>
-          <ActionForm action={venderProductos} className="card space-y-3 p-4">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="grid grid-cols-[1fr_70px] gap-2">
-                <select name="prod" className="input" defaultValue="" aria-label={`Producto ${i + 1}`}>
-                  <option value="">Producto…</option>
-                  {enVenta.map((x) => (
-                    <option key={x.p.id} value={x.p.id}>
-                      {x.p.nombre} ({x.stock}) · {fmtMoneda(x.p.precio)}
-                    </option>
-                  ))}
-                </select>
-                <input name="cant" type="number" min={1} defaultValue={1} className="input" aria-label={`Cantidad ${i + 1}`} />
-              </div>
-            ))}
-            <Field label="Cliente (opcional)">
-              <input name="cliente" className="input" maxLength={120} />
-            </Field>
-            <Field label="Método de pago">
-              <select name="metodo" className="input" defaultValue="efectivo">
-                <option value="efectivo">Efectivo</option>
-                <option value="tarjeta">Tarjeta</option>
-                <option value="transferencia">Transferencia</option>
-              </select>
-            </Field>
-            <SubmitButton>Registrar venta</SubmitButton>
-          </ActionForm>
-        </section>
-
         <section className="space-y-4">
           <h2 className="section-title">Entrada, consumo o ajuste</h2>
           <ActionForm action={registrarMovimiento} className="card space-y-3 p-4">
@@ -185,8 +139,7 @@ export default async function InventarioPage() {
           </ActionForm>
         </section>
 
-        <section className="space-y-4">
-          <h2 className="section-title">Nuevo producto</h2>
+        <Desplegable titulo="Nuevo producto">
           <ActionForm action={crearProducto} className="card space-y-3 p-4">
             <Field label="Nombre">
               <input name="nombre" className="input" required placeholder="Ej. Protector solar 50+" />
@@ -216,7 +169,7 @@ export default async function InventarioPage() {
             </label>
             <SubmitButton>Crear producto</SubmitButton>
           </ActionForm>
-        </section>
+        </Desplegable>
       </aside>
     </div>
   );

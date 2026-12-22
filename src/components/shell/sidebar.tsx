@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown } from "@phosphor-icons/react";
+import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag } from "@phosphor-icons/react";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú agrupado por área de trabajo, con el nombre siempre visible junto al icono. */
@@ -28,10 +28,17 @@ const grupos = [
     ],
   },
   {
+    // La venta de productos es un negocio aparte de los servicios médicos.
+    titulo: "Productos",
+    items: [
+      { href: "/ventas", label: "Vender productos", icon: ShoppingBag, permiso: "inventario" },
+      { href: "/inventario", label: "Inventario", icon: Package, permiso: "inventario" },
+    ],
+  },
+  {
     titulo: "Finanzas",
     items: [
       { href: "/caja", label: "Caja", icon: Wallet, permiso: "caja" },
-      { href: "/inventario", label: "Inventario y ventas", icon: Package, permiso: "inventario" },
       { href: "/convenios", label: "Convenios y tarifas", icon: Handshake, permiso: "convenios" },
       { href: "/facturacion", label: "Facturación EPS", icon: Receipt, permiso: "facturacion" },
       { href: "/honorarios", label: "Honorarios", icon: Coins, permiso: "honorarios" },
@@ -85,7 +92,7 @@ type GrupoVisible = { titulo: string; items: readonly { href: string; label: str
 /** Grupos plegables: quedan abiertos el del lugar donde estás y los de uso diario; el resto se abre con un clic. */
 function NavLateral({ grupos, isActive }: { grupos: GrupoVisible[]; isActive: (href: string) => boolean }) {
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
-  const abierto = (g: GrupoVisible) => abiertos[g.titulo] ?? (g.items.some((i) => isActive(i.href)) || g.titulo === "Atención" || g.titulo === "Pacientes");
+  const abierto = (g: GrupoVisible) => abiertos[g.titulo] ?? (g.items.some((i) => isActive(i.href)) || g.titulo === "Atención" || g.titulo === "Pacientes" || g.titulo === "Productos");
   return (
     <nav aria-label="Principal" className="space-y-1">
       {grupos.map((g) => (
@@ -107,7 +114,7 @@ function NavLateral({ grupos, isActive }: { grupos: GrupoVisible[]; isActive: (h
                     href={href}
                     data-active={isActive(href)}
                     aria-current={isActive(href) ? "page" : undefined}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2 text-[14.5px] font-semibold text-ink/75 transition hover:bg-white hover:text-ink data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:shadow-[var(--shadow-brand)]"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-white hover:text-ink data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:shadow-[var(--shadow-brand)]"
                   >
                     <Icon size={20} weight="duotone" className="shrink-0" />
                     <span className="truncate">{label}</span>

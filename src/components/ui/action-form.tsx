@@ -18,18 +18,23 @@ export function ActionForm({
   action,
   children,
   className = "",
+  limpiar = false,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   children: React.ReactNode;
   className?: string;
+  /** Vacía el formulario al guardar (altas repetidas: evita registrar dos veces lo mismo). */
+  limpiar?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, { error: null });
   const ref = useRef<HTMLFormElement>(null);
   const inicial = useRef(state);
   // Guardado con éxito dentro de un panel "Editar" → se cierra el panel.
   useEffect(() => {
-    if (state !== inicial.current && !state.error) ref.current?.closest("details")?.removeAttribute("open");
-  }, [state]);
+    if (state === inicial.current || state.error) return;
+    ref.current?.closest("details")?.removeAttribute("open");
+    if (limpiar) ref.current?.reset();
+  }, [state, limpiar]);
   return (
     <form
       ref={ref}

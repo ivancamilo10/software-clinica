@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { getMovimientos, getPorVencer, getProductosConStock, TIPOS_MOVIMIENTO, TIPOS_PRODUCTO } from "@/lib/inventario";
-import { alternarProducto, crearProducto, registrarMovimiento } from "@/lib/inventario-actions";
+import { alternarProducto, crearProducto, editarProducto, registrarMovimiento } from "@/lib/inventario-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Empty, Field, PageHeader } from "@/components/ui";
 import { Desplegable } from "@/components/ui/desplegable";
 import { fmtDiaISO, fmtFechaHora, fmtMoneda, hoyISO } from "@/lib/fechas";
 
-export const metadata: Metadata = { title: "Inventario de productos" };
+export const metadata: Metadata = { title: "Productos" };
 
 export default async function InventarioPage() {
   await requerir("inventario");
@@ -21,9 +21,44 @@ export default async function InventarioPage() {
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-8">
         <PageHeader
-          title="Inventario de productos"
-          subtitle={`Existencias de ${sede.nombre}. Entradas, consumos y productos. Para cobrar usa «Vender productos».`}
+          title="Productos"
+          subtitle={`Existencias de ${sede.nombre}. Agrega, repón y cambia precios. Para cobrar usa «Vender productos».`}
         />
+
+        <Desplegable titulo="Agregar producto">
+          <ActionForm action={crearProducto} limpiar className="card space-y-3 p-4">
+            <Field label="Nombre">
+              <input name="nombre" className="input" required placeholder="Ej. Protector solar 50+" />
+            </Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Tipo">
+                <select name="tipo" className="input" defaultValue="venta">
+                  <option value="venta">Venta</option>
+                  <option value="insumo">Insumo</option>
+                </select>
+              </Field>
+              <Field label="Código">
+                <input name="codigo" className="input" maxLength={30} />
+              </Field>
+              <Field label="Precio de venta">
+                <input name="precio" type="number" min={0} step={500} defaultValue={0} className="input" />
+              </Field>
+              <Field label="Costo">
+                <input name="costo" type="number" min={0} step={500} defaultValue={0} className="input" />
+              </Field>
+              <Field label="Unidades que tienes hoy">
+                <input name="cantidadInicial" type="number" min={0} defaultValue={0} className="input" />
+              </Field>
+              <Field label="Avisar cuando queden">
+                <input name="stockMinimo" type="number" min={0} defaultValue={0} className="input" />
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="exentoIva" defaultChecked /> Exento de IVA
+            </label>
+            <SubmitButton>Guardar producto</SubmitButton>
+          </ActionForm>
+        </Desplegable>
 
         <p className="text-xs text-muted">
           Excel del mes:{" "}
@@ -58,23 +93,62 @@ export default async function InventarioPage() {
         <section className="space-y-4">
           <h2 className="section-title">Productos ({lista.length})</h2>
           <div className="card p-2">
-            {lista.length === 0 && <Empty>Aún no hay productos. Crea el primero a la derecha.</Empty>}
+            {lista.length === 0 && <Empty>Aún no hay productos. Usa «Agregar producto».</Empty>}
             {lista.map(({ p, stock }) => (
-              <div key={p.id} className={`fila md:grid-cols-[2fr_1fr_1fr_1fr_auto] ${p.activo ? "" : "opacity-50"}`}>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{p.nombre}</span>
-                  <span className="block text-xs text-muted">
-                    {TIPOS_PRODUCTO[p.tipo as keyof typeof TIPOS_PRODUCTO]}
-                    {p.codigo && ` · ${p.codigo}`} · {p.exentoIva ? "Exento de IVA" : "Con IVA"}
+              <div key={p.id} className={`border-b border-line/60 px-4 py-4 last:border-0 ${p.activo ? "" : "opacity-50"}`}>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <span className="min-w-48 flex-1">
+                    <span className="block text-[15px] font-semibold">{p.nombre}</span>
+                    <span className="block text-xs text-muted">
+                      {TIPOS_PRODUCTO[p.tipo as keyof typeof TIPOS_PRODUCTO]}
+                      {p.codigo && ` · ${p.codigo}`} · {p.exentoIva ? "Exento de IVA" : "Con IVA"}
+                    </span>
                   </span>
-                </span>
-                <span className="text-sm tabular-nums">{p.tipo === "venta" ? fmtMoneda(p.precio) : "—"}</span>
-                <span className="text-xs text-muted tabular-nums">Costo {fmtMoneda(p.costo)}</span>
-                <span className={`text-sm font-bold tabular-nums ${stock <= p.stockMinimo ? "text-danger" : ""}`}>{stock} und.</span>
-                <form action={alternarProducto}>
-                  <input type="hidden" name="id" value={p.id} />
-                  <button className="btn-accion">{p.activo ? "Retirar" : "Activar"}</button>
-                </form>
+                  <span className="text-sm font-semibold tabular-nums">{p.tipo === "venta" ? fmtMoneda(p.precio) : "Insumo"}</span>
+                  <span className={`text-sm font-bold tabular-nums ${stock <= p.stockMinimo ? "text-danger" : ""}`}>{stock} und.</span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-start gap-2">
+                  <details className="open:w-full">
+                    <summary className="btn-accion w-fit list-none">Agregar unidades</summary>
+                    <ActionForm action={registrarMovimiento} limpiar className="mt-3 grid items-end gap-3 sm:grid-cols-[120px_1fr_1fr_auto]">
+                      <input type="hidden" name="productoId" value={p.id} />
+                      <input type="hidden" name="tipo" value="entrada" />
+                      <Field label="Cuántas llegaron">
+                        <input name="cantidad" type="number" min={1} className="input" required />
+                      </Field>
+                      <Field label="Lote (opcional)">
+                        <input name="lote" className="input" maxLength={40} />
+                      </Field>
+                      <Field label="Vence (opcional)">
+                        <input name="venceEn" type="date" className="input" />
+                      </Field>
+                      <SubmitButton>Sumar</SubmitButton>
+                    </ActionForm>
+                  </details>
+                  <details className="open:w-full">
+                    <summary className="btn-accion w-fit list-none">Editar</summary>
+                    <ActionForm action={editarProducto} className="mt-3 grid items-end gap-3 sm:grid-cols-2">
+                      <input type="hidden" name="id" value={p.id} />
+                      <Field label="Nombre">
+                        <input name="nombre" className="input" defaultValue={p.nombre} required />
+                      </Field>
+                      <Field label="Precio de venta">
+                        <input name="precio" type="number" min={0} defaultValue={Number(p.precio)} className="input" />
+                      </Field>
+                      <Field label="Costo">
+                        <input name="costo" type="number" min={0} defaultValue={Number(p.costo)} className="input" />
+                      </Field>
+                      <Field label="Avisar cuando queden">
+                        <input name="stockMinimo" type="number" min={0} defaultValue={p.stockMinimo} className="input" />
+                      </Field>
+                      <SubmitButton>Guardar cambios</SubmitButton>
+                    </ActionForm>
+                  </details>
+                  <form action={alternarProducto}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button className="btn-accion">{p.activo ? "Retirar" : "Activar"}</button>
+                  </form>
+                </div>
               </div>
             ))}
           </div>
@@ -100,8 +174,8 @@ export default async function InventarioPage() {
 
       <aside className="space-y-6 xl:pt-10">
         <section className="space-y-4">
-          <h2 className="section-title">Entrada, consumo o ajuste</h2>
-          <ActionForm action={registrarMovimiento} className="card space-y-3 p-4">
+          <h2 className="section-title">Consumo o ajuste</h2>
+          <ActionForm action={registrarMovimiento} limpiar className="card space-y-3 p-4">
             <Field label="Producto">
               <select name="productoId" className="input" required defaultValue="">
                 <option value="" disabled>
@@ -116,7 +190,7 @@ export default async function InventarioPage() {
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Tipo">
-                <select name="tipo" className="input" defaultValue="entrada">
+                <select name="tipo" className="input" defaultValue="salida">
                   <option value="entrada">Entrada (compra)</option>
                   <option value="salida">Consumo en procedimiento</option>
                   <option value="ajuste">Ajuste (+/−)</option>
@@ -139,37 +213,7 @@ export default async function InventarioPage() {
           </ActionForm>
         </section>
 
-        <Desplegable titulo="Nuevo producto">
-          <ActionForm action={crearProducto} className="card space-y-3 p-4">
-            <Field label="Nombre">
-              <input name="nombre" className="input" required placeholder="Ej. Protector solar 50+" />
-            </Field>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Tipo">
-                <select name="tipo" className="input" defaultValue="venta">
-                  <option value="venta">Venta</option>
-                  <option value="insumo">Insumo</option>
-                </select>
-              </Field>
-              <Field label="Código">
-                <input name="codigo" className="input" maxLength={30} />
-              </Field>
-              <Field label="Precio de venta">
-                <input name="precio" type="number" min={0} step={500} defaultValue={0} className="input" />
-              </Field>
-              <Field label="Costo">
-                <input name="costo" type="number" min={0} step={500} defaultValue={0} className="input" />
-              </Field>
-              <Field label="Stock mínimo">
-                <input name="stockMinimo" type="number" min={0} defaultValue={0} className="input" />
-              </Field>
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="exentoIva" defaultChecked /> Exento de IVA
-            </label>
-            <SubmitButton>Crear producto</SubmitButton>
-          </ActionForm>
-        </Desplegable>
+        
       </aside>
     </div>
   );

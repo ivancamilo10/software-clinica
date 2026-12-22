@@ -27,39 +27,31 @@ test.describe("presupuestos, inventario y encuestas", () => {
     await expect(page.getByText("Saldo").locator("..").getByText("$ 1.000.000")).toBeVisible(); // saldo
   });
 
-  test("inventario: entrada, venta con descuento de stock y rechazo si no alcanza", async ({ page }) => {
+  test("productos: se agrega con unidades, se vende, entra a la caja y se puede anular", async ({ page }) => {
     const nombre = `Protector ${Date.now()}`;
     await ingresar(page, "admin");
     await page.goto("/inventario");
-    await page.locator("summary", { hasText: "Nuevo producto" }).click();
-    await page.getByPlaceholder(/Protector solar/).fill(nombre);
-    await page.locator('input[name="precio"]').fill("85000");
-    await page.getByRole("button", { name: "Crear producto" }).click();
-    await expect(page.getByText(nombre).first()).toBeVisible();
-
-    await page.waitForLoadState("networkidle");
-    await page.locator('select[name="productoId"]').selectOption({ label: nombre });
-    await page.locator('input[name="cantidad"]').fill("5");
-    await page.getByRole("button", { name: "Registrar movimiento" }).click();
+    await page.locator("summary", { hasText: "Agregar producto" }).click();
+    const alta = page.locator("form").filter({ has: page.getByPlaceholder(/Protector solar/) });
+    await alta.getByPlaceholder(/Protector solar/).fill(nombre);
+    await alta.locator('input[name="precio"]').fill("85000");
+    await alta.locator('input[name="cantidadInicial"]').fill("5");
+    await alta.getByRole("button", { name: "Guardar producto" }).click();
     await expect(page.getByText("5 und.").first()).toBeVisible();
 
     await page.goto("/ventas");
     await page.waitForLoadState("networkidle");
-    const sel = page.getByLabel("Producto 1");
-    await sel.selectOption(await sel.locator("option", { hasText: nombre }).getAttribute("value"));
-    await page.getByLabel("Cantidad 1").fill("2");
-    await page.getByRole("button", { name: "Registrar venta" }).click();
-    await page.goto("/inventario");
-    await expect(page.getByText("3 und.").first()).toBeVisible();
-    await page.goto("/ventas");
-    await page.waitForLoadState("networkidle");
-    await sel.selectOption(await sel.locator("option", { hasText: nombre }).getAttribute("value"));
+    await page.getByRole("radio", { name: "Tarjeta" }).click();
+    const producto = page.getByRole("button", { name: new RegExp(nombre) }).first();
+    await producto.click();
+    await producto.click();
+    await page.getByRole("button", { name: "Cobrar" }).click();
+    await expect(page.getByText(/Venta registrada por/)).toBeVisible();
+    await expect(page.getByText("3 disponibles")).toBeVisible();
 
-    await page.getByLabel("Cantidad 1").fill("9");
-    await page.getByRole("button", { name: "Registrar venta" }).click();
-    await expect(page.getByText(/No alcanza/)).toBeVisible();
+    await page.getByRole("button", { name: "Anular" }).first().click();
+    await expect(page.getByText("5 disponibles")).toBeVisible();
   });
-
   test("encuesta: un enlace inventado no existe y los reportes exigen sesión", async ({ page, request }) => {
     await page.goto("/encuesta/00000000000000000000000000000000");
     await expect(page.getByText(/could not be found|no se encontr/i).first()).toBeVisible();

@@ -32,7 +32,7 @@ const grupos = [
     titulo: "Productos",
     items: [
       { href: "/ventas", label: "Vender productos", icon: ShoppingBag, permiso: "inventario" },
-      { href: "/inventario", label: "Inventario", icon: Package, permiso: "inventario" },
+      { href: "/inventario", label: "Productos", icon: Package, permiso: "inventario" },
     ],
   },
   {

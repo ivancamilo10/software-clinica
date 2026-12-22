@@ -303,7 +303,7 @@ export async function getCaja(mes: string /* YYYY-MM */, sedeId: number) {
   const fin = rangoDia(`${sig}-01`).inicio;
   const rango = and(eq(pagos.sedeId, sedeId), gte(pagos.fecha, inicio), lt(pagos.fecha, fin));
 
-  const [movimientos, porMetodo] = await Promise.all([
+  const [movimientos, porMetodo, [{ productos }]] = await Promise.all([
     db
       .select({
         id: pagos.id,
@@ -324,11 +324,15 @@ export async function getCaja(mes: string /* YYYY-MM */, sedeId: number) {
       .from(pagos)
       .where(and(rango, eq(pagos.estado, "pagado")))
       .groupBy(pagos.metodo),
+    db
+      .select({ productos: sql<number>`coalesce(sum(${schema.ventasProductos.total}), 0)::float` })
+      .from(schema.ventasProductos)
+      .where(and(eq(schema.ventasProductos.sedeId, sedeId), eq(schema.ventasProductos.anulada, false), gte(schema.ventasProductos.fecha, inicio), lt(schema.ventasProductos.fecha, fin))),
   ]);
 
-  const cobrado = movimientos.filter((p) => p.estado === "pagado").reduce((a, p) => a + Number(p.monto), 0);
+  const cobrado = movimientos.filter((p) => p.estado === "pagado").reduce((a, p) => a + Number(p.monto), 0) + productos;
   const pendiente = movimientos.filter((p) => p.estado === "pendiente").reduce((a, p) => a + Number(p.monto), 0);
-  return { movimientos, porMetodo, cobrado, pendiente };
+  return { movimientos, porMetodo, cobrado, pendiente, productos };
 }
 
 /* ───────────── Organización, sedes y especialidades ───────────── */

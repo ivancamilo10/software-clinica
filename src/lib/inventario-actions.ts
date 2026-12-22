@@ -7,9 +7,12 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
 import { requerir } from "./auth";
-import { requerirSede } from "./sede";
+import { puedeOperarEnSede, requerirSede } from "./sede";
+import { getCajaAbierta } from "./caja";
 
-const { productos, movimientosInventario, ventasProductos } = schema;
+const { productos, movimientosInventario, ventasProductos, cajas } = schema;
+
+const refrescar = () => ["/inventario", "/ventas", "/caja"].forEach((r) => revalidatePath(r));
 
 const ProductoSchema = z.object({
   nombre: z.string().trim().min(2, "ponle un nombre").max(140),
@@ -18,25 +21,48 @@ const ProductoSchema = z.object({
   precio: z.coerce.number().min(0, "precio inválido"),
   costo: z.coerce.number().min(0, "costo inválido"),
   stockMinimo: z.coerce.number().int().min(0).default(0),
+  cantidadInicial: z.coerce.number().int("cantidad inválida").min(0, "cantidad inválida").max(100_000).default(0),
 });
 
 export async function crearProducto(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("inventario");
+  const u = await requerir("inventario");
+  const sede = await requerirSede();
   const parsed = ProductoSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
   const [dup] = await db.select({ id: productos.id }).from(productos).where(eq(productos.nombre, d.nombre));
   if (dup) return { error: "Ya existe un producto con ese nombre." };
-  await db.insert(productos).values({
-    nombre: d.nombre,
-    codigo: d.codigo || null,
-    tipo: d.tipo,
-    precio: d.precio.toFixed(2),
-    costo: d.costo.toFixed(2),
-    exentoIva: fd.get("exentoIva") === "on",
-    stockMinimo: d.stockMinimo,
+  // El producto queda listo para vender: se crea junto con las unidades que ya hay en el estante.
+  await db.transaction(async (tx) => {
+    const [p] = await tx
+      .insert(productos)
+      .values({
+        nombre: d.nombre,
+        codigo: d.codigo || null,
+        tipo: d.tipo,
+        precio: d.precio.toFixed(2),
+        costo: d.costo.toFixed(2),
+        exentoIva: fd.get("exentoIva") === "on",
+        stockMinimo: d.stockMinimo,
+      })
+      .returning({ id: productos.id });
+    if (d.cantidadInicial)
+      await tx.insert(movimientosInventario).values({ productoId: p.id, sedeId: sede.id, tipo: "entrada", cantidad: d.cantidadInicial, precioUnitario: d.costo.toFixed(2), nota: "Existencia inicial", usuarioId: u.id });
   });
-  revalidatePath("/inventario");
+  refrescar();
+  return { error: null };
+}
+
+export async function editarProducto(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requerir("inventario");
+  const parsed = ProductoSchema.omit({ tipo: true, cantidadInicial: true, codigo: true }).safeParse(formToObject(fd));
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const d = parsed.data;
+  const id = Number(fd.get("id"));
+  const [dup] = await db.select({ id: productos.id }).from(productos).where(eq(productos.nombre, d.nombre));
+  if (dup && dup.id !== id) return { error: "Ya existe un producto con ese nombre." };
+  await db.update(productos).set({ nombre: d.nombre, precio: d.precio.toFixed(2), costo: d.costo.toFixed(2), stockMinimo: d.stockMinimo }).where(eq(productos.id, id));
+  refrescar();
   return { error: null };
 }
 
@@ -46,7 +72,7 @@ export async function alternarProducto(fd: FormData) {
     .update(productos)
     .set({ activo: sql`not ${productos.activo}` })
     .where(eq(productos.id, Number(fd.get("id"))));
-  revalidatePath("/inventario");
+  refrescar();
 }
 
 const MovSchema = z.object({
@@ -88,7 +114,7 @@ export async function registrarMovimiento(_: ActionState, fd: FormData): Promise
     nota: d.nota || null,
     usuarioId: u.id,
   });
-  revalidatePath("/inventario");
+  refrescar();
   return { error: null };
 }
 
@@ -115,6 +141,9 @@ export async function venderProductos(_: ActionState, fd: FormData): Promise<Act
   const lista = await db.select().from(productos).where(and(inArray(productos.id, [...pedidas.keys()]), eq(productos.activo, true), eq(productos.tipo, "venta")));
   if (lista.length !== pedidas.size) return { error: "Hay productos que ya no están a la venta." };
 
+  const abierta = await getCajaAbierta(sede.id);
+  if (parsed.data.metodo === "efectivo" && !abierta) return { error: "Para recibir efectivo, primero abre la caja." };
+
   const res = await db.transaction(async (tx): Promise<ActionState> => {
     let total = 0;
     for (const p of lista) {
@@ -128,7 +157,7 @@ export async function venderProductos(_: ActionState, fd: FormData): Promise<Act
     }
     const [v] = await tx
       .insert(ventasProductos)
-      .values({ sedeId: sede.id, metodo: parsed.data.metodo, total: total.toFixed(2), cliente: parsed.data.cliente || null, usuarioId: u.id })
+      .values({ sedeId: sede.id, metodo: parsed.data.metodo, total: total.toFixed(2), cliente: parsed.data.cliente || null, usuarioId: u.id, cajaId: abierta?.c.id ?? null })
       .returning({ id: ventasProductos.id });
     await tx.insert(movimientosInventario).values(
       lista.map((p) => ({
@@ -143,9 +172,24 @@ export async function venderProductos(_: ActionState, fd: FormData): Promise<Act
     );
     return { error: null };
   });
-  if (!res.error) {
-    revalidatePath("/inventario");
-    revalidatePath("/ventas");
-  }
+  if (!res.error) refrescar();
   return res;
+}
+
+/** Anula (no borra) una venta y devuelve las unidades. Si su caja ya se cerró, no se toca: el arqueo quedó firmado. */
+export async function anularVenta(fd: FormData) {
+  const u = await requerir("inventario");
+  const [f] = await db
+    .select({ v: ventasProductos, cerrada: cajas.cerradaEn })
+    .from(ventasProductos)
+    .leftJoin(cajas, eq(ventasProductos.cajaId, cajas.id))
+    .where(eq(ventasProductos.id, Number(fd.get("id"))));
+  if (!f || f.v.anulada || f.cerrada || !(await puedeOperarEnSede(f.v.sedeId))) return;
+  await db.transaction(async (tx) => {
+    const [hecha] = await tx.update(ventasProductos).set({ anulada: true }).where(and(eq(ventasProductos.id, f.v.id), eq(ventasProductos.anulada, false))).returning({ id: ventasProductos.id });
+    if (!hecha) return;
+    const lineas = await tx.select().from(movimientosInventario).where(and(eq(movimientosInventario.ventaId, f.v.id), eq(movimientosInventario.tipo, "venta")));
+    await tx.insert(movimientosInventario).values(lineas.map((l) => ({ productoId: l.productoId, sedeId: l.sedeId, tipo: "ajuste", cantidad: -l.cantidad, ventaId: f.v.id, nota: "Venta anulada", usuarioId: u.id })));
+  });
+  refrescar();
 }

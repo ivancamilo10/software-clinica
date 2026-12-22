@@ -39,7 +39,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
   const sede = await requerirSede();
   const sp = await searchParams;
   const mes = typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : hoyISO().slice(0, 7);
-  const [{ movimientos, cobrado, pendiente }, turnosSinCobro, abierta, gastos] = await Promise.all([
+  const [{ movimientos, cobrado, pendiente, productos }, turnosSinCobro, abierta, gastos] = await Promise.all([
     getCaja(mes, sede.id),
     getPorCobrar(sede.id),
     getCajaAbierta(sede.id),
@@ -86,7 +86,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
             <div className="min-w-48 flex-1">
               <h2 className="font-semibold">Caja abierta</h2>
               <p className="text-xs text-muted">
-                Desde {fmtFecha(abierta.c.abiertaEn)} {horaHHMM(abierta.c.abiertaEn)} · {abierta.abrio} · base {fmtMoneda(resumen.base)}
+                Desde {fmtFecha(abierta.c.abiertaEn)} {horaHHMM(abierta.c.abiertaEn)} · {abierta.abrio} · base {fmtMoneda(resumen.base)} {resumen.totalProductos > 0 && ` · incluye ${fmtMoneda(resumen.totalProductos)} en productos`}
               </p>
             </div>
             <dl className="flex flex-wrap gap-5 text-xs">
@@ -133,7 +133,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
         </Link>
 
         <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-          <StatCard icon={Wallet} label="Cobrado en el mes" value={fmtMoneda(cobrado)} tone="brand" />
+          <StatCard icon={Wallet} label={productos > 0 ? "Cobrado (con productos)" : "Cobrado en el mes"} value={fmtMoneda(cobrado)} tone="brand" />
           <StatCard icon={Wallet} label="Pendiente de cobro" value={<span className="text-danger">{fmtMoneda(pendiente)}</span>} />
           <StatCard icon={TrendingDown} label="Egresos del mes" value={fmtMoneda(gastos.total)} />
           <StatCard

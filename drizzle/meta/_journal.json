@@ -162,6 +162,13 @@
       "when": 1797974906304,
       "tag": "0022_ia_uso",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797975785898,
+      "tag": "0023_venta_caja",
+      "breakpoints": true
     }
   ]
 }

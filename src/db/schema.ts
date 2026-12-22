@@ -931,6 +931,7 @@ export const ventasProductos = pgTable(
     total: numeric("total", { precision: 12, scale: 2 }).notNull(),
     cliente: varchar("cliente", { length: 120 }), // texto libre: no se enlaza a la historia clínica
     usuarioId: integer("usuario_id").references(() => usuarios.id),
+    cajaId: integer("caja_id").references(() => cajas.id),
     anulada: boolean("anulada").notNull().default(false),
   },
   (t) => [index("ventas_productos_fecha_idx").on(t.sedeId, t.fecha)],

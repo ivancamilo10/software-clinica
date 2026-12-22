@@ -35,7 +35,13 @@ export async function getMovimientos(sedeId: number, productoId?: number) {
 
 export async function getVentasRecientes(sedeId: number) {
   await connection();
-  return db.select().from(ventasProductos).where(eq(ventasProductos.sedeId, sedeId)).orderBy(desc(ventasProductos.fecha)).limit(15);
+  const filasVenta = await db
+    .select({ v: ventasProductos, cerrada: sql<boolean>`exists (select 1 from cajas c where c.id = ventas_productos.caja_id and c.cerrada_en is not null)` })
+    .from(ventasProductos)
+    .where(eq(ventasProductos.sedeId, sedeId))
+    .orderBy(desc(ventasProductos.fecha))
+    .limit(15);
+  return filasVenta.map((f) => ({ ...f.v, cerrada: f.cerrada }));
 }
 
 /** Lotes que vencen en los próximos 60 días y aún tienen existencias en la sede. */

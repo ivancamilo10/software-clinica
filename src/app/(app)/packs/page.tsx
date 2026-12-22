@@ -24,7 +24,7 @@ export default async function PacksPage() {
       <div className="min-w-0 space-y-8">
         <PageHeader
           title="Paquetes de sesiones"
-          subtitle="Terapias que se pagan por adelantado (fisioterapia, kinesiología, fonoaudiología…). Se venden desde la ficha del paciente y cada sesión se descuenta al atenderla."
+          subtitle="Tratamientos de varias sesiones que se pagan por adelantado (láser, bioestimulación…). Se venden desde la ficha del paciente y cada sesión se descuenta al atenderla."
         />
 
         <section className="space-y-4">
@@ -106,7 +106,7 @@ export default async function PacksPage() {
             <h2 className="section-title">Nuevo paquete</h2>
             <ActionForm action={crearPack} className="card space-y-3 p-4">
               <Field label="Nombre">
-                <input name="nombre" className="input" placeholder="Ej. 10 sesiones de fisioterapia" required />
+                <input name="nombre" className="input" placeholder="Ej. 6 sesiones de láser" required />
               </Field>
               <Field label="Servicio de cada sesión">
                 <select name="servicioId" className="input" required defaultValue="">

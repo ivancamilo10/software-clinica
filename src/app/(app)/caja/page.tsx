@@ -66,7 +66,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
               <Link href={`/caja?mes=${mover(mes, -1)}`} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Mes anterior">
                 <ArrowLeft size={15} strokeWidth={1.6} />
               </Link>
-              <span className="min-w-36 text-center text-sm font-medium capitalize">{nombreMes}</span>
+              <span className="min-w-36 text-center text-sm font-medium first-letter:uppercase">{nombreMes}</span>
               <Link href={`/caja?mes=${mover(mes, 1)}`} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Mes siguiente">
                 <ArrowRight size={15} strokeWidth={1.6} />
               </Link>

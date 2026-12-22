@@ -88,11 +88,11 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
     : [];
 
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-6">
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={nombre} size="lg" />
-          <div className="min-w-64 flex-1">
+          <div className="min-w-0 flex-1 basis-56">
             <h1 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">{nombre}</h1>
             <p className="text-sm text-muted">
               {p.tipoDocumento} {p.documento} · {edad(p.fechaNacimiento) ?? "—"} años · {data.cobertura ?? "Particular"}

@@ -30,7 +30,9 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const [turnos, pros] = await Promise.all([getAgenda(fecha, sede.id, profesionalId), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
 
   const q = (f: string, p?: number | "todos") => `/agenda?fecha=${f}${p ? `&profesional=${p}` : ""}${lista ? "&vista=lista" : ""}`;
-  const columnas = pros.filter(({ p }) => !profesionalId || p.id === profesionalId).map(({ p, especialidad }) => ({ id: p.id, nombre: p.nombre, especialidad }));
+  const columnas: { id: number; nombre: string; especialidad?: string }[] = pros.filter(({ p }) => !profesionalId || p.id === profesionalId).map(({ p, especialidad }) => ({ id: p.id, nombre: p.nombre, especialidad }));
+  // Un profesional desactivado con citas ese día sigue apareciendo: sus turnos no se pueden perder de vista.
+  for (const t of turnos) if (!columnas.some((c) => c.id === t.profesionalId)) columnas.push({ id: t.profesionalId, nombre: t.profesional });
   const resumen = (e: EstadoTurno) => turnos.filter((t) => t.estado === e).length;
 
   return (

@@ -35,7 +35,7 @@ const ETIQUETA: Record<EstadoTurno, string> = {
 /** Agenda del día en columnas por profesional, con eje de horas cada 15 minutos. */
 export function AgendaCuadricula({ turnos, columnas }: { turnos: TurnoCuadricula[]; columnas: { id: number; nombre: string; especialidad?: string }[] }) {
   const mins = turnos.map((t) => ({ t, ini: aMinutos(fmtHora(t.inicio)) }));
-  const desde = Math.floor(Math.min(7 * 60, ...mins.map((m) => m.ini)) / 60) * 60;
+  const desde = Math.floor(Math.min(8 * 60, ...mins.map((m) => m.ini)) / 60) * 60;
   const hasta = Math.ceil(Math.max(19 * 60, ...mins.map((m) => m.ini + m.t.duracion)) / 60) * 60;
   const filas = (hasta - desde) / 15;
   const alto = filas * PX_POR_15;

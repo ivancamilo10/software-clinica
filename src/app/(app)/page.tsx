@@ -59,7 +59,7 @@ export default async function PanelPage() {
       {siguiente && (
         <section className="card flex flex-wrap items-center gap-4 border-l-4 border-brand p-4 sm:p-5">
           <Avatar name={siguiente.paciente} size="lg" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-48 flex-1">
             <p className="label">{siguiente.estado === "en_sala" ? "Ya llegó — siguiente en atender" : "Siguiente turno"}</p>
             <Link href={`/pacientes/${siguiente.pacienteId}`} className="block truncate text-xl font-semibold hover:text-brand">
               {siguiente.paciente}

@@ -38,7 +38,7 @@ export default async function HonorariosPage({ searchParams }: PageProps<"/honor
         <Link href={`/honorarios?mes=${mesAnterior(mes)}`} className="btn-circle" aria-label="Mes anterior">
           <ChevronLeft size={16} />
         </Link>
-        <span className="min-w-40 text-center text-lg font-semibold capitalize">{NOMBRE_MES.format(new Date(`${mes}-15T12:00:00Z`))}</span>
+        <span className="min-w-40 text-center text-lg font-semibold first-letter:uppercase">{NOMBRE_MES.format(new Date(`${mes}-15T12:00:00Z`))}</span>
         {siguiente <= actual ? (
           <Link href={`/honorarios?mes=${siguiente}`} className="btn-circle" aria-label="Mes siguiente">
             <ChevronRight size={16} />

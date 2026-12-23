@@ -48,6 +48,8 @@ Abre http://localhost:3000. Usuarios de demostración: `admin`, `recepcion`, `as
 
 Detén `npm run dev` antes de correr otros comandos de base de datos (el Postgres local admite un solo proceso). Para empezar de cero, borra `.data` y repite `npm run db:setup`.
 
+Todo lo anterior en un solo paso, para ver el sistema con datos de ejemplo y sin Docker: `npm run demo`.
+
 ## Con Docker
 
 Copia `.env.example` como `.env` y completa `POSTGRES_PASSWORD`, `CRON_SECRET`, `SEED_PASSWORD` y `APP_URL`. Luego:

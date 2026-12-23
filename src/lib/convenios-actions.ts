@@ -237,5 +237,6 @@ export async function cobrarTurno(fd: FormData) {
   if (filas.length) await db.insert(pagos).values(filas);
   if (!t.t.servicioId) await db.update(turnos).set({ servicioId }).where(eq(turnos.id, id));
   revalidatePath("/caja");
+  revalidatePath("/deudas");
   revalidatePath(`/pacientes/${t.t.pacienteId}`);
 }

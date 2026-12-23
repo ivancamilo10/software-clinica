@@ -153,6 +153,12 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
           </p>
         )}
 
+        <p>
+          <Link href="/deudas" className="font-semibold text-brand hover:underline">
+            Ver los pacientes que deben
+          </Link>
+        </p>
+
         {porCobrar.length > 0 && (
           <section className="space-y-4">
             <h2 className="section-title">Por cobrar</h2>

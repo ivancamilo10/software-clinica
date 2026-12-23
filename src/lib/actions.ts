@@ -352,6 +352,44 @@ export async function marcarPagado(fd: FormData) {
   if (p.metodo === "seguro") return;
   const abierta = await getCajaAbierta(p.sedeId);
   if (p.metodo === "efectivo" && !abierta) return;
-  await db.update(pagos).set({ estado: "pagado", cajaId: abierta?.c.id ?? null }).where(eq(pagos.id, id));
+  // La fecha pasa a ser la de hoy: el dinero entra hoy, no el día en que quedó debiendo.
+  await db.update(pagos).set({ estado: "pagado", cajaId: abierta?.c.id ?? null, fecha: new Date() }).where(and(eq(pagos.id, id), eq(pagos.estado, "pendiente")));
   revalidatePath("/caja");
+  revalidatePath("/deudas");
+}
+
+const CobroDeudaSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  monto: z.coerce.number("escribe cuánto paga").positive("escribe cuánto paga"),
+  metodo: z.enum(["efectivo", "tarjeta", "transferencia"], "elige cómo paga"),
+});
+
+/** Recibe el total o un abono de un cobro pendiente. Con abono, lo que falta sigue pendiente con su fecha original. */
+export async function cobrarDeuda(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requerir("caja");
+  const parsed = CobroDeudaSchema.safeParse(formToObject(fd));
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const { id, metodo } = parsed.data;
+  const monto = Math.round(parsed.data.monto * 100) / 100;
+  const [previo] = await db.select({ sedeId: pagos.sedeId }).from(pagos).where(eq(pagos.id, id));
+  if (!previo || !(await puedeOperarEnSede(previo.sedeId))) return { error: "No encontramos ese cobro en tu sede." };
+  const abierta = await getCajaAbierta(previo.sedeId);
+  if (metodo === "efectivo" && !abierta) return { error: "Para recibir efectivo, primero abre la caja." };
+  const error = await db.transaction(async (tx) => {
+    const [p] = await tx.select().from(pagos).where(eq(pagos.id, id)).for("update"); // dos personas no cobran lo mismo a la vez
+    if (p.estado !== "pendiente") return "Este cobro ya se había registrado.";
+    if (p.metodo === "seguro") return "Lo que debe la aseguradora se cobra en Facturación EPS.";
+    const debe = Number(p.monto);
+    if (monto > debe) return "El pago es mayor que la deuda.";
+    const entra = { metodo, estado: "pagado" as const, cajaId: abierta?.c.id ?? null, fecha: new Date() };
+    if (monto === debe) await tx.update(pagos).set(entra).where(eq(pagos.id, id));
+    else {
+      await tx.update(pagos).set({ monto: (debe - monto).toFixed(2) }).where(eq(pagos.id, id));
+      await tx.insert(pagos).values({ pacienteId: p.pacienteId, turnoId: p.turnoId, sedeId: p.sedeId, concepto: `Abono: ${p.concepto}`.slice(0, 160), monto: monto.toFixed(2), ...entra });
+    }
+    return null;
+  });
+  revalidatePath("/deudas");
+  revalidatePath("/caja");
+  return { error };
 }

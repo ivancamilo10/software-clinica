@@ -18,6 +18,7 @@
         "db:ejemplo": "tsx scripts/ejemplo.ts --si",
         "cie10:importar": "tsx scripts/cie10.ts",
         "usuario": "tsx scripts/usuario.ts",
+        "demo": "npm install && npm run db:setup && npm run dev",
         "db:setup": "npm run db:migrate && npm run db:seed",
         "db:studio": "drizzle-kit studio"
     },

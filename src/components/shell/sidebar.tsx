@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@/components/iconos";
+import { CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@/components/iconos";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -40,6 +40,7 @@ const grupos = [
     titulo: "Finanzas",
     items: [
       { href: "/caja", label: "Caja", icon: Wallet, permiso: "caja" },
+      { href: "/deudas", label: "Pacientes que deben", icon: CreditCard, permiso: "caja" },
       { href: "/factura-electronica", label: "Factura electrónica", icon: Receipt, permiso: "facturaElectronica" },
       { href: "/facturacion", label: "Facturación EPS", icon: Bank, permiso: "facturacion" },
       { href: "/convenios", label: "Convenios y tarifas", icon: Handshake, permiso: "convenios" },

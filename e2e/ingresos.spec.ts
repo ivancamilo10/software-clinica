@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { ingresar } from "./ayudas";
+import { documentoUnico, ingresar, registrarPaciente } from "./ayudas";
 
 const TOTALES = /Cobrado en el mes|Cobrado \(con productos\)|Cobrado este mes|Resultado \(cobrado|Facturado este mes|Ingresos y gastos|Efectivo esperado/;
 
@@ -82,4 +82,34 @@ test("ayuda: buscar, pedir soporte y recibir la respuesta", async ({ page }) => 
   await page.context().clearCookies();
   await ingresar(page, "contador", "/ayuda");
   await expect(page.getByText(detalle)).toHaveCount(0); // los pedidos de otros no se ven
+});
+
+test("pacientes que deben: abono, saldo y pago total; el total sólo lo ve la administradora", async ({ page }) => {
+  await ingresar(page, "recepcion");
+  const id = await registrarPaciente(page, { nombres: "Débora", apellidos: "Pendiente", documento: documentoUnico() });
+  await page.goto("/caja");
+  const cobro = page.locator("aside form").filter({ has: page.locator('select[name="estado"]') });
+  await cobro.getByPlaceholder(/Escribe la cédula/).fill("Débora");
+  await cobro.getByText("Débora Pendiente").first().click();
+  await page.locator('aside input[name="monto"]').first().fill("100000");
+  await page.locator('aside select[name="metodo"]').first().selectOption("tarjeta");
+  await page.locator('aside select[name="estado"]').selectOption("pendiente");
+  await page.getByRole("button", { name: "Registrar", exact: true }).click();
+  await page.waitForURL("**/caja");
+
+  await page.goto("/deudas?q=debora");
+  const fila = page.getByRole("listitem").filter({ has: page.locator(`a[href="/pacientes/${id}"]`) });
+  await expect(fila).toContainText("100.000");
+  await expect(page.getByText(/por cobrar a \d+/)).toHaveCount(0);
+  await fila.getByLabel("Cuánto paga").fill("40000");
+  await fila.getByLabel("Cómo paga").selectOption("transferencia");
+  await fila.getByRole("button", { name: "Recibir pago" }).click();
+  await expect(fila).toContainText("60.000");
+  await fila.getByLabel("Cómo paga").selectOption("tarjeta");
+  await fila.getByRole("button", { name: "Recibir pago" }).click();
+  await expect(page.getByText("Nadie llamado «debora» debe dinero.")).toBeVisible();
+
+  await page.context().clearCookies();
+  await ingresar(page, "admin", "/deudas");
+  await expect(page.getByRole("heading", { name: "Pacientes que deben" })).toBeVisible();
 });

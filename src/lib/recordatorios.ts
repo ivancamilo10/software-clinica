@@ -6,6 +6,7 @@ import { fmtDiaISO, fmtHora, hoyISO } from "./fechas";
 import { filas } from "./facturacion";
 import { normalizarCelular } from "./telefono";
 import { ErrorServicio, exigirServicio, modo } from "./modos";
+import { pausaEntreEnvios, whatsappListo } from "./puente";
 import { leerConfig } from "./configuracion";
 
 const { especialidades, organizacion, pacientes, profesionales, recordatorios, sedes, turnos } = schema;
@@ -109,12 +110,15 @@ export async function cancelarRecordatorios(turnoId: number) {
  * dos ejecuciones simultáneas no manden el mismo mensaje dos veces. Tras 3 intentos queda fallido.
  */
 export async function procesarPendientes(opts: { turnoId?: number; limite?: number } = {}) {
+  const conWhatsapp = !!opts.turnoId || (await whatsappListo());
+  let primero = true;
   const tomadas = filas<{ id: number; tipo: string; canal: "email" | "whatsapp"; destino: string; turno_id: number; intentos: number }>(
     await db.execute(sql`
       update recordatorios set intentos = intentos + 1
       where id in (
         select r.id from recordatorios r join turnos t on t.id = r.turno_id
         where r.estado = 'pendiente' and r.programado_para <= now() and t.estado not in ('cancelado', 'reprogramado', 'atendido', 'ausente')
+          ${conWhatsapp ? sql`` : sql`and r.canal <> 'whatsapp'`}
           ${opts.turnoId ? sql`and r.turno_id = ${opts.turnoId}` : sql``}
         order by r.programado_para limit ${opts.limite ?? 50}
         for update of r skip locked
@@ -149,6 +153,10 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
       .where(eq(turnos.id, r.turno_id));
     if (!d) continue;
     const texto = textoMensaje(r.tipo, { ...d, nombre: d.nombre.split(" ")[0], org: org?.nombre ?? "la clínica" }, r.canal);
+    if (r.canal === "whatsapp") {
+      if (!primero) await pausaEntreEnvios();
+      primero = false;
+    }
     try {
       const { simulado } = await enviar(r.canal, r.destino, texto, d.pacienteId);
       enviados++;

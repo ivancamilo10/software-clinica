@@ -6,6 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { procesarPendientes } from "@/lib/recordatorios";
 import { procesarCola } from "@/lib/cola";
 import { enviarAnamnesisPendientes } from "@/lib/asistente";
+import { modo, proveedorWhatsapp } from "@/lib/modos";
 import { analizarConversaciones, resumenesAutomaticos } from "@/lib/calidad";
 
 export async function GET(req: Request) {
@@ -23,9 +24,11 @@ export async function GET(req: Request) {
       return "error" as const;
     }
   };
+  // Por QR los avisos van espaciados: pocos en cada corrida para no parecer correo masivo ni pasarse del tiempo.
+  const poco = proveedorWhatsapp() === "qr" && modo("whatsapp") === "real";
   return Response.json({
-    recordatorios: await tarea("recordatorios", () => procesarPendientes({ limite: 100 })),
-    cola: await tarea("cola", () => procesarCola({ limite: 50 })),
+    recordatorios: await tarea("recordatorios", () => procesarPendientes({ limite: poco ? 20 : 100 })),
+    cola: await tarea("cola", () => procesarCola({ limite: poco ? 10 : 50 })),
     cuestionarios: await tarea("cuestionarios", () => enviarAnamnesisPendientes()),
     calidad: await tarea("calidad", () => analizarConversaciones()),
     resumenes: (await tarea("resumenes", () => resumenesAutomaticos())) ?? "ok",

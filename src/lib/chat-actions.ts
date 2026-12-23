@@ -10,7 +10,9 @@ import { requerir } from "./auth";
 import { after } from "next/server";
 import { atender, enviarAnamnesisPendientes, faqPermitida } from "./asistente";
 import { analizarConversaciones } from "./calidad";
-import { mensajeSinConfigurar, modo } from "./modos";
+import { auditar } from "./hc";
+import { ErrorServicio, mensajeSinConfigurar, modo, proveedorWhatsapp } from "./modos";
+import { cerrarSesion, enviarPorPuente, iniciarSesion } from "./puente";
 import { normalizarCelular } from "./telefono";
 import { registrarEntrante, registrarEvento, responderComoAsesora } from "./whatsapp";
 
@@ -121,4 +123,34 @@ export async function alternarRegla(fd: FormData) {
   if (!Number.isInteger(id) || id <= 0) return;
   await db.update(waReglas).set({ activa: sql`not ${waReglas.activa}` }).where(eq(waReglas.id, id));
   revalidatePath("/chat/faq");
+}
+
+/* ───────────── Conexión por QR ───────────── */
+
+async function conPuente(detalle: string, f: () => Promise<unknown>): Promise<ActionState> {
+  const u = await requerir("configuracion");
+  if (modo("whatsapp") !== "real" || proveedorWhatsapp() !== "qr") return { error: "La conexión por código QR no está configurada." };
+  try {
+    await f();
+  } catch (e) {
+    if (e instanceof ErrorServicio) return { error: e.message };
+    throw e;
+  }
+  await auditar(u, "configuracion", { detalle });
+  revalidatePath("/chat/conexion");
+  return { error: null };
+}
+
+export async function conectarWhatsapp(): Promise<ActionState> {
+  return conPuente("Pidió un código QR para conectar WhatsApp", iniciarSesion);
+}
+
+export async function desconectarWhatsapp(): Promise<ActionState> {
+  return conPuente("Desvinculó el celular de WhatsApp", cerrarSesion);
+}
+
+export async function probarWhatsapp(_: ActionState, fd: FormData): Promise<ActionState> {
+  const telefono = normalizarCelular(String(fd.get("telefono") ?? ""));
+  if (!telefono) return { error: "Escribe un celular colombiano (10 dígitos)." };
+  return conPuente("Envió un mensaje de prueba de WhatsApp", () => enviarPorPuente({ telefono, texto: "Prueba de la agenda de la consulta: WhatsApp quedó conectado. Escribe «hola» para hablar con el asistente.", iniciado: true }));
 }

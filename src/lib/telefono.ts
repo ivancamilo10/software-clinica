@@ -5,3 +5,6 @@ export function normalizarCelular(tel: string | null | undefined) {
   if (d.length === 12 && d.startsWith("573")) return d;
   return null;
 }
+
+/** Cómo se muestra en el chat. WhatsApp a veces oculta el celular y sólo entrega un código interno ("…@lid"). */
+export const numeroVisible = (telefono: string) => (telefono.includes("@") ? "Número oculto por WhatsApp" : `+${telefono}`);

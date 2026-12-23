@@ -3,6 +3,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { filas } from "./facturacion";
 import { ErrorServicio } from "./modos";
+import { pausaEntreEnvios, whatsappListo } from "./puente";
 
 const { colaEnvios } = schema;
 
@@ -41,18 +42,22 @@ async function ejecutar(t: Trabajo) {
  * si el servidor se cae a mitad, el trabajo vuelve a salir solo.
  */
 export async function procesarCola(o: { id?: number; limite?: number } = {}) {
+  const conWhatsapp = !!o.id || (await whatsappListo());
   const tomadas = filas<{ id: number; payload: string; intentos: number }>(
     await db.execute(sql`
       update cola_envios set intentos = intentos + 1, proximo_intento = now() + interval '5 minutes'
       where id in (select id from cola_envios where estado = 'pendiente' and proximo_intento <= now()
+        ${conWhatsapp ? sql`` : sql`and tipo = 'factus'`}
         ${o.id ? sql`and id = ${o.id}` : sql``} order by proximo_intento limit ${o.limite ?? 25} for update skip locked)
       returning id, payload, intentos`),
   );
   let hechos = 0;
   let fallidos = 0;
-  for (const f of tomadas) {
+  for (const [i, f] of tomadas.entries()) {
     try {
-      await ejecutar(JSON.parse(f.payload) as Trabajo);
+      const trabajo = JSON.parse(f.payload) as Trabajo;
+      if (i > 0 && trabajo.tipo !== "factus") await pausaEntreEnvios();
+      await ejecutar(trabajo);
       hechos++;
       await db.update(colaEnvios).set({ estado: "hecho", hechoEn: new Date(), error: null }).where(eq(colaEnvios.id, f.id));
     } catch (e) {

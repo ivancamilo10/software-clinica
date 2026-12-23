@@ -358,15 +358,17 @@ async function pedirDatos(conv: Conversacion, ctx: Extract<Contexto, { flujo: "d
     await escalar(conv, "El documento ya existe con otros datos: verificar identidad antes de agendar", "alta");
     return [{ texto: "Necesito verificar un dato de tu registro antes de agendar. Una asesora te escribe en un momento." }];
   }
+  // Si WhatsApp ocultó el celular (código @lid), la ficha queda sin número: lo completa el equipo.
+  const celular = conv.telefono.includes("@") ? {} : { telefono: conv.telefono, telefonoWhatsapp: conv.telefono, canalRecordatorio: "whatsapp" as const };
   const pacienteId =
     existente?.id ??
     (
       await db
         .insert(pacientes)
-        .values({ nombres: ctx.nombres!.slice(0, 80), apellidos: ctx.apellidos!.slice(0, 80), tipoDocumento: ctx.tipoDocumento!, documento: ctx.documento!, fechaNacimiento: nacimiento, telefono: conv.telefono, telefonoWhatsapp: conv.telefono, canalRecordatorio: "whatsapp" })
+        .values({ nombres: ctx.nombres!.slice(0, 80), apellidos: ctx.apellidos!.slice(0, 80), tipoDocumento: ctx.tipoDocumento!, documento: ctx.documento!, fechaNacimiento: nacimiento, ...celular })
         .returning({ id: pacientes.id })
     )[0].id;
-  if (existente && !existente.telefonoWhatsapp) await db.update(pacientes).set({ telefonoWhatsapp: conv.telefono, canalRecordatorio: existente.canalRecordatorio ?? "whatsapp" }).where(eq(pacientes.id, existente.id));
+  if (existente && !existente.telefonoWhatsapp && !conv.telefono.includes("@")) await db.update(pacientes).set({ telefonoWhatsapp: conv.telefono, canalRecordatorio: existente.canalRecordatorio ?? "whatsapp" }).where(eq(pacientes.id, existente.id));
   await db.insert(consentimientos).values(["tratamiento_datos", "recordatorios"].map((tipo) => ({ pacienteId, tipo, version: VERSION_CONSENTIMIENTO, aceptado: true, canal: "whatsapp" })));
   await db.update(waConversaciones).set({ pacienteId }).where(eq(waConversaciones.id, conv.id));
   const [r, ...resto] = await elegirServicio({ ...conv, pacienteId });

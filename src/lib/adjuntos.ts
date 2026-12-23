@@ -5,13 +5,14 @@ import { guardarDocumento } from "./almacen";
 import { atender, escalar } from "./asistente";
 import { detectarIntencion } from "./asistente-nlu";
 import { exigirCupo, transcribir } from "./ia";
-import { ErrorServicio, exigirServicio } from "./modos";
+import { ErrorServicio, exigirServicio, proveedorWhatsapp } from "./modos";
+import { descargarDelPuente } from "./puente";
 import { enviarEnConversacion } from "./whatsapp";
 
 const { waConversaciones, waMensajes } = schema;
 
 /** Nota de voz, foto o documento que mandó el paciente. `id` es el del archivo en WhatsApp, no el del mensaje. */
-export type Adjunto = { tipo: string; id?: string; leyenda?: string };
+export type Adjunto = { tipo: string; id?: string; leyenda?: string; mime?: string };
 
 const EXTENSION: Record<string, string> = { "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/amr": "amr", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
 const MAXIMO = 4 * 1024 * 1024; // lo que después se puede entregar desde /documentos en cualquier alojamiento
@@ -20,10 +21,15 @@ const NOMBRE: Record<string, string> = { audio: "Nota de voz", image: "Foto", do
 /** Texto con el que el mensaje aparece en el chat mientras se descarga el archivo. */
 export const textoAdjunto = (a: Adjunto) => [NOMBRE[a.tipo] ?? "Archivo", a.leyenda].filter(Boolean).join(": ");
 
-async function descargar(id: string): Promise<{ datos: Uint8Array; mime: string }> {
+async function descargar(id: string, tipo?: string): Promise<{ datos: Uint8Array; mime: string }> {
   if (exigirServicio("whatsapp") === "sandbox") {
     const mime = id.startsWith("audio") ? "audio/ogg" : id.startsWith("pdf") ? "application/pdf" : "image/png";
     return { datos: new TextEncoder().encode(`archivo simulado ${id}`), mime };
+  }
+  if (proveedorWhatsapp() === "qr") {
+    const d = await descargarDelPuente(id, MAXIMO);
+    if (d.datos.byteLength > MAXIMO) throw new ErrorServicio("El archivo pesa más de 4 MB.");
+    return { datos: d.datos, mime: tipo || d.mime };
   }
   const h = { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` };
   const senal = () => AbortSignal.timeout(20_000);
@@ -52,7 +58,7 @@ export async function procesarAdjunto(conversacionId: number, waId: string, a: A
   let audio: File | null = null;
   try {
     if (a.id && ["audio", "image", "document"].includes(a.tipo)) {
-      const { datos, mime } = await descargar(a.id);
+      const { datos, mime } = await descargar(a.id, a.mime);
       const ext = EXTENSION[mime];
       if (!ext) throw new ErrorServicio("Formato de archivo no admitido.");
       const nombre = `${NOMBRE[a.tipo]}.${ext}`;

@@ -39,7 +39,7 @@ export async function puestaEnMarcha(): Promise<PasoMarcha[]> {
     ...(moduloActivo("whatsapp")
       ? [
           { titulo: "Preguntas frecuentes", detalle: "Al menos cuatro respuestas validadas para el asistente.", href: "/chat/faq", hecho: r.faq },
-          { titulo: "WhatsApp conectado", detalle: "Número dedicado y credenciales de Meta.", href: "/chat", hecho: modo("whatsapp") === "real" },
+          { titulo: "WhatsApp conectado", detalle: "Número dedicado, vinculado con el código QR.", href: "/chat/conexion", hecho: modo("whatsapp") === "real" },
         ]
       : []),
     { titulo: "Numeración de la DIAN", detalle: "Datos fiscales y rango autorizado.", href: "/factura-electronica/configuracion", hecho: r.rangos && r.emisor },

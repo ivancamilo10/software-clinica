@@ -1,0 +1,40 @@
+# Servidor de WhatsApp por código QR. Corre en un VPS con Docker, encendido todo el día.
+# Pasos en LEEME.md. Copia .env.example como .env y complétalo antes de arrancar.
+services:
+  whatsapp:
+    image: devlikeapro/waha:latest
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: ${WHATSAPP_PUENTE_CLAVE:?define WHATSAPP_PUENTE_CLAVE en .env}
+      WHATSAPP_DEFAULT_ENGINE: GOWS # sin navegador: gasta poca memoria
+      WAHA_BASE_URL: https://${PUENTE_DOMINIO}
+      WAHA_DASHBOARD_ENABLED: "False"
+      WHATSAPP_SWAGGER_ENABLED: "False"
+      WHATSAPP_RESTART_ALL_SESSIONS: "True" # tras un reinicio vuelve a conectarse sin escanear
+      WHATSAPP_FILES_LIFETIME: "600" # borra a los 10 minutos los archivos de pacientes
+      TZ: America/Bogota
+    volumes: ["sesion:/app/.sessions"]
+    logging: { driver: json-file, options: { max-size: 20m, max-file: "3" } }
+
+  # HTTPS automático. Es lo único abierto a internet.
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      PUENTE_DOMINIO: ${PUENTE_DOMINIO:?define PUENTE_DOMINIO en .env}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificados:/data"]
+    depends_on: [whatsapp]
+
+  # Cada 5 minutos pide a la aplicación que envíe recordatorios y reintentos (Vercel Hobby no lo permite).
+  tareas:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      APP_URL: ${APP_URL:?define APP_URL en .env}
+      CRON_SECRET: ${CRON_SECRET:?define CRON_SECRET en .env}
+    entrypoint: ["sh", "-c", "while true; do curl -fsS -m 290 -o /dev/null -H \"Authorization: Bearer $$CRON_SECRET\" \"$$APP_URL/api/recordatorios\" || true; sleep 300; done"]
+
+volumes:
+  sesion:
+  certificados:

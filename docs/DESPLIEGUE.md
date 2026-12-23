@@ -9,7 +9,7 @@ Proyecto **software-clinica**, conectado a GitHub: cada cambio en `main` publica
 1. En Vercel → *Settings → Environment Variables*, entorno **Production**: `DATABASE_URL` (Supabase → *Connect* → **Transaction pooler**, puerto 6543, que es la adecuada para Vercel) y `SEED_PASSWORD` (12 caracteres o más). `APP_URL` ya está puesta.
 2. Publica. `scripts/vercel.ts` compila, aplica las migraciones y crea el usuario `admin`. Si algo falla, sigue en línea la versión anterior.
 3. Entra, cambia la contraseña y borra `SEED_PASSWORD` de Vercel.
-4. Tarea cada 5 minutos: `GET /api/recordatorios` con `CRON_SECRET`. El plan Hobby de Vercel sólo permite tareas diarias.
+4. Tarea cada 5 minutos: `GET /api/recordatorios` con `CRON_SECRET`. El plan Hobby de Vercel sólo permite tareas diarias: el servidor de `puente/` ya la hace.
 
 ## Base actual: Supabase
 
@@ -26,7 +26,8 @@ La base de la consulta es el proyecto **dra-angelica-gnecco** de Supabase (us-ea
 
 | Servicio | Variables | Interruptor |
 |---|---|---|
-| WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` y plantillas | `WHATSAPP_MODO=real` |
+| WhatsApp por QR (elegido) | `WHATSAPP_PUENTE_URL`, `WHATSAPP_PUENTE_CLAVE`; pasos en [puente/LEEME.md](../puente/LEEME.md) | escanear en *Chat → Conexión* |
+| WhatsApp oficial de Meta (alternativa) | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` y plantillas | `WHATSAPP_MODO=real` |
 | Factus | `FACTUS_CLIENT_ID`, `FACTUS_CLIENT_SECRET`, `FACTUS_USERNAME`, `FACTUS_PASSWORD` | `FACTUS_MODO=real` y, para validez fiscal, `FACTUS_ENTORNO=production` |
 | IA | `OPENAI_API_KEY`, `IA_TOPE_USD` | basta la clave |
 | Correo | `RESEND_API_KEY`, `CORREO_REMITENTE` | bastan las dos |

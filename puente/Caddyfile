@@ -1,0 +1,10 @@
+{$PUENTE_DOMINIO} {
+	# Sólo la API que usa la aplicación, y siempre con la clave.
+	@api path /api/*
+	handle @api {
+		reverse_proxy whatsapp:3000
+	}
+	handle {
+		respond 404
+	}
+}

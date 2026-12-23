@@ -128,10 +128,9 @@ Se cumplen aunque falle el código de la aplicación:
 - [ ] Habilitación (REPS) y código de prestador en *Organización*.
 
 **WhatsApp**
-- [ ] Número dedicado que no esté activo en la aplicación de WhatsApp.
-- [ ] Empresa verificada en Meta, credenciales cargadas y webhook en `APP_URL/api/whatsapp`.
-- [ ] Plantillas de aviso y documento aprobadas por Meta.
-- [ ] Prueba con tres celulares del equipo y luego `WHATSAPP_MODO=real`.
+- [ ] Celular con una línea sólo para citas (la conexión por QR puede terminar en bloqueo del número).
+- [ ] Servidor de `puente/` instalado y variables cargadas.
+- [ ] Código escaneado en *Chat → Conexión* y prueba con tres celulares del equipo.
 
 **DIAN y Factus**
 - [ ] Habilitación como facturador electrónico y resolución de numeración vigente.

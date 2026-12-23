@@ -10,8 +10,10 @@ import "server-only";
 export type Modo = "real" | "sandbox" | "sin_configurar";
 export type Servicio = "whatsapp" | "ia" | "factus" | "correo";
 
-const REQUERIDAS: Record<Servicio, string[]> = {
-  whatsapp: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"],
+/** Cómo se conecta WhatsApp: por código QR (puente propio, por defecto) o con la API oficial de Meta si están sus credenciales. */
+export const proveedorWhatsapp = (): "qr" | "meta" => (!process.env.WHATSAPP_PUENTE_URL && (process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_PHONE_ID) ? "meta" : "qr");
+
+const REQUERIDAS: Record<Exclude<Servicio, "whatsapp">, string[]> = {
   ia: ["OPENAI_API_KEY"],
   factus: ["FACTUS_CLIENT_ID", "FACTUS_CLIENT_SECRET", "FACTUS_USERNAME", "FACTUS_PASSWORD"],
   correo: ["RESEND_API_KEY", "CORREO_REMITENTE"],
@@ -19,14 +21,17 @@ const REQUERIDAS: Record<Servicio, string[]> = {
 const VARIABLE: Record<Servicio, string> = { whatsapp: "WHATSAPP_MODO", ia: "IA_MODO", factus: "FACTUS_MODO", correo: "CORREO_MODO" };
 const NOMBRE: Record<Servicio, string> = { whatsapp: "WhatsApp", ia: "La inteligencia artificial", factus: "La facturación electrónica (Factus)", correo: "El correo" };
 
-export const variablesFaltantes = (s: Servicio) => REQUERIDAS[s].filter((v) => !process.env[v]);
+export const variablesFaltantes = (s: Servicio) =>
+  (s !== "whatsapp" ? REQUERIDAS[s] : proveedorWhatsapp() === "qr" ? ["WHATSAPP_PUENTE_URL", "WHATSAPP_PUENTE_CLAVE"] : ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"]).filter((v) => !process.env[v]);
 
 export function modo(s: Servicio): Modo {
   const propio = process.env[VARIABLE[s]]?.trim().toLowerCase();
   if (propio === "sandbox" || propio === "simulada" || propio === "mock") return "sandbox";
   if (!propio && process.env.INTEGRACIONES_MODO === "sandbox") return "sandbox";
   if (variablesFaltantes(s).length) return "sin_configurar";
-  // WhatsApp y Factus llegan a pacientes y a la DIAN: además de las claves, se activan a propósito con <SERVICIO>_MODO=real.
+  // Por QR, la activación es escanear el código.
+  if (s === "whatsapp" && proveedorWhatsapp() === "qr") return "real";
+  // WhatsApp de Meta y Factus llegan a pacientes y a la DIAN: además de las claves, se activan a propósito con <SERVICIO>_MODO=real.
   if ((s === "whatsapp" || s === "factus") && propio !== "real") return "sin_configurar";
   return "real";
 }

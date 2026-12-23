@@ -18,7 +18,7 @@ export function MensajesChat({ mensajes, nombre, comoPaciente = false }: { mensa
               {!comoPaciente && (
                 <p className={`mb-0.5 flex items-center gap-1 text-xs font-medium ${propio && !deBot ? "text-white/80" : "text-muted"}`}>
                   {deBot ? <Bot size={12} /> : <UserRound size={12} />}
-                  {m.origen === "paciente" ? nombre : m.origen === "bot" ? "Respuesta automática" : m.origen === "sistema" ? "Aviso del sistema" : (autor ?? "Asesora")}
+                  {m.origen === "paciente" ? nombre : m.origen === "bot" ? "Respuesta automática" : m.origen === "sistema" ? "Aviso del sistema" : (autor ?? "Desde el celular")}
                 </p>
               )}
               <p className="whitespace-pre-line break-words">{m.texto}{m.transcripcion && `: «${m.transcripcion}»`}</p>

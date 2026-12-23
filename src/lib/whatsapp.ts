@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { and, asc, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { leerDocumento } from "./almacen";
-import { ErrorServicio, exigirServicio, mensajeSinConfigurar, modo } from "./modos";
+import { ErrorServicio, exigirServicio, mensajeSinConfigurar, modo, proveedorWhatsapp } from "./modos";
+import { enviarPorPuente } from "./puente";
 import { registrarUso } from "./uso";
 
 const { waConversaciones, waMensajes, waEventos, pacientes, usuarios, documentos } = schema;
@@ -48,6 +49,13 @@ async function entregar(o: { telefono: string; texto: string; documentoId?: numb
   if (exigirServicio("whatsapp") === "sandbox") {
     await registrarUso({ ...uso, operacion: o.documentoId ? "documento" : "mensaje", simulado: true });
     return { waId: null, estado: "simulado" };
+  }
+  if (proveedorWhatsapp() === "qr") {
+    const d = o.documentoId ? await leerDocumento(o.documentoId) : null;
+    if (o.documentoId && !d) throw new ErrorServicio("El documento ya no existe.");
+    const waId = await enviarPorPuente({ telefono: o.telefono, texto: o.texto, documento: d, iniciado: !(await ventanaAbierta(o.telefono)) });
+    await registrarUso({ ...uso, operacion: d ? "documento" : "mensaje", simulado: false });
+    return { waId, estado: "enviado" };
   }
   const base = { messaging_product: "whatsapp", to: o.telefono };
   let media: { id?: string; filename: string } | null = null;
@@ -165,6 +173,22 @@ export async function responderComoAsesora(conversacionId: number, usuarioId: nu
   if (conv.modo !== "humano") await registrarEvento(conversacionId, "tomada", { usuarioId });
   await db.update(waConversaciones).set({ asesoraId: conv.asesoraId ?? usuarioId, modo: "humano", contexto: null, noLeidos: 0, estado: "abierta" }).where(eq(waConversaciones.id, conversacionId));
   return { error: null };
+}
+
+/** Con la conexión por QR, el equipo también puede contestar desde el celular. Vale como una asesora que toma la conversación. */
+export async function registrarDesdeCelular(m: { telefono: string; texto: string; waId: string }) {
+  const pacienteId = await buscarPacientePorTelefono(m.telefono);
+  await db.transaction(async (tx) => {
+    const [conv] = await tx
+      .insert(waConversaciones)
+      .values({ telefono: m.telefono, pacienteId })
+      .onConflictDoUpdate({ target: waConversaciones.telefono, set: { pacienteId: sql`coalesce(${waConversaciones.pacienteId}, ${pacienteId})` } })
+      .returning();
+    const [msj] = await tx.insert(waMensajes).values({ conversacionId: conv.id, direccion: "saliente", origen: "asesora", texto: m.texto, waId: m.waId, estado: "enviado" }).onConflictDoNothing().returning({ id: waMensajes.id });
+    if (!msj) return;
+    await tx.update(waConversaciones).set({ estado: "abierta", modo: "humano", contexto: null, noLeidos: 0, ultimoMensajeEn: new Date(), ultimoTexto: m.texto.slice(0, 160) }).where(eq(waConversaciones.id, conv.id));
+    if (conv.modo !== "humano") await tx.insert(waEventos).values({ conversacionId: conv.id, tipo: "tomada", detalle: "Desde el celular" });
+  });
 }
 
 /** Aviso de entrega de WhatsApp: enviado → entregado → leído, o fallido. */

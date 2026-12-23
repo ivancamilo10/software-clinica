@@ -9,6 +9,7 @@ import { requerir } from "@/lib/auth";
 import { getConversacion } from "@/lib/whatsapp";
 import { cambiarEstadoChat, devolverAlBot, tomarChat } from "@/lib/chat-actions";
 import { fmtFechaHora } from "@/lib/fechas";
+import { numeroVisible } from "@/lib/telefono";
 import { ChatResponder } from "@/components/chat-responder";
 import { MensajesChat } from "@/components/mensajes-chat";
 import { Refrescar } from "@/components/refrescar";
@@ -37,7 +38,7 @@ export default async function ConversacionPage({ params }: PageProps<"/chat/[id]
 
   // Abrirla la marca como leída (ya se autorizó arriba; se hace después de responder la página).
   if (c.noLeidos > 0) after(() => db.update(schema.waConversaciones).set({ noLeidos: 0 }).where(eq(schema.waConversaciones.id, c.id)));
-  const nombre = conv.paciente ?? c.nombre ?? `+${c.telefono}`;
+  const nombre = conv.paciente ?? c.nombre ?? numeroVisible(c.telefono);
   const abierta = c.estado === "abierta";
   const mia = c.modo === "humano" && c.asesoraId === u.id;
 
@@ -51,7 +52,7 @@ export default async function ConversacionPage({ params }: PageProps<"/chat/[id]
         <div>
           <h1 className="text-[26px] font-semibold leading-tight">{nombre}</h1>
           <p className="text-sm text-muted">
-            +{c.telefono}, {!abierta ? "conversación cerrada" : c.modo === "bot" ? "la lleva el asistente" : c.modo === "espera" ? "espera a una persona" : `la atiende ${conv.asesora ?? "una asesora"}`}
+            {numeroVisible(c.telefono)}, {!abierta ? "conversación cerrada" : c.modo === "bot" ? "la lleva el asistente" : c.modo === "espera" ? "espera a una persona" : `la atiende ${conv.asesora ?? "una asesora"}`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

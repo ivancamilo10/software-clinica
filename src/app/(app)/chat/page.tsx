@@ -1,16 +1,31 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
 import { contarChats, listConversaciones, type FiltroChat } from "@/lib/whatsapp";
-import { mensajeSinConfigurar, modo } from "@/lib/modos";
+import { mensajeSinConfigurar, modo, proveedorWhatsapp } from "@/lib/modos";
 import { fmtFechaHora } from "@/lib/fechas";
+import { estadoPuente } from "@/lib/puente";
+import { numeroVisible } from "@/lib/telefono";
 import { Aviso, Avatar, Empty, Fichas, PageHeader } from "@/components/ui";
 import { Refrescar } from "@/components/refrescar";
 
 export const metadata: Metadata = { title: "Chat de WhatsApp" };
 
 const MODOS = { espera: { l: "Espera a una persona", cls: "bg-rose-50 text-danger" }, humano: { l: "Con asesora", cls: "bg-brand-50 text-brand" }, bot: { l: "Con el asistente", cls: "bg-well text-ink" } } as const;
+
+/** Si el celular se desvinculó, el equipo tiene que saberlo antes que los pacientes. */
+async function SinConexion({ admin }: { admin: boolean }) {
+  if (modo("whatsapp") !== "real" || proveedorWhatsapp() !== "qr") return null;
+  const { estado } = await estadoPuente({ espera: 4_000 });
+  if (estado === "conectado") return null;
+  return (
+    <Aviso tono="error" className="mb-5">
+      WhatsApp está desconectado: no entran ni salen mensajes. {admin ? <Link href="/chat/conexion" className="font-semibold underline">Volver a conectarlo</Link> : "Avísale al administrador."}
+    </Aviso>
+  );
+}
 
 export default async function ChatPage({ searchParams }: PageProps<"/chat">) {
   const u = await requerir("chat");
@@ -34,6 +49,11 @@ export default async function ChatPage({ searchParams }: PageProps<"/chat">) {
                 Probar el asistente
               </Link>
             )}
+            {puede(u.rol, "configuracion") && (
+              <Link href="/chat/conexion" className="btn-ghost">
+                Conexión
+              </Link>
+            )}
             {puede(u.rol, "revisionChat") && (
               <Link href="/chat/faq" className="btn-ghost">
                 Preguntas frecuentes
@@ -43,6 +63,10 @@ export default async function ChatPage({ searchParams }: PageProps<"/chat">) {
         }
       />
       {m === "sin_configurar" && <Aviso tono="aviso" className="mb-5">{mensajeSinConfigurar("whatsapp")} Mientras tanto no se puede enviar ningún mensaje.</Aviso>}
+
+      <Suspense fallback={null}>
+        <SinConexion admin={puede(u.rol, "configuracion")} />
+      </Suspense>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Fichas
@@ -71,7 +95,7 @@ export default async function ChatPage({ searchParams }: PageProps<"/chat">) {
         )}
         {lista.map(({ c, asesora, paciente }) => {
           const e = MODOS[c.modo as keyof typeof MODOS] ?? MODOS.bot;
-          const nombre = paciente ?? c.nombre ?? `+${c.telefono}`;
+          const nombre = paciente ?? c.nombre ?? numeroVisible(c.telefono);
           return (
             <li key={c.id}>
               <Link href={`/chat/${c.id}`} className="flex items-center gap-3 rounded-lg px-3 py-3.5 transition-colors hover:bg-well">

@@ -81,13 +81,13 @@ const REGLAS: [Herramienta, RegExp][] = [
   ["sin_confirmar", /\b(sin confirmar|por confirmar|no han? confirmado|falta(n)? (por )?confirmar|recorda(r|torios?)|recuerda(les|le)? )/],
   ["mensaje", /\b(escrib(e|ir)(le|les)?|manda(r)?(le|les)?|envia(r)?(le|les)?|redacta(r|me)?|dile)\b/],
   ["recuperar", /\b(recuperar|dejaron de venir|no (han )?(vuelto|volvieron|vuelven)|hace (tiempo|meses) que no vien(e|en)|inactivos)\b/],
-  ["reprogramar", /\b(reprograma(r|le|la)?|reagenda(r|le|la)?|muev(e|ele|ela)(la|le)?|mover(le|la)?|corre(r|le|la)? (la )?cita|cambia(r|le)? (la |de )?(cita|hora|fecha|dia)|cambiala|pasa(r|le)? (la )?cita|pasala|aplaza(r|la)?)\b/],
+  ["reprogramar", /\b(reprograma(r)?(le|la)?|reagenda(r)?(le|la)?|muev(e|ele|ela)(la|le)?|mover(le|la|lo)?|corre(r|le|la)? (la )?cita|cambia(r|le)? (la |de )?(cita|hora|fecha|dia)|cambiala|pasa(r|le)? (la )?cita|pasala|aplaza(r|la)?)\b/],
   ["sala", /\b(quien(es)? (ya )?(llego|llegaron|esta(n)?|hay|sigue(n)?|espera(n)?)|falta(n)? por (llegar|atender|venir)|sala de espera|esperando|que (pacientes )?(estan|hay) en (la )?sala|no han? llegado)\b/],
   ["llego", /\b(ya )?(llego|esta en (la )?sala|esta aqui)\b/],
-  ["cancelar", /\b(cancela(r|le)?|anula(r|le)?|(quita|borra|elimina)(r|le)? (la |esa )?cita|no (viene|vendra|va a venir|puede (venir|asistir|ir)|podra (venir|asistir)|asiste|asistira))\b/],
+  ["cancelar", /\b(cancela(r)?(la|lo|le)?|anula(r)?(la|lo|le)?|(quita|borra|elimina)(r|le)? (la |esa )?cita|no (viene|vendra|va a venir|puede (venir|asistir|ir)|podra (venir|asistir)|asiste|asistira))\b/],
   ["agendar", /\b(agenda(r|le|me|lo|la)? (a |una |la |cita )|(da(r|le)?|crea(r|le)?|aparta(r|le)?|reserva(r|le)?|program(a|ar)(le)?|pon(er|le)?|saca(r|le)?|haz(le)?|hacer(le)?|quiero|necesito|quiere|necesita|separa(r|le)?) (una |la |un )?(cita|turno|espacio)|(una |nueva )cita (para|a) (?!hoy|manana|el |la |esta))/],
   ["huecos", /\b(huecos?|hora(s)? libres?|espacios?( libres?)?|disponib(le|les|ilidad)|cupos?)\b/],
-  ["confirmar", /\bconfirma(r|le)?\b/],
+  ["confirmar", /\bconfirma(r)?(la|lo|le)?\b/],
   ["proxima_cita", /\b(cuando (viene|vuelve|tiene|es)|a que hora (viene|tiene|es)|proxima cita)\b/],
   ["cumpleanos", /\b(cumple(n|anos)?|cumpleaneros)\b/],
   ["deudas", /\b(debe(n)?|deuda(s)?|deudores|moros[oa]s?|saldos? pendientes?|por cobrar|cobra(r|rle|le)|(un |el )?pago de|pagarle|paz y salvo)\b/],
@@ -218,16 +218,19 @@ const COMUNES = new Set(
   lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre`.split(/\s+/),
 );
 
+/** «Muévela», «cancélalo», «escribirles»: órdenes sobre alguien de quien ya se habla, no nombres. */
+const CON_PRONOMBRE = /^(mueve|mover|pasa|pasar|cambia|cambiar|reprograma|reprogramar|reagenda|reagendar|corre|correr|aplaza|aplazar|cancela|cancelar|anula|anular|quita|quitar|borra|borrar|confirma|confirmar|agenda|agendar|llama|llamar|escribe|escribir|manda|mandar|envia|enviar|recuerda|recordar|cobra|cobrar|busca|buscar|toma|tomar|dile|decir|pide|pedir|pregunta|preguntar|avisa|avisar|abre|abrir|da|dar|crea|crear|haz|hacer|reserva|reservar|separa|separar|aparta|apartar)(me)?(la|lo|le|las|los|les)$/;
+
 /** Palabras de la frase que podrían ser un nombre o un documento. La base decide después cuáles lo son. */
 export function posiblesNombres(texto: string) {
-  return [...new Set(normalizar(texto).replace(/\b(dra|dr|doctora|doctor)\.? [a-z]+/g, " ").replace(/(\d)[.\s](?=\d{3})/g, "$1").split(/[^a-z0-9ñ]+/))].filter((p) => (/^\d+$/.test(p) ? p.length >= 5 : p.length >= 3 && !COMUNES.has(p)));
+  return [...new Set(normalizar(texto).replace(/\b(dra|dr|doctora|doctor)\.? [a-z]+/g, " ").replace(/(\d)[.\s](?=\d{3})/g, "$1").split(/[^a-z0-9ñ]+/))].filter((p) => (/^\d+$/.test(p) ? p.length >= 5 : p.length >= 3 && !COMUNES.has(p) && !CON_PRONOMBRE.test(p)));
 }
 
 /** ¿La respuesta es sólo un nombre o un documento? Si trae otras palabras, la persona cambió de tema. */
 export function pareceNombre(texto: string) {
   if (leerDocumento(texto)) return true;
   const p = normalizar(texto).replace(/^(a|es|para|de) /, "").split(/[^a-z0-9ñ]+/).filter(Boolean);
-  return p.length > 0 && p.length <= 6 && p.every((x) => ["de", "del", "la", "las", "los", "y", "dona", "don", "senora", "senor"].includes(x) || !COMUNES.has(x));
+  return p.length > 0 && p.length <= 6 && p.every((x) => ["de", "del", "la", "las", "los", "y", "dona", "don", "senora", "senor"].includes(x) || (!COMUNES.has(x) && !CON_PRONOMBRE.test(x)));
 }
 
 /**

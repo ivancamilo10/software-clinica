@@ -20,6 +20,8 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
       ["cancela la cita de Laura del viernes", "cancelar"],
       ["mueve la cita de Laura para el lunes a las 10", "reprogramar"],
       ["pásala para el jueves", "reprogramar"],
+      ["cancélala", "cancelar"],
+      ["confírmala", "confirmar"],
       ["cámbiale la hora a Laura", "reprogramar"],
       ["¿quién está sin confirmar mañana?", "sin_confirmar"],
       ["recuérdales la cita a los de mañana", "sin_confirmar"],
@@ -146,6 +148,8 @@ test.describe("ayudante: al modelo no le llegan datos de personas", () => {
   });
   test("sólo se buscan en la base las palabras que pueden ser un nombre", () => {
     expect(posiblesNombres("Agenda a Laura Gómez con la doctora Angélica mañana a las 3")).toEqual(["laura", "gomez"]);
+    for (const t of ["muévela para el lunes", "cancélala", "confírmala", "escríbele", "pásala para mañana", "recuérdame llamarla"]) expect(posiblesNombres(t), t).toEqual([]);
+    expect(posiblesNombres("busca a Graciela y a Carla")).toEqual(["graciela", "carla"]);
     expect(posiblesNombres("cuánto debe 1.045.678.901")).toEqual(["1045678901"]);
   });
 });

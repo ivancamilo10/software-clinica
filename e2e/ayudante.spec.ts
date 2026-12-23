@@ -55,7 +55,8 @@ test.describe("ayudante", () => {
     // Un nombre desconocido no se cambia en silencio por el de ella
     await pedir(p2, "¿cuándo viene Xiomarita?");
     await expect(p2.getByText(/¿De qué paciente\?/)).toBeVisible();
-    await pedir(p2, "confirma la cita de Violeta");
+    await pedir(p2, "¿cuándo viene Violeta?");
+    await pedir(p2, "confírmala");
     await p2.getByRole("button", { name: "Confirmar la cita" }).click();
     await expect(p2.getByText("Listo, la cita quedó confirmada.")).toBeVisible();
     await pedir(p2, `cancela la cita de ${documento}`);

@@ -453,7 +453,7 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy, practica = false }
           </section>
 
           <section className="space-y-3">
-            <div ref={visor} className="relative aspect-[3/4] max-h-[62dvh] w-full scroll-mt-4 lg:max-h-[70dvh] overflow-hidden rounded-2xl bg-ink sm:aspect-[4/3]">
+            <div ref={visor} className="relative aspect-[3/4] max-h-[62dvh] w-full scroll-mt-20 lg:max-h-[70dvh] overflow-hidden rounded-2xl bg-ink sm:aspect-[4/3]">
               <video ref={video} playsInline muted className={`size-full object-cover ${frontal ? "-scale-x-100" : ""} ${camara === "lista" ? "" : "invisible"}`} />
               {guia && conGuia && camara === "lista" && (
                 // eslint-disable-next-line @next/next/no-img-element -- foto protegida por sesión

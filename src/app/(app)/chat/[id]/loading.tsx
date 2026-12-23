@@ -1,1 +1,1 @@
-export { default } from "@/components/page-loading";
+export { EsqueletoChat as default } from "@/components/esqueletos";

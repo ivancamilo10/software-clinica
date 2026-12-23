@@ -29,7 +29,7 @@ export async function getIndicadores(f: FiltroIndicadores) {
         select count(*) filter (where primera >= ${ini})::int as nuevos, count(*) filter (where primera < ${ini})::int as recurrentes
         from (select v.id, (select min(x.inicio) from turnos x where x.paciente_id = v.id and x.estado = 'atendido') as primera from vistos v) q`),
       uno<{ ingresos: number; productos: number }>(sql`
-        select coalesce((select sum(p.monto) from pagos p ${porTurno ? sql`join turnos t on t.id = p.turno_id` : sql``} where p.estado = 'pagado' and p.fecha >= ${ini} and p.fecha < ${fin}
+        select coalesce((select sum(p.monto) from pagos p ${porTurno ? sql`join turnos t on t.id = p.turno_id` : sql``} where p.estado = 'pagado' and p.metodo <> 'saldo' and p.fecha >= ${ini} and p.fecha < ${fin}
             ${f.sedeId ? sql`and p.sede_id = ${f.sedeId}` : sql``} ${f.profesionalId ? sql`and t.profesional_id = ${f.profesionalId}` : sql``} ${f.servicioId ? sql`and t.servicio_id = ${f.servicioId}` : sql``}), 0)::float as ingresos,
           ${porTurno ? sql`0` : sql`coalesce((select sum(v.total) from ventas_productos v where not v.anulada and v.fecha >= ${ini} and v.fecha < ${fin} ${f.sedeId ? sql`and v.sede_id = ${f.sedeId}` : sql``}), 0)`}::float as productos`),
       uno<{ facturado: number; facturas: number; rechazadas: number }>(sql`

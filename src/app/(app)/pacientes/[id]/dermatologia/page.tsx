@@ -1,7 +1,6 @@
-import Link from "next/link";
+import { PestanasPaciente } from "@/components/ficha-paciente";
 import { forbidden, notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { accesoHC, auditar, auditarLecturaDiferida } from "@/lib/hc";
 import { getPaciente } from "@/lib/queries";
@@ -32,9 +31,7 @@ export default async function DermatologiaPage({ params }: PageProps<"/pacientes
 
   return (
     <div className="space-y-8">
-      <Link href={`/pacientes/${p.id}`} className="btn-ghost w-fit">
-        <ArrowLeft size={15} /> Volver a la ficha
-      </Link>
+      <PestanasPaciente id={p.id} rol={u.rol} historia activa="dermatologia" />
       <PageHeader title="Ficha dermatológica" subtitle={`${p.nombres} ${p.apellidos} · mapa corporal, seguimiento de lesiones y biopsias.`} />
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">

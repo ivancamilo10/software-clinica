@@ -1,1 +1,1 @@
-export { default } from "@/components/page-loading";
+export { EsqueletoAgenda as default } from "@/components/esqueletos";

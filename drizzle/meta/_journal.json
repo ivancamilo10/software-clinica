@@ -232,6 +232,20 @@
       "when": 1798043178097,
       "tag": "0032_fotos_practica",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798050041986,
+      "tag": "0033_mapa_facial",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798050848656,
+      "tag": "0034_cuenta_paciente",
+      "breakpoints": true
     }
   ]
 }

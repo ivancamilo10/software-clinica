@@ -286,6 +286,34 @@ h2,
   }
 }
 
+/* Pantallas táctiles: iPhone acerca la página si el campo tiene letra menor de 16 px, y el dedo necesita 44 px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .btn-accion {
+    min-height: 44px;
+  }
+  main button:not([data-i]),
+  main select {
+    min-height: 40px;
+  }
+}
+/* En iOS la fecha se sale de su caja y se centra sola. */
+input[type="date"].input,
+input[type="time"].input,
+input[type="datetime-local"].input,
+input[type="month"].input {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 /* Impresión: tinta sobre papel */
 @media print {
   body {

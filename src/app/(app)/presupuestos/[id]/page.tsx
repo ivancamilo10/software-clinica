@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { ArrowLeft } from "@/components/iconos";
 import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
+import { METODO_PAGO } from "@/lib/cuenta";
+import { saldoDe } from "@/lib/saldo";
 import { puede } from "@/lib/permisos";
 import { ESTADOS_PRESUPUESTO, getPresupuesto } from "@/lib/presupuestos";
 import { cambiarEstadoPresupuesto, cobrarPresupuesto } from "@/lib/presupuestos-actions";
@@ -18,6 +20,7 @@ export default async function PresupuestoPage({ params }: PageProps<"/presupuest
   const { id } = await params;
   const [x, [org]] = await Promise.all([getPresupuesto(Number(id)), db.select().from(schema.organizacion).limit(1)]);
   if (!x) notFound();
+  const saldo = await saldoDe(x.pacienteId);
   const e = ESTADOS_PRESUPUESTO[x.p.estado as keyof typeof ESTADOS_PRESUPUESTO];
   const puedeCobrar = puede(u.rol, "caja") && x.p.estado === "aceptado" && x.saldo > 0;
 
@@ -125,7 +128,7 @@ export default async function PresupuestoPage({ params }: PageProps<"/presupuest
             {x.abonos.map((a) => (
               <li key={a.id} className="flex items-center justify-between px-3 py-2">
                 <span>
-                  {fmtFechaHora(a.fecha)} · {a.metodo}
+                  {fmtFechaHora(a.fecha)} · {METODO_PAGO[a.metodo]}
                   {a.estado !== "pagado" && <b className="ml-2 text-danger">{a.estado}</b>}
                 </span>
                 <b className="tabular-nums">{fmtMoneda(a.monto)}</b>
@@ -150,6 +153,7 @@ export default async function PresupuestoPage({ params }: PageProps<"/presupuest
                 <option value="efectivo">Efectivo</option>
                 <option value="tarjeta">Tarjeta</option>
                 <option value="transferencia">Transferencia</option>
+                {saldo > 0 && <option value="saldo">Saldo a favor ({fmtMoneda(saldo)})</option>}
               </select>
             </label>
             <button className="btn-primary">Registrar pago</button>

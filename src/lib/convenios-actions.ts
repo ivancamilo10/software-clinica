@@ -7,6 +7,7 @@ import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
+import { gastarSaldo } from "./saldo";
 import { requerir } from "./auth";
 import { puedeOperarEnSede } from "./sede";
 import { hoyISO, sumarDias } from "./fechas";
@@ -200,9 +201,9 @@ export async function ajustarTarifas(_: ActionState, fd: FormData): Promise<Acti
  * aseguradora queda como cuenta por cobrar (pendiente) para facturarle a fin de mes.
  */
 export async function cobrarTurno(fd: FormData) {
-  await requerir("caja");
+  const u = await requerir("caja");
   const id = Number(fd.get("turnoId"));
-  const metodo = z.enum(["efectivo", "tarjeta", "transferencia"]).catch("efectivo").parse(fd.get("metodo"));
+  const metodo = z.enum(["efectivo", "tarjeta", "transferencia", "saldo"]).catch("efectivo").parse(fd.get("metodo"));
   const [t] = await db
     .select({ t: turnos, especialidadId: profesionales.especialidadId })
     .from(turnos)
@@ -224,7 +225,7 @@ export async function cobrarTurno(fd: FormData) {
   const base = { pacienteId: t.t.pacienteId, turnoId: id, sedeId: t.t.sedeId };
   const filas: (typeof pagos.$inferInsert)[] = [];
   if (liq.paciente > 0)
-    filas.push({ ...base, concepto: `${concepto} · ${liq.cubierto ? "copago" : "particular"}`, monto: liq.paciente.toFixed(2), metodo, estado: "pagado", cajaId: abierta?.c.id ?? null });
+    filas.push({ ...base, concepto: `${concepto} · ${liq.cubierto ? "copago" : "particular"}`, monto: liq.paciente.toFixed(2), metodo, estado: "pagado", cajaId: metodo === "saldo" ? null : (abierta?.c.id ?? null) });
   if (liq.aseguradora > 0)
     filas.push({
       ...base,
@@ -234,9 +235,15 @@ export async function cobrarTurno(fd: FormData) {
       estado: "pendiente",
       aseguradoraId: liq.aseguradoraId,
     });
-  if (filas.length) await db.insert(pagos).values(filas);
+  const listo = await db.transaction(async (tx) => {
+    // Primero el saldo: si no alcanza, no queda ningún cobro a medias.
+    if (metodo === "saldo" && liq.paciente > 0 && (await gastarSaldo(tx, { pacienteId: t.t.pacienteId, monto: liq.paciente, concepto, pagoId: null, usuarioId: u.id }))) return false;
+    if (filas.length) await tx.insert(pagos).values(filas);
+    return true;
+  });
+  if (!listo) return;
   if (!t.t.servicioId) await db.update(turnos).set({ servicioId }).where(eq(turnos.id, id));
   revalidatePath("/caja");
   revalidatePath("/deudas");
-  revalidatePath(`/pacientes/${t.t.pacienteId}`);
+  revalidatePath(`/pacientes/${t.t.pacienteId}`, "layout");
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, History, Landmark, Lock, LockOpen, ShieldCheck, TrendingDown } from "@/components/iconos";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, History, Landmark, Lock, LockOpen, ShieldCheck, TrendingDown, Wallet } from "@/components/iconos";
 import { getCajaAbierta, getEgresosMes, resumenCaja } from "@/lib/caja";
 import { abrirCaja, anularEgreso, registrarEgreso } from "@/lib/caja-actions";
 import { CATEGORIAS_EGRESO } from "@/lib/arqueo";
@@ -25,6 +25,7 @@ const METODOS = {
   tarjeta: { label: "Tarjeta", icon: CreditCard },
   transferencia: { label: "Transferencia", icon: Landmark },
   seguro: { label: "Aseguradora", icon: ShieldCheck },
+  saldo: { label: "Saldo a favor", icon: Wallet },
 } as const;
 
 function mover(mes: string, delta: number) {

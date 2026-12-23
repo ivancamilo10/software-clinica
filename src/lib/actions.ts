@@ -13,6 +13,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { desdeInputLocal, hoyISO } from "./fechas";
 import { formToObject, idsDe, primerError, type ActionState } from "./action-state";
+import { gastarSaldo } from "./saldo";
 import { requerir } from "./auth";
 import { puedeOperarEnSede, requerirSede } from "./sede";
 import { reservar } from "./reservas";
@@ -361,12 +362,12 @@ export async function marcarPagado(fd: FormData) {
 const CobroDeudaSchema = z.object({
   id: z.coerce.number().int().positive(),
   monto: z.coerce.number("escribe cuánto paga").positive("escribe cuánto paga"),
-  metodo: z.enum(["efectivo", "tarjeta", "transferencia"], "elige cómo paga"),
+  metodo: z.enum(["efectivo", "tarjeta", "transferencia", "saldo"], "elige cómo paga"),
 });
 
 /** Recibe el total o un abono de un cobro pendiente. Con abono, lo que falta sigue pendiente con su fecha original. */
 export async function cobrarDeuda(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("caja");
+  const u = await requerir("caja");
   const parsed = CobroDeudaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const { id, metodo } = parsed.data;
@@ -381,7 +382,11 @@ export async function cobrarDeuda(_: ActionState, fd: FormData): Promise<ActionS
     if (p.metodo === "seguro") return "Lo que debe la aseguradora se cobra en Facturación EPS.";
     const debe = Number(p.monto);
     if (monto > debe) return "El pago es mayor que la deuda.";
-    const entra = { metodo, estado: "pagado" as const, cajaId: abierta?.c.id ?? null, fecha: new Date() };
+    if (metodo === "saldo") {
+      const sinSaldo = await gastarSaldo(tx, { pacienteId: p.pacienteId, monto, concepto: p.concepto, pagoId: p.id, usuarioId: u.id });
+      if (sinSaldo) return sinSaldo;
+    }
+    const entra = { metodo, estado: "pagado" as const, cajaId: metodo === "saldo" ? null : (abierta?.c.id ?? null), fecha: new Date() };
     if (monto === debe) await tx.update(pagos).set(entra).where(eq(pagos.id, id));
     else {
       await tx.update(pagos).set({ monto: (debe - monto).toFixed(2) }).where(eq(pagos.id, id));
@@ -391,5 +396,6 @@ export async function cobrarDeuda(_: ActionState, fd: FormData): Promise<ActionS
   });
   revalidatePath("/deudas");
   revalidatePath("/caja");
+  revalidatePath("/pacientes/[id]", "layout");
   return { error };
 }

@@ -31,17 +31,17 @@ export async function getFinanzas(mes: string, cuantos = 6, sedeId?: number) {
   const m = (campo: string) => sql.raw(`to_char(${campo} at time zone 'America/Bogota', 'YYYY-MM')`);
   const [dinero, gastos, citas, metodos, servicios] = await Promise.all([
     todos<{ mes: string; v: number }>(sql`select mes, sum(v)::float as v from (
-        select ${m("p.fecha")} as mes, p.monto as v from pagos p where p.estado = 'pagado' and p.fecha >= ${ini} and p.fecha < ${fin} ${sede("p")}
+        select ${m("p.fecha")} as mes, p.monto as v from pagos p where p.estado = 'pagado' and p.metodo <> 'saldo' and p.fecha >= ${ini} and p.fecha < ${fin} ${sede("p")}
         union all select ${m("v.fecha")}, v.total from ventas_productos v where not v.anulada and v.fecha >= ${ini} and v.fecha < ${fin} ${sede("v")}) x group by mes`),
     todos<{ mes: string; v: number }>(sql`select ${m("e.fecha")} as mes, sum(e.monto)::float as v from egresos e where not e.anulado and e.fecha >= ${ini} and e.fecha < ${fin} ${sede("e")} group by 1`),
     todos<{ mes: string; atendidas: number; ausentes: number }>(sql`select ${m("t.inicio")} as mes, count(*) filter (where t.estado = 'atendido')::int as atendidas, count(*) filter (where t.estado = 'ausente')::int as ausentes
       from turnos t where t.inicio >= ${ini} and t.inicio < ${fin} ${sede("t")} group by 1`),
     todos<{ metodo: string; v: number }>(sql`select metodo, sum(v)::float as v from (
-        select p.metodo::text as metodo, p.monto as v from pagos p where p.estado = 'pagado' and p.fecha >= ${iniMes} and p.fecha < ${fin} ${sede("p")}
+        select p.metodo::text as metodo, p.monto as v from pagos p where p.estado = 'pagado' and p.metodo <> 'saldo' and p.fecha >= ${iniMes} and p.fecha < ${fin} ${sede("p")}
         union all select v.metodo::text, v.total from ventas_productos v where not v.anulada and v.fecha >= ${iniMes} and v.fecha < ${fin} ${sede("v")}) x group by metodo`),
     todos<{ nombre: string; n: number; v: number }>(sql`select coalesce(s.nombre, 'Otros cobros') as nombre, count(distinct p.turno_id)::int as n, sum(p.monto)::float as v
       from pagos p left join turnos t on t.id = p.turno_id left join servicios s on s.id = t.servicio_id
-      where p.estado = 'pagado' and p.fecha >= ${iniMes} and p.fecha < ${fin} ${sede("p")} group by 1 order by v desc limit 6`),
+      where p.estado = 'pagado' and p.metodo <> 'saldo' and p.fecha >= ${iniMes} and p.fecha < ${fin} ${sede("p")} group by 1 order by v desc limit 6`),
   ]);
   const meses: MesFinanzas[] = Array.from({ length: cuantos }, (_, i) => {
     const k = moverMes(primero, i);

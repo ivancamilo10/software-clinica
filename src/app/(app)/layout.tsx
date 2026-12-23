@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { EsqueletoMenu } from "@/components/esqueletos";
 import { Sidebar } from "@/components/shell/sidebar";
 import { UserMenu } from "@/components/shell/user-menu";
 import { getUsuarioActual } from "@/lib/auth";
@@ -51,25 +52,25 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-screen bg-frame">
       {/* Riel lateral a toda la altura */}
       {/* Menú lateral a toda la altura: nombre junto a cada icono y desplazamiento propio si no cabe */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-card sm:flex print:!hidden">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-card sm:flex print:!hidden">
         <Link href="/" className="flex shrink-0 items-center justify-center px-5 pb-3 pt-5" aria-label="Dra. Angélica Gnecco, inicio">
           <Image src="/logo.png" alt="Dra. Angélica Gnecco · Centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-36" />
         </Link>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 [scrollbar-width:thin]">
-          <Suspense fallback={null}>
+          <Suspense fallback={<EsqueletoMenu />}>
             <NavSesion variant="rail" />
           </Suspense>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-card px-4 sm:gap-4 py-3 sm:px-8 lg:px-10 print:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-card px-4 sm:gap-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8 lg:px-10 print:hidden">
           <Link href="/" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-[var(--shadow-soft)] sm:hidden" aria-label="Inicio">
             <Image src="/monograma.png" alt="" width={160} height={137} className="h-auto w-full" />
           </Link>
           <BusquedaRapida />
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <Suspense fallback={null}>
+            <Suspense fallback={<span className="esqueleto hidden h-11 w-40 sm:block" />}>
               <SedeSesion />
             </Suspense>
             <Suspense fallback={null}>
@@ -84,7 +85,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <ModoPrueba />
         </Suspense>
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-6 sm:px-8 sm:pb-12 lg:px-10 print:p-0">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 sm:pb-12 lg:px-10 print:p-0">{children}</main>
       </div>
 
       {/* Barra inferior en móvil */}

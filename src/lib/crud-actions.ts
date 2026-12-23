@@ -56,7 +56,7 @@ export async function eliminarPaciente(_: ActionState, fd: FormData): Promise<Ac
       (select count(*) from turnos where paciente_id = ${id}) + (select count(*) from consultas where paciente_id = ${id}) +
       (select count(*) from pagos where paciente_id = ${id}) + (select count(*) from packs_vendidos where paciente_id = ${id}) +
       (select count(*) from consentimientos_firmados where paciente_id = ${id}) + (select count(*) from consentimientos where paciente_id = ${id}) +
-      (select count(*) from fotos_paciente where paciente_id = ${id}) + (select count(*) from lesiones where paciente_id = ${id}))::int as n`);
+      (select count(*) from fotos_paciente where paciente_id = ${id}) + (select count(*) from lesiones where paciente_id = ${id}) + (select count(*) from aplicaciones_faciales where paciente_id = ${id}) + (select count(*) from movimientos_saldo where paciente_id = ${id}))::int as n`);
   if (historia > 0)
     return { error: "No se puede eliminar: ya tiene atenciones, consentimientos, fotos o pagos, y la historia clínica se conserva mínimo 20 años. Corrige sus datos con Editar." };
   const r = await borrar(() => db.delete(pacientes).where(eq(pacientes.id, id)), "No se puede eliminar: tiene registros relacionados.");

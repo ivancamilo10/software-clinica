@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   // Cabeceras de seguridad para todas las páginas (datos de salud: nada de iframes ni rastreo de origen).
   async headers() {
     return [
+      { source: "/modelos/:path*", headers: [{ key: "Cache-Control", value: "private, max-age=31536000, immutable" }] }, // llevan la versión en el nombre
       {
         source: "/:path*",
         headers: [

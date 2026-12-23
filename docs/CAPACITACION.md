@@ -419,6 +419,11 @@ Las terapias (fisioterapia, kinesiología, fonoaudiología, psicología) se vend
 - **Gráficos** con Recharts (licencia MIT), en el inicio de la administración y en Indicadores.
 - **Ayuda y soporte** (`/ayuda`). Preguntas frecuentes según el perfil, la guía de cada pantalla, pedidos de ayuda con respuesta y el WhatsApp de soporte.
 - **Pacientes que deben** (`/deudas`). Reúne cobros pendientes, atenciones sin cobrar y saldos de presupuestos aceptados. Admite abonos; lo recibido cuenta en el mes en que entra. El total sólo lo ve la administración.
+- **Ficha por pestañas**: Resumen, Citas, Resumen financiero, Planes y presupuestos, Galería, Mapa facial, Ficha dermatológica, Tareas y alertas. Cada rol ve sólo las suyas.
+- **Saldo a favor y tarjetas de regalo**. El dinero se cuenta como ingreso una sola vez, cuando entra (anticipo o venta de la tarjeta). Lo pagado con «Saldo a favor» no se vuelve a sumar en caja, indicadores ni informe mensual. `movimientos_saldo` no se puede editar ni borrar.
+- **Mapa facial** (`/pacientes/ID/mapa-facial`; `/mapa-facial` para practicar sin guardar). Registra toxina, rellenos y bioestimuladores: punto, cantidad, zona y lote. Lo firma quien atiende y tiene registro médico; la base no deja editarlo ni borrarlo (`aplicaciones_faciales`), un error se anula con motivo. Sale en la historia impresa y en su PDF. No propone dosis ni descuenta inventario.
+- **Retoques**. La fecha la fija la doctora. Siete días antes, entre 8 a. m. y 6 p. m., la tarea programada escribe por WhatsApp a quien aceptó recordatorios y no tiene cita; el mensaje no nombra el tratamiento. Los demás aparecen en Tareas.
+- **Rostro 3D**. Derivado de [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit) (licencia MIT, copia en `public/modelos/LICENCIA.txt`), 200 KB, dibujado con three.js sólo al abrir el mapa. Si el equipo no soporta 3D, los puntos se agregan por zona.
 - **Práctica de fotos** (`/fotos/practica`). Misma cámara que la real; guarda en `fotos_practica`, que no pertenece a ningún paciente, cada quien ve sólo lo suyo y se borra a los 7 días o con un botón. «Usar mi celular» muestra un QR y el computador consulta cada 3 s si llegó la foto; también sirve con pacientes reales.
 - **Historia de ejemplo**: `npm run db:ejemplo` crea la paciente ficticia `EJEMPLO-001`. Nunca en la base real: lo firmado no se puede borrar.
 

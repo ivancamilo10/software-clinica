@@ -112,7 +112,7 @@ export async function borradorDesdeTurno(turnoId: number) {
     sedeId: t.t.sedeId,
     paciente: t.p,
     cliente: clienteDePaciente(t.p),
-    metodoPago: cobros[0]?.metodo ?? "efectivo",
+    metodoPago: cobros.find((c) => c.metodo !== "saldo")?.metodo ?? (cobros.length ? "transferencia" : "efectivo"),
     lineas: [{ codigo: t.s?.codigo ?? "SERV", descripcion: t.s?.nombre ?? "Atención en salud", cantidad: 1, precioUnitario: cobrado || Number(tarifa?.precio ?? 0), descuentoPct: 0, ivaPct: iva, excluido: iva === 0 }] as LineaFactura[],
   };
 }

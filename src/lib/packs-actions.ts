@@ -8,6 +8,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, idsDe, primerError, type ActionState } from "./action-state";
+import { gastarSaldo } from "./saldo";
 import { requerir } from "./auth";
 import { requerirSede } from "./sede";
 import { getCajaAbierta } from "./caja";
@@ -51,7 +52,7 @@ export async function alternarPack(fd: FormData) {
 const VentaSchema = z.object({
   pacienteId: z.coerce.number().int().positive(),
   packId: z.coerce.number().int().positive("elige el paquete"),
-  metodo: z.enum(["efectivo", "tarjeta", "transferencia"]),
+  metodo: z.enum(["efectivo", "tarjeta", "transferencia", "saldo"]),
 });
 
 /** Vende el paquete: el pago se recibe completo por adelantado y entra a la caja de la sede. */
@@ -66,21 +67,29 @@ export async function venderPack(_: ActionState, fd: FormData): Promise<ActionSt
   const abierta = await getCajaAbierta(sede.id);
   if (d.metodo === "efectivo" && !abierta) return { error: "Para recibir efectivo, primero abre la caja." };
 
-  // Pago y paquete en una sola sentencia: o quedan los dos, o ninguno.
-  const [v] = filas<{ id: number }>(
-    await db.execute(sql`
+  // Pago y paquete juntos: o quedan los dos, o ninguno.
+  const r = await db.transaction(async (tx) => {
+    if (d.metodo === "saldo") {
+      const sinSaldo = await gastarSaldo(tx, { pacienteId: d.pacienteId, monto: Number(p.precio), concepto: `Paquete: ${p.nombre}`, pagoId: null, usuarioId: u.id });
+      if (sinSaldo) return { error: sinSaldo };
+    }
+    const [v] = filas<{ id: number }>(
+    await tx.execute(sql`
       with pago as (
         insert into pagos (paciente_id, sede_id, concepto, monto, metodo, estado, caja_id)
-        values (${d.pacienteId}, ${sede.id}, ${`Paquete: ${p.nombre}`}, ${p.precio}, ${d.metodo}, 'pagado', ${abierta?.c.id ?? null})
+        values (${d.pacienteId}, ${sede.id}, ${`Paquete: ${p.nombre}`}, ${p.precio}, ${d.metodo}, 'pagado', ${d.metodo === "saldo" ? null : (abierta?.c.id ?? null)})
         returning id
       )
       insert into packs_vendidos (paciente_id, pack_id, sesiones, precio, vence_en, vendido_por, pago_id)
       select ${d.pacienteId}, ${p.id}, ${p.sesiones}, ${p.precio}, ${sumarDias(hoyISO(), p.vigenciaDias)}, ${u.id}, id from pago
       returning id`),
-  );
-  revalidatePath(`/pacientes/${d.pacienteId}`);
+    );
+    return { error: null, id: v.id };
+  });
+  if (r.error !== null) return { error: r.error };
+  revalidatePath(`/pacientes/${d.pacienteId}`, "layout");
   revalidatePath("/caja");
-  redirect(`/packs/${v.id}`);
+  redirect(`/packs/${r.id}`);
 }
 
 const SerieSchema = z.object({
@@ -157,7 +166,7 @@ export async function agendarSerie(_: ActionState, fd: FormData): Promise<Action
  * Si el pago fue en efectivo y esa caja ya se cerró, no se toca: el arqueo quedó cerrado.
  */
 export async function anularPack(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("caja");
+  const u = await requerir("caja");
   const v = await getPackVendido(Number(fd.get("id")));
   if (!v || v.v.anulado) return { error: "Paquete no encontrado." };
   if (v.consumidas > 0) return { error: "Ya tiene sesiones atendidas: no se puede anular completo." };
@@ -167,7 +176,8 @@ export async function anularPack(_: ActionState, fd: FormData): Promise<ActionSt
   if (cerrada?.cerrada) return { error: "El pago en efectivo entró en una caja ya cerrada: registra la devolución como egreso." };
   await db.execute(sql`
     with p as (update packs_vendidos set anulado = true where id = ${v.v.id} and not anulado returning id, pago_id),
-    pg as (update pagos set estado = 'anulado' where id in (select pago_id from p))
+    pg as (update pagos set estado = 'anulado' where id in (select pago_id from p) returning id, paciente_id, monto, metodo, concepto),
+    dev as (insert into movimientos_saldo (paciente_id, monto, concepto, pago_id, usuario_id) select paciente_id, monto, 'Devolución: ' || concepto, id, ${u.id}::int from pg where metodo = 'saldo')
     update turnos set estado = 'cancelado' where pack_vendido_id in (select id from p) and estado in ('pendiente', 'confirmado')`);
   revalidatePath(`/packs/${v.v.id}`);
   revalidatePath("/caja");

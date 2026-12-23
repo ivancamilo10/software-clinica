@@ -7,10 +7,10 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
+import { gastarSaldo } from "./saldo";
 import { requerir } from "./auth";
 import { requerirSede } from "./sede";
 import { getCajaAbierta } from "./caja";
-import { filas } from "./facturacion";
 import { getPresupuesto } from "./presupuestos";
 
 const { presupuestos, presupuestoItems } = schema;
@@ -94,12 +94,12 @@ export async function cambiarEstadoPresupuesto(_: ActionState, fd: FormData): Pr
 const AbonoSchema = z.object({
   id: z.coerce.number().int().positive(),
   monto: z.coerce.number().positive("monto inválido"),
-  metodo: z.enum(["efectivo", "tarjeta", "transferencia"]),
+  metodo: z.enum(["efectivo", "tarjeta", "transferencia", "saldo"]),
 });
 
 /** Cobra un abono (o el saldo completo): el pago entra a la caja de la sede y queda ligado al presupuesto. */
 export async function cobrarPresupuesto(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("caja");
+  const u = await requerir("caja");
   const sede = await requerirSede();
   const parsed = AbonoSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
@@ -111,15 +111,22 @@ export async function cobrarPresupuesto(_: ActionState, fd: FormData): Promise<A
   const abierta = await getCajaAbierta(sede.id);
   if (d.metodo === "efectivo" && !abierta) return { error: "Para recibir efectivo, primero abre la caja." };
 
-  filas(
-    await db.execute(sql`
+  const sinSaldo = await db.transaction(async (tx) => {
+    if (d.metodo === "saldo") {
+      const e = await gastarSaldo(tx, { pacienteId: p.pacienteId, monto: d.monto, concepto: `Presupuesto #${p.p.id}: ${p.p.titulo}`, pagoId: null, usuarioId: u.id });
+      if (e) return e;
+    }
+    await tx.execute(sql`
       with pago as (
         insert into pagos (paciente_id, sede_id, concepto, monto, metodo, estado, caja_id)
-        values (${p.pacienteId}, ${sede.id}, ${`Presupuesto #${p.p.id}: ${p.p.titulo}`.slice(0, 160)}, ${d.monto.toFixed(2)}, ${d.metodo}, 'pagado', ${abierta?.c.id ?? null})
+        values (${p.pacienteId}, ${sede.id}, ${`Presupuesto #${p.p.id}: ${p.p.titulo}`.slice(0, 160)}, ${d.monto.toFixed(2)}, ${d.metodo}, 'pagado', ${d.metodo === "saldo" ? null : (abierta?.c.id ?? null)})
         returning id
       )
-      insert into presupuesto_abonos (presupuesto_id, pago_id) select ${p.p.id}, id from pago returning id`),
-  );
+      insert into presupuesto_abonos (presupuesto_id, pago_id) select ${p.p.id}, id from pago returning id`);
+    return null;
+  });
+  if (sinSaldo) return { error: sinSaldo };
+  revalidatePath(`/pacientes/${p.pacienteId}`, "layout");
   revalidatePath(`/presupuestos/${d.id}`);
   revalidatePath("/caja");
   return { error: null };

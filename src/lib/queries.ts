@@ -59,7 +59,7 @@ export async function getPanel(sedeId: number, opciones: { profesionalId?: numbe
     conCaja
       ? db
           .select({
-            cobrado: sql<number>`coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pagado'), 0)::float`,
+            cobrado: sql<number>`coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pagado' and ${pagos.metodo} <> 'saldo'), 0)::float`,
             pendiente: sql<number>`coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pendiente'), 0)::float`,
           })
           .from(pagos)
@@ -152,11 +152,6 @@ export async function getTurnosPaciente(id: number) {
     .where(eq(turnos.pacienteId, id))
     .orderBy(desc(turnos.inicio))
     .limit(8);
-}
-
-export async function getPagosPaciente(id: number) {
-  await connection();
-  return db.select().from(pagos).where(eq(pagos.pacienteId, id)).orderBy(desc(pagos.fecha)).limit(20);
 }
 
 /** Turnos de los últimos 14 días que llegaron (o están por atenderse) y todavía no tienen cobro. */
@@ -351,7 +346,7 @@ export async function getCaja(mes: string /* YYYY-MM */, sedeId: number) {
       .where(and(eq(schema.ventasProductos.sedeId, sedeId), eq(schema.ventasProductos.anulada, false), gte(schema.ventasProductos.fecha, inicio), lt(schema.ventasProductos.fecha, fin))),
   ]);
 
-  const cobrado = movimientos.filter((p) => p.estado === "pagado").reduce((a, p) => a + Number(p.monto), 0) + productos;
+  const cobrado = movimientos.filter((p) => p.estado === "pagado" && p.metodo !== "saldo").reduce((a, p) => a + Number(p.monto), 0) + productos;
   const pendiente = movimientos.filter((p) => p.estado === "pendiente").reduce((a, p) => a + Number(p.monto), 0);
   return { movimientos, porMetodo, cobrado, pendiente, productos };
 }

@@ -13,10 +13,10 @@ export function UserMenu({ nombre, perfil }: { nombre: string; perfil: string })
   return (
     <details className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl py-1 pl-1 pr-1 transition hover:bg-white hover:shadow-[var(--shadow-soft)] sm:pr-3 [&::-webkit-details-marker]:hidden">
-        <span className="grid size-9 place-items-center rounded-[10px] bg-brand text-sm font-bold text-white ">
+        <span className="shrink-0 grid size-9 place-items-center rounded-[10px] bg-brand text-sm font-bold text-white ">
           {iniciales}
         </span>
-        <span className="hidden text-left sm:block">
+        <span className="hidden text-left lg:block">
           <span className="block text-sm font-bold leading-tight ">{nombre}</span>
           <span className="block text-[11px] font-medium text-muted">{perfil}</span>
         </span>

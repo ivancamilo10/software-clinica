@@ -5,12 +5,14 @@
  *   npm run db:ejemplo        → base de pruebas (nunca en producción: lo firmado no se puede borrar)
  */
 import "dotenv/config";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema as x } from "../src/db";
 import { fmtFecha, sumarDias, hoyISO } from "../src/lib/fechas";
-import { huellaConsentimiento, huellaFoto } from "../src/lib/huellas";
+import { ZONAS_FACIALES, type Contenido } from "../src/lib/mapa-facial";
+import { huellaAplicacion, huellaConsentimiento, huellaFoto } from "../src/lib/huellas";
 import { renderizarTexto } from "../src/lib/consentimiento-texto";
 import { firmaEjemplo } from "./ejemplo/firma";
 
@@ -179,6 +181,33 @@ export async function sembrarEjemplo() {
     recomendaciones: "Consultar si las manchas se oscurecen de nuevo o aparece irritación.",
     control: "Control en tres meses",
   });
+
+  // Mapa facial: una aplicación hace casi cuatro meses, con retoque cercano. Cantidades inventadas para mostrar la pantalla, no son una guía de dosis.
+  const [medico] = await db.select({ registro: x.profesionales.registro }).from(x.profesionales).where(eq(x.profesionales.id, pro.id));
+  const [usuario] = await db.select({ id: x.usuarios.id }).from(x.usuarios).where(eq(x.usuarios.profesionalId, pro.id)).limit(1);
+  if (medico?.registro && usuario) {
+    const punto = (zona: string, i: number, producto: number, c: number) => {
+      const [a, b, z, ...n] = ZONAS_FACIALES.find((q) => q.k === zona)!.en[i];
+      return { x: a, y: b, z, n: n as [number, number, number], p: producto, c, zona };
+    };
+    const contenido = JSON.stringify({
+      productos: [
+        { tipo: "toxina", nombre: "Toxina botulínica 100 U (ejemplo)", lote: "EJ-001", venceEn: sumarDias(hoyISO(), 300) },
+        { tipo: "relleno", nombre: "Ácido hialurónico 1 ml (ejemplo)", lote: "EJ-002", venceEn: sumarDias(hoyISO(), 400) },
+      ],
+      puntos: [
+        ...[0, 1, 2].map((i) => punto("frente", i, 0, 2)),
+        ...[0, 1, 2].map((i) => punto("entrecejo", i, 0, 4)),
+        ...["patas_gallo_der", "patas_gallo_izq"].map((z) => punto(z, 0, 0, 6)),
+        ...["pomulo_der", "pomulo_izq"].map((z) => punto(z, 0, 1, 0.3)),
+        punto("labio_inf", 0, 1, 0.2),
+      ],
+      nota: "Registro de ejemplo. Sin reacciones inmediatas.",
+    } satisfies Contenido);
+    const datos = { pacienteId: p.id, profesionalId: pro.id, autorNombre: pro.nombre, autorRegistro: medico.registro, fecha: dia(-112, "11:00"), contenido };
+    const [ap] = await db.insert(x.aplicacionesFaciales).values({ ...datos, clave: randomUUID(), registradaPor: usuario.id, huella: huellaAplicacion(datos) }).returning({ id: x.aplicacionesFaciales.id });
+    await db.insert(x.retoques).values({ aplicacionId: ap.id, pacienteId: p.id, fecha: sumarDias(hoyISO(), 9) });
+  }
   console.log(`✔ Historia de ejemplo creada: ${p.nombres} ${p.apellidos} (${DOCUMENTO}).`);
 }
 

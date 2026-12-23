@@ -5,6 +5,7 @@ import { festivosColombia, pascua } from "../src/lib/festivos";
 import { sumarDias, rangoDia, edad, aMinutos, deMinutos, lunesDe, diaSemana } from "../src/lib/fechas";
 import { totalConteo } from "../src/lib/arqueo";
 import { hashPassword, verificarPassword } from "../src/lib/password";
+import { enVistas, fmtCantidad, nombreZonaFacial, totales, zonaCercana, ZONAS_FACIALES } from "../src/lib/mapa-facial";
 import { rutaInternaSegura } from "../src/lib/rutas";
 
 test.describe("redirecciones tras ingresar", () => {
@@ -117,5 +118,28 @@ test.describe("arqueo y contraseñas", () => {
     expect(h1).not.toBe(h2);
     expect(await verificarPassword("una-clave-larga", h1)).toBe(true);
     expect(await verificarPassword("otra-clave-larga", h1)).toBe(false);
+  });
+});
+test.describe("mapa facial", () => {
+  test("cada ancla cae en su propia zona y la derecha es la del paciente", () => {
+    for (const z of ZONAS_FACIALES) for (const [x, y, w] of z.en) expect(zonaCercana(x, y, w), z.k).toBe(z.k);
+    expect(nombreZonaFacial(zonaCercana(-0.36, -0.03, 0.26))).toBe("Masetero derecho");
+    expect(nombreZonaFacial(zonaCercana(0.35, 0.34, 0.32))).toBe("Patas de gallo, lado izquierdo");
+    expect(new Set(ZONAS_FACIALES.map((z) => z.k)).size).toBe(ZONAS_FACIALES.length);
+  });
+  const punto = (x: number, nx: number, nz: number, p: number, c: number, zona: string) => ({ x, y: 0.2, z: 0.4, n: [nx, 0, nz] as [number, number, number], p, c, zona });
+  test("suma por producto y por zona sin errores de decimales", () => {
+    const productos = [{ tipo: "toxina" as const, nombre: "A", lote: "1" }, { tipo: "relleno" as const, nombre: "B", lote: "2" }];
+    const t = totales({ productos, puntos: [punto(0, 0, 1, 0, 4, "entrecejo"), punto(0, 0, 1, 0, 2.5, "frente"), punto(0, 0, 1, 1, 0.1, "menton"), punto(0, 0, 1, 1, 0.2, "menton")] });
+    expect(t.map((x) => x.total)).toEqual([6.5, 0.3]);
+    expect(t[1].zonas).toEqual([{ zona: "Mentón", puntos: 2, total: 0.3 }]);
+    expect(fmtCantidad(t[0].total, "toxina")).toBe("6,5 U");
+  });
+  test("cada punto sale en una sola vista, dentro del dibujo", () => {
+    const todos = ZONAS_FACIALES.flatMap((z) => z.en.map(([x, y, w, ...n]) => ({ x, y, z: w, n: n as [number, number, number] })));
+    const vistas = enVistas(todos);
+    expect(vistas.reduce((s, v) => s + v.puntos.length, 0)).toBe(todos.length);
+    for (const v of vistas) for (const q of v.puntos) for (const c of [q.u, q.v]) expect(c > 0.02 && c < 0.98).toBe(true);
+    expect(vistas.find((v) => v.puntos.some((q) => q.q.x === -0.36))!.k).toBe("derecha");
   });
 });

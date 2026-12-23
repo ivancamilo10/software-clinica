@@ -9,6 +9,7 @@ import { Documento } from "./pdf";
 import { identificacion, TIPOS_DOCUMENTO, sinAlergias } from "./hc-legal";
 import { getPaciente } from "./queries";
 import { agregarFotosPdf, consentimientoFotos, getFotosPaciente } from "./fotos";
+import { agregarAplicacionesPdf, getAplicaciones } from "./aplicaciones";
 import { paresAntesDespues } from "./zonas-foto";
 
 const DOC_FHIR: Record<string, string> = Object.fromEntries(TIPOS_DOCUMENTO.map((t) => [t.v, t.l]));
@@ -113,11 +114,12 @@ export async function bundleFhir(pacienteId: number) {
 
 /** Historia clínica completa en PDF, con cada evolución, sus notas aclaratorias, firmas y huellas. */
 export async function pdfHistoria(pacienteId: number, generadaPor: string, conFotos = false) {
-  const [data, [org], historia, consentimientos] = await Promise.all([
+  const [data, [org], historia, consentimientos, aplicaciones] = await Promise.all([
     getPaciente(pacienteId),
     db.select().from(schema.organizacion).limit(1),
     getHistoria(pacienteId),
     getConsentimientosPaciente(pacienteId),
+    getAplicaciones(pacienteId),
   ]);
   if (!data) return null;
   const p = data.paciente;
@@ -160,6 +162,7 @@ export async function pdfHistoria(pacienteId: number, generadaPor: string, conFo
     d.separador().seccion("Consentimientos");
     for (const c of consentimientos) d.escribir(`${fmtFechaHora(c.fecha)} · ${c.titulo}${c.procedimiento ? ` (${c.procedimiento})` : ""} · ${c.revocadoEn ? "revocado" : c.decision === "acepta" ? "aceptado" : "no aceptado"} · firmó ${c.firmante}`, { tam: 9 });
   }
+  await agregarAplicacionesPdf(d, aplicaciones);
   if (fotos.length) {
     d.salto().seccion("Registro fotográfico");
     await agregarFotosPdf(d, fotos);

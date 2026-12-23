@@ -14,7 +14,7 @@ import { fmtFecha, fmtMoneda, horaHHMM } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Cierre de caja" };
 
-const METODO: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Aseguradora" };
+const METODO: Record<string, string> = { saldo: "Saldo a favor", efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Aseguradora" };
 
 export default async function CierreDetallePage({ params }: PageProps<"/caja/cierres/[id]">) {
   await connection();

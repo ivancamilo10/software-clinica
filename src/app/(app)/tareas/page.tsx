@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
+import { retoquesPorAgendar } from "@/lib/aplicaciones";
+import { tareasDePacientes } from "@/lib/cuenta";
 import { getTareas } from "@/lib/tareas";
 import { nombreZona } from "@/lib/dermatologia-zonas";
 import { Empty, PageHeader } from "@/components/ui";
@@ -53,14 +55,26 @@ function Fila({ id, titulo, detalle, href, wa }: { id: string; titulo: string; d
 
 export default async function TareasPage() {
   const u = await requerir("tareas");
-  const t = await getTareas({ clinicas: puede(u.rol, "historia") });
-  const total = t.cumpleanos.length + t.presupuestos.length + t.saldos.length + t.packs.length + t.biopsias.length + t.lesiones.length + (t.sinEncuesta ? 1 : 0);
+  const [t, retoques, propias] = await Promise.all([getTareas({ clinicas: puede(u.rol, "historia") }), retoquesPorAgendar(), tareasDePacientes()]);
+  const total = propias.length + retoques.length + t.cumpleanos.length + t.presupuestos.length + t.saldos.length + t.packs.length + t.biopsias.length + t.lesiones.length + (t.sinEncuesta ? 1 : 0);
 
   return (
     <div className="space-y-8">
       <PageHeader title="Tareas" subtitle={`Pendientes que el sistema calcula solo, al día de hoy. ${total ? `${total} para revisar.` : "Todo al día."}`} />
 
       <div className="grid gap-8 xl:grid-cols-2">
+        <Bloque titulo="Tareas anotadas" hint="Las que el equipo escribió en la ficha, para esta semana o sin fecha." vacio="Ninguna abierta." n={propias.length}>
+          {propias.map((c) => (
+            <Fila key={c.n.id} id={String(c.n.id)} titulo={c.paciente} detalle={`${c.n.texto}${c.n.para ? `, para el ${fmtDiaISO(c.n.para)}` : ""}`} href={`/pacientes/${c.n.pacienteId}/pendientes`} wa={waLink(c.telefono, `Hola ${c.paciente.split(" ")[0]}`)} />
+          ))}
+        </Bloque>
+
+        <Bloque titulo="Retoques por agendar" hint="Se acerca la fecha que fijó la doctora y aún no tienen cita." vacio="Ninguno por ahora." n={retoques.length}>
+          {retoques.map((c) => (
+            <Fila key={c.id} id={String(c.id)} titulo={c.paciente} detalle={`Hacia el ${fmtDiaISO(c.fecha)}${c.avisado ? ", ya se le escribió" : ""}`} href={`/pacientes/${c.paciente_id}`} wa={waLink(c.telefono, `Hola ${c.paciente.split(" ")[0]}, se acerca la fecha de tu control, hacia el ${fmtDiaISO(c.fecha)}. ¿Te apartamos un espacio?`)} />
+          ))}
+        </Bloque>
+
         <Bloque titulo="Cumpleaños de la semana" hint="Un saludo a tiempo fideliza." vacio="Nadie cumple años esta semana." n={t.cumpleanos.length}>
           {t.cumpleanos.map((c) => (
             <Fila key={c.id} id={String(c.id)} titulo={String(c.paciente)} detalle={`${c.dia} · cumple ${c.edad}`} href={`/pacientes/${c.id}`} wa={waLink(c.telefono, `¡Feliz cumpleaños, ${String(c.paciente).split(" ")[0]}! Te desea un día muy especial la Dra. Angélica Gnecco y su equipo.`)} />

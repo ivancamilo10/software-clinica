@@ -14,3 +14,7 @@ export function huellaConsentimiento(d: Documento) {
 
 export const huellaFoto = (pacienteId: number, datos: string, fecha: Date) =>
   createHash("sha256").update(`${pacienteId}|${fecha.toISOString()}|${datos}`, "utf8").digest("hex");
+
+/** Huella de una aplicación en el mapa facial: quién, a quién, cuándo y todo lo que se puso. */
+export const huellaAplicacion = (a: { pacienteId: number; profesionalId: number; autorNombre: string; autorRegistro: string; fecha: Date; contenido: string }) =>
+  createHash("sha256").update([a.pacienteId, a.profesionalId, a.autorNombre, a.autorRegistro, a.fecha.toISOString(), a.contenido].join("|"), "utf8").digest("hex");

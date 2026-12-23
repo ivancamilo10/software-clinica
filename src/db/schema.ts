@@ -35,6 +35,7 @@ export const metodoPago = pgEnum("metodo_pago", [
   "tarjeta",
   "transferencia",
   "seguro", // lo paga la EPS / obra social / prepagada
+  "saldo", // sale del saldo a favor: ese dinero ya se contó como ingreso cuando entró (anticipo o tarjeta de regalo)
 ]);
 
 export const estadoPago = pgEnum("estado_pago", ["pagado", "pendiente", "anulado"]);
@@ -1589,4 +1590,125 @@ export const fotosPractica = pgTable(
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("fotos_practica_usuario_idx").on(t.usuarioId, t.fecha)],
+);
+
+/* ───────────── Mapa facial: toxina, rellenos y bioestimuladores ───────────── */
+
+/** Una aplicación firmada: qué se puso, dónde y de qué lote. Un trigger impide cambiarla o borrarla; un error se anula con motivo. */
+export const aplicacionesFaciales = pgTable(
+  "aplicaciones_faciales",
+  {
+    id: serial("id").primaryKey(),
+    clave: varchar("clave", { length: 36 }).notNull().unique(), // la pone el navegador: un doble toque no la guarda dos veces
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id),
+    profesionalId: integer("profesional_id")
+      .notNull()
+      .references(() => profesionales.id),
+    registradaPor: integer("registrada_por")
+      .notNull()
+      .references(() => usuarios.id),
+    autorNombre: varchar("autor_nombre", { length: 120 }).notNull(),
+    autorRegistro: varchar("autor_registro", { length: 40 }).notNull(),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull(),
+    contenido: text("contenido").notNull(), // JSON: productos (con lote), puntos (posición y cantidad) y nota
+    huella: varchar("huella", { length: 64 }).notNull(),
+  },
+  (t) => [index("aplicaciones_paciente_idx").on(t.pacienteId, t.fecha)],
+);
+
+export const aplicacionAnulaciones = pgTable("aplicacion_anulaciones", {
+  aplicacionId: integer("aplicacion_id")
+    .primaryKey()
+    .references(() => aplicacionesFaciales.id),
+  motivo: varchar("motivo", { length: 300 }).notNull(),
+  autor: varchar("autor", { length: 120 }).notNull(),
+  anuladaPor: integer("anulada_por")
+    .notNull()
+    .references(() => usuarios.id),
+  fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Fecha de retoque que fijó el profesional. No es parte de lo firmado: se puede mover o quitar. */
+export const retoques = pgTable(
+  "retoques",
+  {
+    id: serial("id").primaryKey(),
+    aplicacionId: integer("aplicacion_id")
+      .notNull()
+      .unique()
+      .references(() => aplicacionesFaciales.id),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id),
+    fecha: date("fecha").notNull(),
+    estado: varchar("estado", { length: 10 }).notNull().default("pendiente"), // pendiente | avisado | cancelado
+    avisadoEn: timestamp("avisado_en", { withTimezone: true }),
+    simulado: boolean("simulado").notNull().default(false), // el aviso se procesó en modo de prueba
+  },
+  (t) => [index("retoques_fecha_idx").on(t.estado, t.fecha), index("retoques_paciente_idx").on(t.pacienteId)],
+);
+
+/* ───────────── Cuenta del paciente: saldo a favor, tarjetas de regalo, tareas y alertas ───────────── */
+
+/** Tarjeta de regalo. El dinero entra a caja al venderla; al canjearla pasa al saldo a favor de quien la usa. No vence. */
+export const tarjetasRegalo = pgTable(
+  "tarjetas_regalo",
+  {
+    id: serial("id").primaryKey(),
+    codigo: varchar("codigo", { length: 12 }).notNull().unique(),
+    monto: numeric("monto", { precision: 12, scale: 2 }).notNull(),
+    compradorId: integer("comprador_id")
+      .notNull()
+      .references(() => pacientes.id),
+    para: varchar("para", { length: 80 }).notNull(),
+    mensaje: varchar("mensaje", { length: 200 }),
+    pagoId: integer("pago_id")
+      .notNull()
+      .references(() => pagos.id),
+    vendidaPor: integer("vendida_por").references(() => usuarios.id),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    canjeadaPor: integer("canjeada_por").references(() => pacientes.id),
+    canjeadaEn: timestamp("canjeada_en", { withTimezone: true }),
+    anulada: boolean("anulada").notNull().default(false),
+  },
+  (t) => [index("tarjetas_comprador_idx").on(t.compradorId), index("tarjetas_canje_idx").on(t.canjeadaPor)],
+);
+
+/** Libro del saldo a favor: positivo entra, negativo sale. El saldo es la suma; un trigger impide corregir o borrar filas. */
+export const movimientosSaldo = pgTable(
+  "movimientos_saldo",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id),
+    monto: numeric("monto", { precision: 12, scale: 2 }).notNull(),
+    concepto: varchar("concepto", { length: 180 }).notNull(),
+    pagoId: integer("pago_id").references(() => pagos.id),
+    tarjetaId: integer("tarjeta_id").unique().references(() => tarjetasRegalo.id), // una tarjeta se carga una sola vez
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("movimientos_saldo_paciente_idx").on(t.pacienteId, t.fecha)],
+);
+
+/** Notas de trabajo sobre un paciente. No son historia clínica: las ve recepción. */
+export const notasPaciente = pgTable(
+  "notas_paciente",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    tipo: varchar("tipo", { length: 8 }).notNull(), // tarea | alerta
+    texto: varchar("texto", { length: 300 }).notNull(),
+    para: date("para"), // cuándo hay que hacerla
+    autorId: integer("autor_id").references(() => usuarios.id),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    cerradaEn: timestamp("cerrada_en", { withTimezone: true }),
+    cerradaPor: integer("cerrada_por").references(() => usuarios.id),
+  },
+  (t) => [index("notas_paciente_idx").on(t.pacienteId, t.cerradaEn)],
 );

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { CalendarDays, FileSignature, MessageCircle, NotebookPen, Receipt, Stethoscope } from "@/components/iconos";
+import { CalendarDays, FileSignature, MessageCircle, NotebookPen, Receipt, Smiley, Stethoscope } from "@/components/iconos";
 import { fmtFechaHora } from "@/lib/fechas";
 import type { Suceso } from "@/lib/linea-tiempo";
 
-const ICONO = { cita: CalendarDays, atencion: Stethoscope, nota: NotebookPen, consentimiento: FileSignature, factura: Receipt, chat: MessageCircle, foto: CalendarDays } as const;
+const ICONO = { cita: CalendarDays, atencion: Stethoscope, nota: NotebookPen, consentimiento: FileSignature, factura: Receipt, chat: MessageCircle, foto: CalendarDays, aplicacion: Smiley } as const;
 
 export function LineaTiempo({ sucesos }: { sucesos: Suceso[] }) {
   if (!sucesos.length) return <p className="text-sm text-muted">Todavía no hay actividad. Aquí aparecerán sus citas, atenciones, consentimientos, facturas y mensajes.</p>;

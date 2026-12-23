@@ -190,6 +190,8 @@ export const Receipt = icono(akarReceipt);
 export const RefreshCw = icono(akarArrowRepeat);
 export const RotateCcw = icono(akarArrowCounterClockwise);
 export const Scroll = icono(akarShield);
+/** Compuesto con trazos de Akar: rostro dentro de un visor. */
+export const ScanFace = icono(<><path d="M3 8V5a2 2 0 0 1 2-2h3" /><path d="M16 3h3a2 2 0 0 1 2 2v3" /><path d="M21 16v3a2 2 0 0 1-2 2h-3" /><path d="M8 21H5a2 2 0 0 1-2-2v-3" /><path d="M9 9.5v-.1" /><path d="M15 9.5v-.1" /><path d="M15.5 14c-.6 1.3-1.8 2-3.5 2s-2.9-.7-3.5-2" /></>);
 export const Search = icono(akarSearch);
 export const Send = icono(akarSend);
 export const Settings = icono(akarGear);

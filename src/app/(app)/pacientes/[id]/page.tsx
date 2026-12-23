@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAlert, Stethoscope } from "@/components/iconos";
-import { getPaciente, getPagosPaciente, getTurnosPaciente } from "@/lib/queries";
+import { getPaciente, getTurnosPaciente } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
 import { ESTADOS_CIVILES, REGIMENES, sinAlergias } from "@/lib/hc-legal";
 import { atiende, puede } from "@/lib/permisos";
@@ -10,8 +10,9 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { accesoHC, auditarLecturaDiferida, getHistoria, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "@/lib/hc";
 import { accesoEmergencia, crearEnmienda } from "@/lib/hc-actions";
 import { packsDePaciente, packsParaVender } from "@/lib/packs";
-import { venderPack } from "@/lib/packs-actions";
-import { PackProgreso } from "@/components/pack-progreso";
+import { getCuenta } from "@/lib/cuenta";
+import { PaquetesPaciente } from "@/components/paquetes-paciente";
+import { AlertasPaciente, PestanasPaciente } from "@/components/ficha-paciente";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
@@ -43,12 +44,12 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   const verChat = puede(u.rol, "chat") && moduloActivo("whatsapp");
   const verFotos = puede(u.rol, "fotos");
   const verPresupuestos = puede(u.rol, "presupuestos");
-  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos, fotos, permisoFotos, presupuestosPaciente, solicitudes, sucesos] = await Promise.all([
+  const [data, acceso, historiaPrevia, turnos, cuenta, susPacks, catalogo, firmados, autorizaDatos, fotos, permisoFotos, presupuestosPaciente, solicitudes, sucesos] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     puede(u.rol, "historia") ? getHistoria(pacienteId) : null,
     getTurnosPaciente(pacienteId),
-    verCaja ? getPagosPaciente(pacienteId) : [],
+    verCaja ? getCuenta(pacienteId) : null,
     verPacks ? packsDePaciente(pacienteId) : [],
     verPacks && verCaja ? packsParaVender() : [],
     verConsent ? getConsentimientosPaciente(pacienteId) : [],
@@ -74,7 +75,6 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   const ult = <K extends "presionSistolica" | "presionDiastolica" | "frecuenciaCardiaca" | "temperatura" | "saturacion" | "peso" | "talla">(k: K) => historia.find((h) => h.c[k])?.c[k] ?? null;
   const pesoUlt = ult("peso");
   const valorImc = imc(pesoUlt ? Number(pesoUlt) : null, ult("talla"));
-  const deuda = pagos.filter((x) => x.estado === "pendiente").reduce((a, x) => a + Number(x.monto), 0);
 
   // Problemas del paciente: diagnósticos distintos con su última fecha.
   const problemas = new Map<string, { texto: string; veces: number; fecha: Date }>();
@@ -124,11 +124,6 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
                 <Printer size={13} /> Imprimir historia
               </Link>
             )}
-            {verHistoria && (
-              <Link href={`/pacientes/${p.id}/dermatologia`} className="btn-accion">
-                Ficha dermatológica
-              </Link>
-            )}
             {puede(u.rol, "editarPaciente") && (
               <>
                 <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
@@ -139,6 +134,9 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             )}
           </div>
         </div>
+
+        <PestanasPaciente id={p.id} rol={u.rol} historia={verHistoria} />
+        <AlertasPaciente id={p.id} />
 
         {p.alergias && sinAlergias(p.alergias) && <p className="text-sm text-muted">Alergias: {p.alergias}</p>}
         {p.alergias && !sinAlergias(p.alergias) && (
@@ -415,63 +413,17 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           </div>
         </section>
 
-        {verPacks && (susPacks.length > 0 || catalogo.length > 0) && (
-          <section className="space-y-4">
-            <h2 className="section-title">Paquetes de sesiones</h2>
-            <div className="card space-y-2 p-3">
-              {susPacks.map((x) => (
-                <Link key={x.v.id} href={`/packs/${x.v.id}`} className={`block rounded-xl bg-well/60 p-3 hover:ring-1 hover:ring-brand ${x.v.anulado ? "opacity-50" : ""}`}>
-                  <p className="flex justify-between gap-2 text-[13px] font-semibold">
-                    <span className="truncate">{x.pack}</span>
-                    <span className="shrink-0 text-[11px] font-normal text-muted">{x.v.anulado ? "Anulado" : `vence ${x.v.venceEn}`}</span>
-                  </p>
-                  <div className="mt-2">
-                    <PackProgreso sesiones={x.v.sesiones} consumidas={x.consumidas} agendadas={x.agendadas} />
-                  </div>
-                </Link>
-              ))}
-              {catalogo.length > 0 && (
-                <ActionForm action={venderPack} className="space-y-2 rounded-xl border border-dashed border-line p-3">
-                  <input type="hidden" name="pacienteId" value={p.id} />
-                  <select name="packId" className="input" required defaultValue="">
-                    <option value="" disabled>
-                      Vender un paquete…
-                    </option>
-                    {catalogo.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre} · {fmtMoneda(c.precio)}
-                      </option>
-                    ))}
-                  </select>
-                  <select name="metodo" className="input" defaultValue="tarjeta" aria-label="Medio de pago">
-                    <option value="efectivo">Efectivo</option>
-                    <option value="tarjeta">Tarjeta</option>
-                    <option value="transferencia">Transferencia</option>
-                  </select>
-                  <SubmitButton>Cobrar y crear paquete</SubmitButton>
-                </ActionForm>
-              )}
-            </div>
-          </section>
-        )}
+        {verPacks && (susPacks.length > 0 || catalogo.length > 0) && <PaquetesPaciente pacienteId={p.id} packs={susPacks} catalogo={catalogo} />}
 
         {verCaja && (
           <section className="space-y-4">
             <h2 className="section-title">Cuenta</h2>
-            <div className="card p-4">
+            <Link href={`/pacientes/${p.id}/cuenta`} className="card block p-4 transition hover:ring-1 hover:ring-brand">
               <p className="label">Saldo pendiente</p>
-              <p className={`text-2xl font-semibold ${deuda ? "text-danger" : ""}`}>{fmtMoneda(deuda)}</p>
-              <ul className="mt-3 space-y-1.5 text-[13px]">
-                {pagos.slice(0, 5).map((x) => (
-                  <li key={x.id} className="flex justify-between gap-2">
-                    <span className="truncate text-muted">
-                      {fmtFecha(x.fecha)} · {x.concepto}
-                    </span>
-                    <span className={x.estado === "pendiente" ? "font-semibold text-danger" : "font-semibold"}>{fmtMoneda(x.monto)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+              <p className={`text-2xl font-semibold tabular-nums ${cuenta?.debe ? "text-danger" : ""}`}>{fmtMoneda(cuenta?.debe ?? 0)}</p>
+              {!!cuenta?.saldo && <p className="mt-1 text-sm">Saldo a favor: <b className="tabular-nums">{fmtMoneda(cuenta.saldo)}</b></p>}
+              <p className="mt-2 text-sm font-semibold text-brand">Ver el resumen financiero</p>
+            </Link>
           </section>
         )}
       </aside>

@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { filas } from "./facturacion";
 
-export type Suceso = { tipo: "cita" | "atencion" | "nota" | "consentimiento" | "factura" | "chat" | "foto"; fecha: Date; titulo: string; detalle: string | null; href: string | null };
+export type Suceso = { tipo: "cita" | "atencion" | "nota" | "consentimiento" | "factura" | "chat" | "foto" | "aplicacion"; fecha: Date; titulo: string; detalle: string | null; href: string | null };
 
 /** Historial unificado del paciente. Lo clínico sólo se incluye si quien mira tiene acceso a la historia. */
 export async function getLineaTiempo(pacienteId: number, ver: { clinico: boolean; facturas: boolean; chat: boolean; consentimientos: boolean }, limite = 40): Promise<Suceso[]> {
@@ -14,6 +14,7 @@ export async function getLineaTiempo(pacienteId: number, ver: { clinico: boolean
       from turnos t join profesionales p on p.id = t.profesional_id left join servicios s on s.id = t.servicio_id where t.paciente_id = ${pacienteId}`,
     ver.clinico && sql`select 'atencion', c.fecha, 'Consulta: ' || c.motivo, coalesce(c.codigo_cie10 || ' ', '') || coalesce(c.diagnostico, 'sin diagnóstico registrado'), '#consulta-' || c.id from consultas c where c.paciente_id = ${pacienteId}`,
     ver.clinico && sql`select 'nota', e.fecha, 'Nota aclaratoria: ' || e.motivo, e.autor_nombre, '#consulta-' || c.id from enmiendas e join consultas c on c.id = e.consulta_id where c.paciente_id = ${pacienteId}`,
+    ver.clinico && sql`select 'aplicacion', a.fecha, 'Aplicación facial', a.autor_nombre || case when exists (select 1 from aplicacion_anulaciones n where n.aplicacion_id = a.id) then ', anulada' else '' end, '/pacientes/' || a.paciente_id || '/mapa-facial#aplicacion-' || a.id from aplicaciones_faciales a where a.paciente_id = ${pacienteId}`,
     ver.consentimientos && sql`select 'consentimiento', f.fecha, f.titulo, case when f.decision = 'acepta' then 'aceptado' else 'no aceptado' end || case when f.medio = 'enlace' then ' por enlace' else ' en la consulta' end, '/pacientes/' || f.paciente_id || '/consentimiento/' || f.id from consentimientos_firmados f where f.paciente_id = ${pacienteId}`,
     ver.facturas && sql`select 'factura', e.creado_en, 'Factura ' || coalesce(e.numero, '#' || e.id), e.estado || ', $' || to_char(e.total, 'FM999G999G999'), '/factura-electronica/' || e.id from facturas_electronicas e where e.paciente_id = ${pacienteId}`,
     ver.chat && sql`select 'chat', v.fecha, case v.tipo when 'inicio' then 'Escribió por WhatsApp' when 'cita_agendada' then 'Agendó por WhatsApp' when 'cita_reprogramada' then 'Reprogramó por WhatsApp' when 'cita_cancelada' then 'Canceló por WhatsApp' when 'cita_confirmada' then 'Confirmó por WhatsApp' when 'escalada' then 'Pasó a una asesora' else 'Conversación de WhatsApp' end, v.detalle, '/chat/' || v.conversacion_id

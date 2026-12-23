@@ -1,1 +1,1 @@
-export { default } from "@/components/page-loading";
+export { EsqueletoLista as default } from "@/components/esqueletos";

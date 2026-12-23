@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, Camera } from "@/components/iconos";
+import { accesoHC } from "@/lib/hc";
+import { PestanasPaciente } from "@/components/ficha-paciente";
+import { Camera } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { fmtFecha } from "@/lib/fechas";
 import { getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
@@ -13,16 +15,14 @@ import { Empty, PageHeader } from "@/components/ui";
 export const metadata: Metadata = { title: "Antes y después" };
 
 export default async function FotosPacientePage({ params }: PageProps<"/pacientes/[id]/fotos">) {
-  await requerir("fotos");
+  const u = await requerir("fotos");
   const id = Number((await params).id);
-  const [data, fotos] = await Promise.all([getPaciente(id), getFotosPaciente(id)]);
+  const [data, fotos, acceso] = await Promise.all([getPaciente(id), getFotosPaciente(id), accesoHC(u, id)]);
   if (!data) notFound();
   const p = data.paciente;
   return (
     <div className="max-w-5xl space-y-6">
-      <Link href={`/pacientes/${id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
-        <ArrowLeft size={15} /> Ficha
-      </Link>
+      <PestanasPaciente id={id} rol={u.rol} historia={acceso.ok} activa="fotos" />
       <PageHeader
         title="Antes y después"
         subtitle={`${p.nombres} ${p.apellidos}`}

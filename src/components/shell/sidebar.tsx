@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@/components/iconos";
+import { CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen, ScanFace } from "@/components/iconos";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -24,6 +24,7 @@ const grupos = [
       { href: "/pacientes", label: "Pacientes", icon: UserFocus, permiso: "pacientes" },
       { href: "/historias", label: "Historias clínicas", icon: ClipboardText, permiso: "historia" },
       { href: "/fotos", label: "Fotos", icon: Camera, permiso: "fotos" },
+      { href: "/mapa-facial", label: "Mapa facial", icon: ScanFace, permiso: "consultar" },
       { href: "/presupuestos", label: "Presupuestos", icon: FileText, permiso: "presupuestos" },
       { href: "/packs", label: "Paquetes", icon: Diamond, permiso: "packs" },
     ],
@@ -88,7 +89,7 @@ export function Sidebar({ rol, variant, ocultos = [], esperan = 0 }: { rol: Rol;
     if (fotos > 2) items.splice(2, 0, ...items.splice(fotos, 1));
     // Móvil: barra inferior deslizable, con el nombre corto bajo cada icono.
     return (
-      <nav aria-label="Principal" className="fixed inset-x-3 bottom-3 z-40 flex gap-1 overflow-x-auto rounded-xl bg-card/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur sm:hidden">
+      <nav aria-label="Principal" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex gap-1 overflow-x-auto rounded-xl bg-card/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur sm:hidden">
         {items.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}

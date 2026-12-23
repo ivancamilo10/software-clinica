@@ -12,6 +12,8 @@ import { datosFaltantes, identificacion, sinAlergias } from "@/lib/hc-legal";
 import { puede } from "@/lib/permisos";
 import { paresAntesDespues } from "@/lib/zonas-foto";
 import { FotosImpresas } from "@/components/fotos-impresas";
+import { AplicacionVista } from "@/components/aplicacion-vista";
+import { getAplicaciones } from "@/lib/aplicaciones";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { BotonImprimirHistoria } from "@/components/boton-imprimir-historia";
 import { getConsentimientosPaciente } from "@/lib/consentimientos";
@@ -27,13 +29,14 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
   const { id } = await params;
   const pacienteId = Number(id);
   const verFotos = puede(u.rol, "fotos");
-  const [data, acceso, historia, [org], consentimientos, fotos] = await Promise.all([
+  const [data, acceso, historia, [org], consentimientos, fotos, aplicaciones] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     getHistoria(pacienteId),
     db.select().from(schema.organizacion).limit(1),
     getConsentimientosPaciente(pacienteId),
     verFotos ? consentimientoFotos(pacienteId).then((c) => (c ? getFotosPaciente(pacienteId) : [])) : [],
+    getAplicaciones(pacienteId),
   ]);
   if (!data) notFound();
   if (!acceso.ok) {
@@ -118,6 +121,15 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
           <h2 className="text-sm font-bold uppercase tracking-wide">Registro fotográfico</h2>
           {pares.map((g) => (
             <FotosImpresas key={g.zona} zona={g.zona} antes={g.antes} despues={g.despues} />
+          ))}
+        </section>
+      )}
+
+      {aplicaciones.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-bold uppercase tracking-wide">Aplicaciones faciales ({aplicaciones.length})</h2>
+          {aplicaciones.toReversed().map((f) => (
+            <AplicacionVista key={f.a.id} f={f} />
           ))}
         </section>
       )}

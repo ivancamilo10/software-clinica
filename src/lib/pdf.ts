@@ -220,6 +220,28 @@ export class Documento {
     return this;
   }
 
+  /** Vistas del rostro lado a lado con los puntos aplicados y su cantidad. */
+  async rostros(vistas: { rotulo: string; jpeg: string; puntos: { u: number; v: number; color: string; texto: string }[] }[]) {
+    const ancho = (A4.w - 2 * M - 12 * (vistas.length - 1)) / vistas.length;
+    const alto = (ancho * 1.73) / 1.3;
+    this.espacio(alto + 22);
+    const arriba = this.y - 16;
+    for (const [i, v] of vistas.entries()) {
+      const x = M + i * (ancho + 12);
+      this.pagina.drawText(limpiar(v.rotulo), { x, y: this.y - 10, size: 8.5, font: this.fuerte, color: GRIS });
+      this.pagina.drawImage(await this.pdf.embedJpg(Buffer.from(v.jpeg, "base64")), { x, y: arriba - alto, width: ancho, height: alto });
+      for (const p of v.puntos) {
+        const [r, g, b] = [1, 3, 5].map((n) => parseInt(p.color.slice(n, n + 2), 16) / 255);
+        const cx = x + p.u * ancho;
+        const cy = arriba - p.v * alto;
+        this.pagina.drawCircle({ x: cx, y: cy, size: 5.2, color: rgb(r, g, b), borderColor: rgb(1, 1, 1), borderWidth: 0.8 });
+        this.pagina.drawText(p.texto, { x: cx - this.fuerte.widthOfTextAtSize(p.texto, 5.5) / 2, y: cy - 1.9, size: 5.5, font: this.fuerte, color: rgb(1, 1, 1) });
+      }
+    }
+    this.y = arriba - alto - 6;
+    return this;
+  }
+
   /** Empieza en hoja nueva. */
   salto() {
     this.nuevaPagina();

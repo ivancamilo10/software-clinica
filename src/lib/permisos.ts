@@ -37,7 +37,7 @@ const MATRIZ = {
   inventario: ["admin", "recepcion", "contador"], // productos, existencias y ventas de mostrador (separado de las historias)
   tareas: ["admin", "medico", "recepcion"], // pendientes calculados solos: cumpleaños, seguimientos, saldos, controles vencidos
   encuestas: ["admin"], // resultados de satisfacción
-  consultar: ["medico"], // escribir evoluciones (sólo el médico, con su nombre)
+  consultar: ["admin", "medico"], // escribir evoluciones: además exige ficha de profesional (ver `atiende`)
   caja: ["admin", "recepcion", "contador"],
   packs: ["admin", "recepcion", "contador"], // paquetes de sesiones: vender, agendar en serie, seguimiento
   egresos: ["admin", "recepcion", "contador"], // registrar gastos (en efectivo salen de la caja)
@@ -66,6 +66,14 @@ export type Permiso = keyof typeof MATRIZ;
 export function puede(rol: Rol, permiso: Permiso) {
   return (MATRIZ[permiso] as readonly Rol[]).includes(rol);
 }
+
+type ConFicha = { rol: Rol; profesionalId: number | null };
+
+/** Puede atender y firmar: rol clínico o administración, siempre con su propia ficha de profesional. */
+export const atiende = (u: ConFicha) => puede(u.rol, "consultar") && u.profesionalId !== null;
+
+/** Quien administra y además atiende (la Dra.) tiene los dos perfiles en una sola cuenta. */
+export const nombreRol = (u: ConFicha) => (u.rol === "admin" && atiende(u) ? "Administración y consulta" : ROL_LABEL[u.rol]);
 
 /** El administrador y el auditor ven todas las sedes; el resto, sólo en las que tiene asignadas. */
 export const veTodasLasSedes = (rol: Rol) => rol === "admin" || rol === "auditor";

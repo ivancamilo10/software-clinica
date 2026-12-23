@@ -15,7 +15,8 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { requerir } from "./auth";
 import { formToObject, primerError, type ActionState } from "./action-state";
-import { ROLES } from "./permisos";
+import { errorFicha } from "./ficha";
+import { puede, ROLES } from "./permisos";
 
 const { pacientes, profesionales, usuarios, sedes, especialidades, aseguradoras, planes, servicios, packs } = schema;
 
@@ -119,6 +120,12 @@ export async function editarUsuario(_: ActionState, fd: FormData): Promise<Actio
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
   if (id === yo.id && d.rol !== yo.rol) return { error: "No puedes cambiar tu propio rol (podrías quedarte sin acceso). Pídeselo a otro administrador." };
+  const profesionalId = puede(d.rol, "consultar") ? (d.profesionalId ?? null) : null;
+  const [antes] = await db.select({ profesionalId: usuarios.profesionalId }).from(usuarios).where(eq(usuarios.id, id));
+  if (profesionalId && profesionalId !== antes?.profesionalId) {
+    const error = await errorFicha(profesionalId);
+    if (error) return { error };
+  }
   if (d.rol === "medico" && !d.profesionalId) return { error: "Un usuario médico debe estar vinculado a su ficha de profesional." };
   if (d.email) {
     const [dup] = await db.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.email, d.email), ne(usuarios.id, id)));
@@ -126,7 +133,7 @@ export async function editarUsuario(_: ActionState, fd: FormData): Promise<Actio
   }
   await db
     .update(usuarios)
-    .set({ nombre: d.nombre, email: d.email ?? null, rol: d.rol, profesionalId: d.rol === "medico" ? d.profesionalId : null })
+    .set({ nombre: d.nombre, email: d.email ?? null, rol: d.rol, profesionalId })
     .where(eq(usuarios.id, id));
   revalidatePath("/usuarios");
   return OK;

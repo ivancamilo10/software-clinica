@@ -11,7 +11,7 @@ import { PREGUNTAS, TIPOS_SOPORTE } from "@/lib/ayuda";
 import { getConfig } from "@/lib/configuracion";
 import { fmtFechaHora } from "@/lib/fechas";
 import { GUIAS } from "@/lib/guias";
-import { puede, type Permiso } from "@/lib/permisos";
+import { atiende, puede, type Permiso } from "@/lib/permisos";
 import { pedirSoporte, responderSoporte } from "@/lib/soporte-actions";
 import { numeroVisible } from "@/lib/telefono";
 
@@ -49,7 +49,7 @@ export default async function AyudaPage() {
       <PageHeader title="Ayuda y soporte" subtitle="Busca tu duda o cuéntanos qué pasó. La respuesta llega aquí mismo." />
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
-          <BuscadorAyuda preguntas={PREGUNTAS.filter((x) => !x.permiso || puede(u.rol, x.permiso))} guias={guias} />
+          <BuscadorAyuda preguntas={PREGUNTAS.filter((x) => !x.permiso || (x.permiso === "consultar" ? atiende(u) : puede(u.rol, x.permiso)))} guias={guias} />
         </div>
         <aside className="space-y-6">
           <section className="card p-5">

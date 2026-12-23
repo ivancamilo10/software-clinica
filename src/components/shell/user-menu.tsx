@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { LifeBuoy, LogOut, UserRound } from "@/components/iconos";
 import { cerrarSesion } from "@/lib/auth-actions";
-import { ROL_LABEL, type Rol } from "@/lib/permisos";
 
-export function UserMenu({ nombre, rol }: { nombre: string; rol: Rol }) {
+export function UserMenu({ nombre, perfil }: { nombre: string; perfil: string }) {
   const iniciales = nombre
     .replace(/^(Dra?\.)\s*/, "")
     .split(/\s+/)
@@ -19,12 +18,12 @@ export function UserMenu({ nombre, rol }: { nombre: string; rol: Rol }) {
         </span>
         <span className="hidden text-left sm:block">
           <span className="block text-sm font-bold leading-tight ">{nombre}</span>
-          <span className="block text-[11px] font-medium text-muted">{ROL_LABEL[rol]}</span>
+          <span className="block text-[11px] font-medium text-muted">{perfil}</span>
         </span>
       </summary>
       <div className="flotante absolute right-0 z-50 mt-2 w-52 p-1.5">
         <p className="px-3 py-2 text-xs text-muted sm:hidden">
-          {nombre} · {ROL_LABEL[rol]}
+          {nombre} · {perfil}
         </p>
         <Link href="/cuenta" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink/80 transition hover:bg-well hover:text-brand">
           <UserRound size={15} /> Editar perfil

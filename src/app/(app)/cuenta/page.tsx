@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { FirmaProfesional } from "@/components/firma-profesional";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { ROL_LABEL } from "@/lib/permisos";
+import { nombreRol } from "@/lib/permisos";
 import { PASSWORD_MIN } from "@/lib/password";
 
 export const metadata: Metadata = { title: "Editar perfil" };
@@ -21,7 +21,7 @@ export default async function CuentaPage({ searchParams }: PageProps<"/cuenta">)
 
   return (
     <div className="max-w-xl space-y-6">
-      <PageHeader title="Editar perfil" subtitle={`${u.nombre} · ${ROL_LABEL[u.rol]}`} />
+      <PageHeader title="Editar perfil" subtitle={`${u.nombre} · ${nombreRol(u)}`} />
       {mensaje && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{mensaje}</p>}
 
       <ActionForm action={actualizarPerfil} className="card space-y-4 p-6">

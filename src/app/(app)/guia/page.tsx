@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, Check } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
-import { puede, ROL_LABEL, type Rol } from "@/lib/permisos";
+import { puede, atiende, nombreRol, type Rol } from "@/lib/permisos";
 import { puestaEnMarcha } from "@/lib/puesta-en-marcha";
 import { PageHeader } from "@/components/ui";
 
@@ -60,6 +60,8 @@ const GLOSARIO: [string, string][] = [
 
 export default async function GuiaPage() {
   const u = await requerir("guia");
+  // La Dra. administra y atiende: ve primero la consulta y después la administración.
+  const recorrido = u.rol === "admin" && atiende(u) ? [...RECORRIDO.medico, ...RECORRIDO.admin] : RECORRIDO[u.rol];
   const pasos = puede(u.rol, "configuracion") ? await puestaEnMarcha() : [];
   const hechos = pasos.filter((p) => p.hecho).length;
   const siguiente = pasos.find((p) => !p.hecho);
@@ -97,9 +99,9 @@ export default async function GuiaPage() {
 
       <section>
         <h2 className="mb-1 text-2xl font-semibold">Tu recorrido</h2>
-        <p className="mb-5 text-muted">Para tu perfil: {ROL_LABEL[u.rol].toLowerCase()}. Hazlo una vez en orden y ya conoces el sistema.</p>
+        <p className="mb-5 text-muted">Para tu perfil: {nombreRol(u).toLowerCase()}. Hazlo una vez en orden y ya conoces el sistema.</p>
         <ol className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-          {RECORRIDO[u.rol].map((p, i) => (
+          {recorrido.map((p, i) => (
             <li key={p.t} className="border-t-2 border-brand pt-3">
               <Link href={p.href} className="group block">
                 <span className="con-remate text-2xl font-semibold text-brand">{i + 1}</span>

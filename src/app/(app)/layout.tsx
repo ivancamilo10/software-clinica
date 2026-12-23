@@ -8,7 +8,7 @@ import { getSedeActual, getSedesPermitidas } from "@/lib/sede";
 import { SedeSelector } from "@/components/shell/sede-selector";
 import { BusquedaRapida } from "@/components/shell/busqueda-rapida";
 import { GuiaPantalla } from "@/components/shell/guia-pantalla";
-import { MODULO_DE, puede } from "@/lib/permisos";
+import { MODULO_DE, nombreRol, puede } from "@/lib/permisos";
 import { moduloActivo } from "@/lib/plan";
 import { contarChats } from "@/lib/whatsapp";
 import { modo } from "@/lib/modos";
@@ -24,7 +24,7 @@ async function NavSesion({ variant }: { variant: "rail" | "bar" }) {
 
 async function UsuarioSesion() {
   const u = await getUsuarioActual();
-  return <UserMenu nombre={u.nombre} rol={u.rol} />;
+  return <UserMenu nombre={u.nombre} perfil={nombreRol(u)} />;
 }
 
 async function SedeSesion() {

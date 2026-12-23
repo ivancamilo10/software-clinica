@@ -8,7 +8,7 @@ import { hoyISO } from "../src/lib/fechas";
 /**
  * Arranque de una base REAL (Neon), después de `npm run db:migrate`.
  * Crea sólo lo indispensable, sin datos de demostración:
- *  - el usuario administrador (ADMIN_USUARIO, con la contraseña inicial SEED_PASSWORD),
+ *  - la cuenta de la Dra., que administra y atiende (ligada a su ficha) (ADMIN_USUARIO, con la contraseña inicial SEED_PASSWORD),
  *  - los festivos de Colombia del año actual y el siguiente.
  *  - la consulta de la Dra. (datos, sede Riomar y horario).
  * Convenios, servicios y demás usuarios se cargan desde la aplicación.
@@ -41,12 +41,16 @@ async function main() {
   const clave = process.env.SEED_PASSWORD ?? "";
   if (!/^[a-z0-9._-]{3,40}$/.test(usuario)) throw new Error("ADMIN_USUARIO inválido (3-40 letras, números, punto, guion).");
 
+  await cargarConsulta(); // primero la ficha: la cuenta se liga a ella
   const [existe] = await db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.usuario, usuario));
   if (existe) console.log(`Usuario ${usuario} ya existe; se omite.`);
   else {
     if (clave.length < 12) throw new Error("Define SEED_PASSWORD con al menos 12 caracteres (cámbiala en 'Editar perfil' tras el primer ingreso).");
-    await db.insert(usuarios).values({ nombre: "Administración", usuario, rol: "admin", passwordHash: await hashPassword(clave) });
-    console.log(`✔ Administrador "${usuario}" creado. Cambia la contraseña al primer ingreso.`);
+    // La Dra. es la administradora: una sola cuenta con los dos perfiles. Con varios profesionales no se adivina cuál es.
+    const pros = await db.select({ id: schema.profesionales.id, nombre: schema.profesionales.nombre }).from(schema.profesionales).limit(2);
+    const dra = pros.length === 1 ? pros[0] : null;
+    await db.insert(usuarios).values({ nombre: dra?.nombre ?? "Administración", usuario, rol: "admin", profesionalId: dra?.id ?? null, passwordHash: await hashPassword(clave) });
+    console.log(`✔ Administrador "${usuario}" creado${dra ? ` para ${dra.nombre}` : ""}. Cambia la contraseña al primer ingreso.`);
   }
 
   const anio = Number(hoyISO().slice(0, 4));
@@ -54,7 +58,6 @@ async function main() {
   const nuevos = [...festivosColombia(anio), ...festivosColombia(anio + 1)].filter((f) => !hay.has(f.fecha));
   if (nuevos.length) await db.insert(bloqueos).values(nuevos.map((f) => ({ tipo: "feriado" as const, desde: f.fecha, hasta: f.fecha, motivo: `Festivo: ${f.nombre}` })));
   console.log(`✔ Festivos: ${nuevos.length} agregados.`);
-  await cargarConsulta();
 }
 
 main()

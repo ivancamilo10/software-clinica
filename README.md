@@ -42,7 +42,7 @@ npm run db:setup
 npm run dev
 ```
 
-Abre http://localhost:3000. Usuarios de demostración: `admin`, `recepcion`, `asesora`, `agnecco` (profesional), `contador`, `auditor`. La contraseña está en `scripts/seed.ts` (`CLAVE_DEMO`).
+Abre http://localhost:3000. Usuarios de demostración: `admin`, `recepcion`, `asesora`, `agnecco` (la Dra.: administra y atiende), `contador`, `auditor`. La contraseña está en `scripts/seed.ts` (`CLAVE_DEMO`).
 
 `.env.example` trae `INTEGRACIONES_MODO=sandbox`: WhatsApp, Factus, la IA y el correo se simulan y todo queda marcado como prueba. Para conversar con el asistente entra a **Chat de WhatsApp → Simulador**.
 

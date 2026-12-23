@@ -3,7 +3,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getSesion } from "./auth";
-import { puede } from "./permisos";
+import { atiende } from "./permisos";
 import { accesoHC } from "./hc";
 import { tieneAutorizacionDatos } from "./consentimientos";
 import { ErrorIA, exigirCupo } from "./ia";
@@ -26,7 +26,7 @@ export async function accesoIA(pacienteId: number, req?: Request) {
   if (req && !mismoOrigen(req)) return error("Petición no permitida.", 403);
   const u = await getSesion();
   if (!u) return error("Sesión vencida. Ingresa de nuevo.", 401);
-  if (!puede(u.rol, "consultar")) return error("Sólo el profesional clínico puede usar la IA en la consulta.", 403);
+  if (!atiende(u)) return error("Sólo el profesional clínico puede usar la IA en la consulta.", 403);
   if (!Number.isInteger(pacienteId) || pacienteId <= 0) return error("Paciente inválido.", 400);
   const [paciente] = await db.select().from(schema.pacientes).where(eq(schema.pacientes.id, pacienteId));
   if (!paciente) return error("Paciente no encontrado.", 404);

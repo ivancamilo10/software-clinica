@@ -395,9 +395,11 @@ Las terapias (fisioterapia, kinesiología, fonoaudiología, psicología) se vend
 | Dar turnos | ✔ | — | ✔ |
 | Datos administrativos del paciente | ✔ | ✔ | ✔ |
 | Historia clínica y signos vitales (leer) | ✔ | ✔ | — |
-| Escribir consultas | — | ✔ firmadas con su nombre | — |
+| Escribir consultas | ✔ si su usuario tiene ficha de profesional | ✔ firmadas con su nombre | — |
 | Caja | ✔ | — | ✔ |
 | Profesionales y usuarios | ✔ | — | — |
+
+**Administrar y atender con una sola cuenta.** La Dra. es administradora y médica: su usuario tiene rol Administrador y, en *Usuarios → Editar → Ficha de profesional*, su propia ficha. Así ve los ingresos y la configuración, y además atiende y firma con su registro. Un administrador sin ficha no puede escribir en la historia (`atiende()` en `permisos.ts`).
 
 **Dónde se verifica** — en tres capas:
 1. `src/proxy.ts`: si no hay cookie, redirige a `/login` (chequeo rápido, no es la seguridad real).

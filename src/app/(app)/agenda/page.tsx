@@ -9,7 +9,7 @@ import { aMinutos, fmtDiaISO, fmtHora, horaHHMM, hoyISO, sumarDias } from "@/lib
 import type { EstadoTurno } from "@/db/schema";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { puede } from "@/lib/permisos";
+import { atiende, puede } from "@/lib/permisos";
 import { listSalas } from "@/lib/salas";
 import { moduloActivo } from "@/lib/plan";
 import { mandarCuestionario } from "@/lib/chat-actions";
@@ -33,7 +33,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
   const vista = sp.vista === "lista" || sp.vista === "salas" ? sp.vista : "profesionales";
   const puedeAgendar = puede(u.rol, "agendar");
   const opera = puede(u.rol, "operarAgenda");
-  const puedeAtender = (proId: number) => puede(u.rol, "consultar") && u.profesionalId === proId;
+  const puedeAtender = (proId: number) => atiende(u) && u.profesionalId === proId;
   const [turnos, pros, salas] = await Promise.all([getAgenda(fecha, sede.id, filtro), listProfesionales({ soloActivos: true, sedeId: sede.id }), listSalas(sede.id)]);
 
   const qs = qsFiltros(filtro);

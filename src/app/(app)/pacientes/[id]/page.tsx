@@ -4,7 +4,7 @@ import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAle
 import { getPaciente, getPagosPaciente, getTurnosPaciente } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
 import { ESTADOS_CIVILES, REGIMENES, sinAlergias } from "@/lib/hc-legal";
-import { puede } from "@/lib/permisos";
+import { atiende, puede } from "@/lib/permisos";
 import { Avatar, Empty, EstadoBadge } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { accesoHC, auditarLecturaDiferida, getHistoria, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "@/lib/hc";
@@ -114,7 +114,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {puede(u.rol, "consultar") && verHistoria && (
+            {atiende(u) && verHistoria && (
               <Link href={`/pacientes/${p.id}/consulta`} className="btn-primary">
                 <Stethoscope size={16} /> Nueva consulta
               </Link>
@@ -201,7 +201,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
               <ol className="space-y-4">
                 {historia.map((fila, i) => {
                   const { c, profesional } = fila;
-                  const enmienda = puede(u.rol, "consultar") && u.profesionalId === c.profesionalId && (
+                  const enmienda = atiende(u) && u.profesionalId === c.profesionalId && (
                     <details className="mt-4 print:hidden">
                       <summary className="cursor-pointer text-xs font-semibold text-brand">Agregar nota aclaratoria</summary>
                       <ActionForm action={crearEnmienda} className="mt-3 space-y-3">

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { documentoUnico, FESTIVOS, idProfesional, ingresar, proximoDiaHabil, registrarPaciente, reservarPrimerHueco } from "./ayudas";
+import { CLAVE_DEMO, documentoUnico, FESTIVOS, idProfesional, ingresar, proximoDiaHabil, registrarPaciente, reservarPrimerHueco } from "./ayudas";
 
 test.describe("historia clínica", () => {
   let pacienteId = 0;
@@ -78,6 +78,34 @@ test.describe("historia clínica", () => {
     await expect(page.getByRole("link", { name: "Nueva consulta" })).toHaveCount(0);
     await page.goto(`/pacientes/${pacienteId}/consulta`);
     await expect(page.getByRole("heading", { name: "Sin permiso" })).toBeVisible();
+  });
+
+  test("la doctora que administra: una sola cuenta ve ingresos y además atiende y firma", async ({ page, browser }) => {
+    await ingresar(page, "admin");
+    await page.goto(`/pacientes/${pacienteId}/consulta`);
+    await expect(page.getByRole("heading", { name: "Sin permiso" })).toBeVisible(); // administrar no basta: hace falta la ficha
+    await page.goto("/usuarios");
+    const alta = page.locator("form").filter({ has: page.locator('input[name="usuario"]') });
+    await page.getByText("Nuevo usuario", { exact: true }).click();
+    await alta.locator('input[name="nombre"]').fill("Dra. Dueña Prueba");
+    await alta.locator('input[name="usuario"]').fill("duena");
+    await alta.locator('select[name="rol"]').selectOption("admin");
+    await alta.locator('select[name="profesionalId"]').selectOption({ label: "Dr. Hazem Ragheb" });
+    await alta.locator('input[name="password"]').fill(CLAVE_DEMO);
+    await alta.getByRole("button", { name: "Crear usuario" }).click();
+    await expect(page.getByText("@duena")).toBeVisible();
+
+    const dra = await (await browser.newContext()).newPage();
+    await ingresar(dra, "duena", "/informe-mensual");
+    await expect(dra.getByRole("heading", { name: "Informe mensual" })).toBeVisible();
+    await expect(dra.getByText("Administración y consulta").first()).toBeAttached();
+    await dra.goto(`/pacientes/${pacienteId}/consulta`);
+    await dra.locator('input[name="motivo"]').fill("Control de la dueña");
+    await dra.locator('input[name="diagnostico"]').fill("Rinofaringitis en mejoría");
+    await dra.getByRole("button", { name: "Guardar consulta" }).click();
+    await expect(dra).toHaveURL(new RegExp(`/pacientes/${pacienteId}$`));
+    await expect(dra.getByText("Control de la dueña").filter({ visible: true }).first()).toBeVisible();
+    await dra.context().close();
   });
 
   test("auditoría registra la consulta firmada", async ({ page }) => {

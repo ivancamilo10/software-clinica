@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 /** Clave de los usuarios de DEMOSTRACIÓN (la misma CLAVE_DEMO de scripts/seed.ts). Sólo existe en la base de pruebas. */
 export const CLAVE_DEMO = "clinica-demo-2026";
 
-export type UsuarioDemo = "admin" | "recepcion" | "contador" | "auditor" | "asesora" | "hragheb" | "rsalem";
+export type UsuarioDemo = "admin" | "recepcion" | "contador" | "auditor" | "asesora" | "hragheb" | "rsalem" | "duena"; // duena la crea historia.spec
 
 export async function ingresar(page: Page, usuario: UsuarioDemo, siguiente = "/") {
   await page.goto(`/login?siguiente=${encodeURIComponent(siguiente)}`);

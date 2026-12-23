@@ -69,7 +69,7 @@ async function sembrarUsuarios() {
         nombre: p.nombre,
         usuario: p.email!.split("@")[0].toLowerCase(), // ej. rsalem
         email: p.email!.toLowerCase(),
-        rol: "medico" as const,
+        rol: p.email === "agnecco@clinica.co" ? ("admin" as const) : ("medico" as const), // la Dra. administra y atiende
         profesionalId: p.id,
         sedes: proSedes.filter((ps) => ps.profesionalId === p.id).map((ps) => ps.sedeId),
       })),

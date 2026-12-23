@@ -7,7 +7,7 @@ import { SedesCheckboxes } from "@/components/sedes-checkboxes";
 import { Avatar, Field, PageHeader } from "@/components/ui";
 import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { ROL_LABEL, ROLES, veTodasLasSedes } from "@/lib/permisos";
+import { nombreRol, ROL_LABEL, ROLES, veTodasLasSedes } from "@/lib/permisos";
 import { PASSWORD_MIN } from "@/lib/password";
 import { fmtFechaHora } from "@/lib/fechas";
 import { Editar, Eliminar } from "@/components/ui/crud";
@@ -49,7 +49,7 @@ export default async function UsuariosPage() {
                   <Building2 size={11} /> {veTodasLasSedes(u.rol) ? "Todas las sedes" : (u.sedesNombres ?? "Sin sede")}
                 </p>
               </div>
-              <span className={`pill ${ROL_CLS[u.rol]}`}>{ROL_LABEL[u.rol]}</span>
+              <span className={`pill ${ROL_CLS[u.rol]}`}>{nombreRol(u)}</span>
               <span className="w-40 text-xs text-muted">{u.ultimoAcceso ? `Último ingreso ${fmtFechaHora(u.ultimoAcceso)}` : "Nunca ingresó"}</span>
 
               {!veTodasLasSedes(u.rol) && (
@@ -101,7 +101,7 @@ export default async function UsuariosPage() {
                       ))}
                     </select>
                   </Field>
-                  <Field label="Ficha de profesional" hint="Obligatoria si el perfil es clínico; la ficha debe tener registro profesional.">
+                  <Field label="Ficha de profesional" hint="Obligatoria para el profesional clínico. En un administrador, le permite además atender y firmar.">
                     <select name="profesionalId" className="input" defaultValue={u.profesionalId ?? ""}>
                       <option value="">— Ninguna —</option>
                       {pros.map(({ p }) => (
@@ -148,8 +148,8 @@ export default async function UsuariosPage() {
                 ["Agenda", "✔", "✔ (su agenda)", "✔", "—", "Ver"],
                 ["Dar y mover citas", "✔", "—", "✔", "—", "—"],
                 ["Datos del paciente", "✔", "✔", "✔", "—", "Ver"],
-                ["Historia clínica (leer)", "Por emergencia", "✔ sus pacientes", "—", "—", "Por emergencia"],
-                ["Escribir y firmar consultas", "—", "✔ con su registro", "—", "—", "—"],
+                ["Historia clínica (leer)", "Por emergencia; con ficha, sus pacientes", "✔ sus pacientes", "—", "—", "Por emergencia"],
+                ["Escribir y firmar consultas", "✔ si tiene ficha con registro", "✔ con su registro", "—", "—", "—"],
                 ["Consentimientos", "✔", "✔", "✔", "—", "Ver"],
                 ["Chat de WhatsApp", "✔", "—", "✔", "—", "—"],
                 ["Caja", "✔", "—", "✔", "✔", "—"],
@@ -191,7 +191,7 @@ export default async function UsuariosPage() {
           <Field label="Sedes *" hint="No aplica al administrador ni al auditor: ven todas.">
             <SedesCheckboxes sedes={sedes} marcadas={sedes.length === 1 ? [sedes[0].id] : []} />
           </Field>
-          <Field label="Ficha de profesional" hint="Obligatoria si el perfil es clínico; la ficha debe tener registro profesional.">
+          <Field label="Ficha de profesional" hint="Obligatoria para el profesional clínico. En un administrador, le permite además atender y firmar.">
             <select name="profesionalId" className="input" defaultValue="">
               <option value="">— Ninguna —</option>
               {pros.map(({ p }) => (

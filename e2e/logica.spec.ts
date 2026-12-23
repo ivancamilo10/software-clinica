@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { puede, ROLES, veTodasLasSedes } from "../src/lib/permisos";
+import { atiende, puede, ROLES, veTodasLasSedes } from "../src/lib/permisos";
 import { repartir } from "../src/lib/copago";
 import { festivosColombia, pascua } from "../src/lib/festivos";
 import { sumarDias, rangoDia, edad, aMinutos, deMinutos, lunesDe, diaSemana } from "../src/lib/fechas";
@@ -20,8 +20,11 @@ test.describe("redirecciones tras ingresar", () => {
 /** Reglas de negocio puras (sin navegador ni base de datos). */
 
 test.describe("permisos por rol", () => {
-  test("sólo el médico escribe evoluciones", () => {
-    expect(ROLES.filter((r) => puede(r, "consultar"))).toEqual(["medico"]);
+  test("sólo escribe evoluciones quien tiene ficha de profesional", () => {
+    const sin = ROLES.filter((rol) => atiende({ rol, profesionalId: null }));
+    const con = ROLES.filter((rol) => atiende({ rol, profesionalId: 1 }));
+    expect(sin).toEqual([]); // administrar no da permiso para escribir en la historia
+    expect(con).toEqual(["admin", "medico"]);
   });
   test("recepción hace arqueo ciego y no ve historias, convenios ni honorarios", () => {
     for (const p of ["verEsperado", "historia", "convenios", "honorarios", "facturacion", "usuarios"] as const) expect(puede("recepcion", p)).toBe(false);

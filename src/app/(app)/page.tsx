@@ -5,7 +5,7 @@ import { Check, DoorOpen, UserPlus, CalendarPlus } from "@/components/iconos";
 import { getPanel } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { puede } from "@/lib/permisos";
+import { atiende, puede } from "@/lib/permisos";
 import { Avatar, Empty, EstadoBadge } from "@/components/ui";
 import { LenteDia } from "@/components/lente-dia";
 import { contarChats } from "@/lib/whatsapp";
@@ -62,7 +62,7 @@ export default async function PanelPage() {
               </Link>
               <p className="mt-0.5 text-sm tabular-nums text-muted">{fmtHora(siguiente.inicio)}</p>
               <div className="mt-2">
-                {puede(u.rol, "consultar") && u.profesionalId === siguiente.profesionalId && !siguiente.tieneConsulta ? (
+                {atiende(u) && u.profesionalId === siguiente.profesionalId && !siguiente.tieneConsulta ? (
                   <AtenderBtn pacienteId={siguiente.pacienteId} turnoId={siguiente.id} profesionalId={siguiente.profesionalId} />
                 ) : (
                   <Link href={`/pacientes/${siguiente.pacienteId}`} className="text-sm font-semibold text-brand hover:underline">
@@ -123,7 +123,7 @@ export default async function PanelPage() {
                 <div className="flex items-center gap-1.5">
                   {operaAgenda && t.estado === "pendiente" && <EstadoBtn id={t.id} estado="confirmado" label="Confirmar" icon={<Check size={14} />} />}
                   {operaAgenda && (t.estado === "pendiente" || t.estado === "confirmado") && <EstadoBtn id={t.id} estado="en_sala" label="Llegó" icon={<DoorOpen size={14} />} />}
-                  {puede(u.rol, "consultar") && u.profesionalId === t.profesionalId && t.estado !== "atendido" && t.estado !== "cancelado" && t.estado !== "reprogramado" && t.estado !== "ausente" && !t.tieneConsulta && (
+                  {atiende(u) && u.profesionalId === t.profesionalId && t.estado !== "atendido" && t.estado !== "cancelado" && t.estado !== "reprogramado" && t.estado !== "ausente" && !t.tieneConsulta && (
                     <AtenderBtn pacienteId={t.pacienteId} turnoId={t.id} profesionalId={t.profesionalId} />
                   )}
                 </div>

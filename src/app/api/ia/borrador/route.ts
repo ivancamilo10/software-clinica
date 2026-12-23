@@ -6,7 +6,7 @@ import { borradorDeAnamnesis } from "@/lib/asistente-nlu";
 import { descartarBorradores, guardarBorrador } from "@/lib/borradores";
 import { accesoHC } from "@/lib/hc";
 import { mismoOrigen } from "@/lib/ia-acceso";
-import { puede } from "@/lib/permisos";
+import { atiende } from "@/lib/permisos";
 
 export async function POST(req: Request) {
   if (!mismoOrigen(req)) return Response.json({ error: "Petición no permitida." }, { status: 403 });
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const c = (await req.json().catch(() => null)) as { pacienteId?: unknown; accion?: unknown } | null;
   const pacienteId = Number(c?.pacienteId);
   if (!Number.isInteger(pacienteId) || pacienteId <= 0) return Response.json({ error: "Paciente inválido." }, { status: 400 });
-  if (!puede(u.rol, "consultar") || !(await accesoHC(u, pacienteId)).ok) return Response.json({ error: "Sin permiso." }, { status: 403 });
+  if (!atiende(u) || !(await accesoHC(u, pacienteId)).ok) return Response.json({ error: "Sin permiso." }, { status: 403 });
   if (c?.accion === "descartar") {
     await descartarBorradores(pacienteId, u.id);
     return Response.json({ ok: true });

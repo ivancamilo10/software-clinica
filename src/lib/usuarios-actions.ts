@@ -6,11 +6,12 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { getUsuarioActual, requerir } from "./auth";
+import { errorFicha } from "./ficha";
 import { hashPassword, PASSWORD_MIN, verificarPassword } from "./password";
 import { formToObject, idsDe, primerError, type ActionState } from "./action-state";
-import { ROLES, veTodasLasSedes } from "./permisos";
+import { ROLES, puede, veTodasLasSedes } from "./permisos";
 
-const { usuarios, sesiones, profesionales, usuarioSedes } = schema;
+const { usuarios, sesiones, usuarioSedes } = schema;
 
 const password = z.string().min(PASSWORD_MIN, `mínimo ${PASSWORD_MIN} caracteres`).max(200);
 
@@ -35,11 +36,10 @@ export async function crearUsuario(_: ActionState, fd: FormData): Promise<Action
   if (!veTodasLasSedes(d.rol) && !sedeIds.length) return { error: "Elige al menos una sede donde trabajará." };
 
   if (d.rol === "medico" && !d.profesionalId) return { error: "Un usuario médico debe estar vinculado a su ficha de profesional." };
-  if (d.rol !== "medico") d.profesionalId = undefined;
+  if (!puede(d.rol, "consultar")) d.profesionalId = undefined;
   if (d.profesionalId) {
-    const [p] = await db.select({ registro: profesionales.registro }).from(profesionales).where(eq(profesionales.id, d.profesionalId));
-    if (!p) return { error: "Profesional no encontrado." };
-    if (!p.registro) return { error: "Esa ficha no tiene registro médico o tarjeta profesional. Agrégalo en Profesionales antes de crear el usuario clínico." };
+    const error = await errorFicha(d.profesionalId);
+    if (error) return { error };
   }
 
   const [dup] = await db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.usuario, d.usuario));

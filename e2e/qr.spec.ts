@@ -134,6 +134,18 @@ test("si contestan desde el celular, el asistente se calla; el celular oculto se
   expect(a(chat)).toHaveLength(1); // no volvió a hablar
 });
 
+test("varios mensajes seguidos se contestan en orden, sin repetir el paso", async ({ request }) => {
+  const chat = "573177778899@c.us";
+  const poner = (id: string, body: string) => request.post("/api/whatsapp/puente", aviso("message.any", { id: `false_${chat}_${id}`, timestamp: ahora(), fromMe: false, body }));
+  await poner("S0", "quiero agendar una cita");
+  await expect.poll(() => a(chat).length).toBe(1);
+  await poner("S1", "sí");
+  await Promise.all([poner("S2", "Marta Lucía Pérez"), poner("S3", "Marta Lucía Pérez")]);
+  await expect.poll(() => a(chat).length, { timeout: 15_000 }).toBe(4);
+  expect(a(chat).filter((t) => /nombre completo/.test(t))).toHaveLength(1);
+  expect(a(chat).filter((t) => /Gracias, Marta/.test(t))).toHaveLength(1);
+});
+
 test("sin firma válida no entra nada, y sólo el administrador abre la conexión", async ({ page, request }) => {
   const m = aviso("message.any", { id: "false_573100000000@c.us_X", body: "hola" });
   expect((await request.post("/api/whatsapp/puente", { ...m, headers: { ...m.headers, "x-webhook-hmac": "00" } })).status()).toBe(401);

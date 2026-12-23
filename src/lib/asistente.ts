@@ -84,6 +84,31 @@ const leerContexto = (c: Conversacion): Contexto | null => {
 
 /** Contesta el último mensaje del paciente. No hace nada si la conversación la lleva una persona o el asistente está apagado. */
 export async function atender(conversacionId: number, texto: string) {
+  // La gente escribe varios mensajes seguidos: se contesta de a uno, o dos respuestas partirían del mismo paso.
+  const turno = await tomarTurno(conversacionId);
+  try {
+    await responder(conversacionId, texto);
+  } finally {
+    if (turno) await db.update(waConversaciones).set({ ocupadaHasta: null }).where(and(eq(waConversaciones.id, conversacionId), eq(waConversaciones.ocupadaHasta, turno)));
+  }
+}
+
+/** Reserva la conversación. Vence sola a los 90 s, por si el proceso muere; pasados 60 s de espera se contesta igual. */
+async function tomarTurno(id: number) {
+  for (const limite = Date.now() + 60_000; Date.now() < limite; ) {
+    const hasta = new Date(Date.now() + 90_000);
+    const [ok] = await db
+      .update(waConversaciones)
+      .set({ ocupadaHasta: hasta })
+      .where(and(eq(waConversaciones.id, id), sql`(${waConversaciones.ocupadaHasta} is null or ${waConversaciones.ocupadaHasta} < now())`))
+      .returning({ id: waConversaciones.id });
+    if (ok) return hasta;
+    await new Promise((f) => setTimeout(f, 200));
+  }
+  return null;
+}
+
+async function responder(conversacionId: number, texto: string) {
   const [conv] = await db.select().from(waConversaciones).where(eq(waConversaciones.id, conversacionId));
   if (!conv || conv.modo !== "bot" || !moduloActivo("whatsapp")) return;
   const config = await leerConfig("asistente");

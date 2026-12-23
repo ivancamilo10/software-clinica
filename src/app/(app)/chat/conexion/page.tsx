@@ -99,6 +99,7 @@ async function PorQr() {
       return (
         <section className="card space-y-4 p-6">
           <h2 className="section-title">{s.estado === "fallo" ? "La conexión se cayó" : "Aún no hay un número conectado"}</h2>
+          {s.estado === "fallo" && <p>El servidor no logró comunicarse con WhatsApp. Espera un minuto y pide un código nuevo; si se repite, revisa su salida a internet.</p>}
           <p>Ten a la mano el celular con el WhatsApp de las citas.</p>
           <Aviso tono="aviso">Usa un número sólo para citas, nunca el principal de la consulta. Esta conexión no es la oficial de WhatsApp y el número puede ser bloqueado, sobre todo si se envían mensajes masivos.</Aviso>
           <Conectar boton="Mostrar código QR" />

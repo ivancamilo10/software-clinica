@@ -197,6 +197,13 @@
       "when": 1798035120103,
       "tag": "0027_nota_de_voz",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798037020162,
+      "tag": "0028_turno_del_asistente",
+      "breakpoints": true
     }
   ]
 }

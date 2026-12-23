@@ -706,6 +706,7 @@ export const waConversaciones = pgTable(
   {
     id: serial("id").primaryKey(),
     telefono: varchar("telefono", { length: 20 }).notNull().unique(), // sólo dígitos con indicativo, ej. 573001234567
+    ocupadaHasta: timestamp("ocupada_hasta", { withTimezone: true }), // el asistente está contestando un mensaje
     nombre: varchar("nombre", { length: 120 }), // nombre del perfil de WhatsApp
     pacienteId: integer("paciente_id").references(() => pacientes.id, { onDelete: "set null" }),
     asesoraId: integer("asesora_id").references(() => usuarios.id),

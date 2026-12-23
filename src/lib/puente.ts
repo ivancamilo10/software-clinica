@@ -86,7 +86,7 @@ export async function whatsappListo() {
 
 /** Crea o corrige la sesión (dirección de avisos y firma) y la arranca: después aparece el código QR. */
 export async function iniciarSesion() {
-  const app = process.env.APP_URL;
+  const app = process.env.WHATSAPP_PUENTE_AVISOS || process.env.APP_URL; // WHATSAPP_PUENTE_AVISOS: dirección interna, si los dos corren en el mismo Docker
   if (!app) throw new ErrorServicio("Falta APP_URL: es la dirección donde el servidor de WhatsApp entrega los mensajes.");
   const config = {
     webhooks: [{ url: `${app.replace(/\/+$/, "")}/api/whatsapp/puente`, events: ["message.any", "message.ack"], hmac: { key: secretoAvisos() }, retries: { policy: "exponential", delaySeconds: 2, attempts: 8 } }],

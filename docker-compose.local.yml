@@ -1,0 +1,63 @@
+# Prueba completa en tu computador, con WhatsApp de verdad por código QR. No es para producción.
+#   docker compose -f docker-compose.local.yml up -d --build
+# Entra a http://localhost:3000 con el usuario «admin» y la contraseña «PruebaLocal2026».
+# Empieza sin pacientes: sólo recibirán mensajes las personas que escriban o que tú registres.
+name: clinica-prueba
+
+x-app: &app
+  build: .
+  image: clinica-prueba
+  environment: &entorno
+    DATABASE_URL: postgres://clinica:prueba@db:5432/clinica
+    DATABASE_SSL: "off"
+    APP_URL: http://localhost:3000
+    INTEGRACIONES_MODO: sandbox # Factus, IA y correo simulados
+    WHATSAPP_MODO: real
+    WHATSAPP_PUENTE_URL: http://whatsapp:3000
+    WHATSAPP_PUENTE_CLAVE: prueba-local
+    WHATSAPP_PUENTE_AVISOS: http://app:3000
+    CRON_SECRET: prueba-local
+    TZ: America/Bogota
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: clinica, POSTGRES_PASSWORD: prueba, POSTGRES_DB: clinica }
+    volumes: ["datos:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U clinica"], interval: 3s, retries: 30 }
+
+  preparar:
+    <<: *app
+    command: sh -c "npm run db:migrate && npm run db:init"
+    environment: { <<: *entorno, SEED_PASSWORD: PruebaLocal2026 }
+    depends_on: { db: { condition: service_healthy } }
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { preparar: { condition: service_completed_successfully } }
+
+  whatsapp:
+    image: devlikeapro/waha:latest
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: prueba-local
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WAHA_BASE_URL: http://whatsapp:3000
+      WAHA_DASHBOARD_ENABLED: "False"
+      WHATSAPP_SWAGGER_ENABLED: "False"
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
+      WHATSAPP_FILES_LIFETIME: "600"
+      TZ: America/Bogota
+    volumes: ["sesion:/app/.sessions"]
+
+  tareas:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "while true; do curl -fsS -m 290 -o /dev/null -H 'Authorization: Bearer prueba-local' http://app:3000/api/recordatorios || true; sleep 60; done"]
+    depends_on: { app: { condition: service_healthy } }
+
+volumes:
+  datos:
+  sesion:

@@ -128,3 +128,13 @@ La **auditoría** y las **consultas firmadas** están protegidas en la base (no 
 - [ ] Política de tratamiento de datos publicada; portal probado con un paciente de prueba.
 - [ ] *Auditoría* revisada: integridad de consultas en verde.
 - [ ] Recordatorios revisados en `sandbox`; `WHATSAPP_MODO=real` sólo tras conectar el número.
+
+## Probar todo en un computador con Docker
+
+Con Docker Desktop abierto, levanta la aplicación, PostgreSQL, el servidor de WhatsApp y las tareas:
+
+```bash
+docker compose -f docker-compose.local.yml up -d --build
+```
+
+Entra a http://localhost:3000 (usuario `admin`, contraseña `PruebaLocal2026`), abre *Chat → Conexión* y escanea el código. WhatsApp es real; Factus, IA y correo son simulados. Para apagarlo, `docker compose -f docker-compose.local.yml down`; con `-v` además se borran los datos y la vinculación.

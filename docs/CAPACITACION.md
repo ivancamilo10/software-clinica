@@ -109,7 +109,7 @@ La historia clínica es **el documento médico-legal** del paciente. Caracterís
 3. **Inalterable**: una evolución guardada **no se edita ni se borra**; si hay un error se agrega una nota aclaratoria. (Por eso el sistema no tiene botón "editar consulta").
 4. **Identificada**: cada registro dice quién lo escribió y cuándo.
 5. **Confidencial**: sólo personal autorizado puede leerla.
-6. **Conservación**: se guarda muchos años (en Colombia, 15 años desde la última atención).
+6. **Conservación**: se guarda muchos años (el sistema calcula 20 años desde la última atención).
 
 ### 5.1 Evolución en formato SOAP
 Cada consulta se escribe con la estructura SOAP, estándar en medicina:
@@ -359,7 +359,7 @@ Reglas que protegen la agenda:
 
 **Recordatorios.** Al dar un turno (en recepción o por la web) a un paciente que autorizó, se programan dos mensajes: **confirmación** inmediata y **recordatorio 24 h antes**, con el enlace para confirmar o cancelar. Bajan el ausentismo, que en consulta externa suele estar entre 15 % y 30 %.
 - Es una **cola**: una tarea programada llama a `/api/recordatorios` (con `CRON_SECRET`) cada 15 minutos y envía lo que toca. Si dos ejecuciones coinciden, no se duplican mensajes; tras 3 intentos fallidos el mensaje queda *fallido*. Si el turno se cancela, sus recordatorios se cancelan.
-- **Modo simulación** (por defecto): no sale nada; el mensaje queda guardado con su texto en *Recordatorios y portal*. Para enviar de verdad falta elegir y conectar un proveedor de correo y uno de WhatsApp (WhatsApp exige plantillas aprobadas por Meta y una cuenta de WhatsApp Business), y poner `RECORDATORIOS_MODO=real`.
+- **Modo de prueba** (`INTEGRACIONES_MODO=sandbox`): no sale nada; el mensaje queda guardado y marcado como simulado. Sin credenciales y sin modo de prueba, el envío queda como fallido y dice qué falta. Para enviar de verdad, ver *Activar cada servicio* en [DESPLIEGUE.md](DESPLIEGUE.md).
 
 ### 8.12 Paquetes de sesiones (Paso 10)
 

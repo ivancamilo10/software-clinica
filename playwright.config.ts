@@ -15,7 +15,10 @@ const DIR = process.env.PW_DIR ?? "./.data/e2e";
 const compilar = process.env.PW_COMPILADO ? "" : "npx next build && ";
 /** Si el Chromium instalado no es el de esta versión de Playwright (p. ej. en un contenedor): PW_CHROMIUM=/ruta/chromium. */
 const launchOptions = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
-const env = { PGLITE_DIR: DIR, DATABASE_URL: "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e", INTEGRACIONES_MODO: "sandbox", CRON_SECRET: "cron-e2e", ALMACEN: "bd" };
+/** Opcional: correr contra un PostgreSQL de verdad, vacío y LOCAL. Cualquier otro servidor se rechaza. */
+const PG = process.env.PW_DATABASE_URL ?? "";
+if (PG && !["localhost", "127.0.0.1"].includes(new URL(PG).hostname)) throw new Error("PW_DATABASE_URL sólo admite un PostgreSQL local de pruebas.");
+const env = { PGLITE_DIR: DIR, DATABASE_URL: PG, DATABASE_SSL: PG ? "off" : "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e", INTEGRACIONES_MODO: "sandbox", CRON_SECRET: "cron-e2e", ALMACEN: "bd" };
 
 export default defineConfig({
   testDir: "./e2e",

@@ -1,0 +1,55 @@
+# docker compose up -d --build
+# Necesita un archivo .env (copia de .env.example) con POSTGRES_PASSWORD, CRON_SECRET, SEED_PASSWORD y APP_URL.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clinica
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: clinica
+      TZ: America/Bogota
+    volumes: ["datos:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinica"]
+      interval: 5s
+      retries: 20
+
+  # Corre una vez en cada arranque: aplica las migraciones y crea el administrador si no existe.
+  preparar:
+    build: .
+    command: sh -c "npm run db:migrate && npm run db:init"
+    env_file: .env
+    environment: &base
+      DATABASE_URL: postgres://clinica:${POSTGRES_PASSWORD}@db:5432/clinica
+      DATABASE_SSL: "off"
+      ALMACEN: disco
+      ALMACEN_DIR: /app/archivos
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *base
+      SEED_PASSWORD: "" # sólo la usa «preparar»
+    ports: ["127.0.0.1:3000:3000"] # publícalo con un proxy HTTPS (Caddy, Nginx o Traefik)
+    volumes: ["archivos:/app/archivos"]
+    depends_on:
+      preparar: { condition: service_completed_successfully }
+
+  # Tarea programada: recordatorios, cola de envíos, cuestionarios previos, calidad y resúmenes.
+  tareas:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?define CRON_SECRET en .env}
+    entrypoint: ["sh", "-c", "while true; do curl -fsS -m 120 -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/recordatorios || true; sleep 300; done"]
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  datos:
+  archivos:

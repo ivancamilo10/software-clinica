@@ -85,10 +85,10 @@ export function Sidebar({ rol, variant, ocultos = [], esperan = 0 }: { rol: Rol;
             href={href}
             data-active={isActive(href)}
             aria-current={isActive(href) ? "page" : undefined}
-            className="flex w-[72px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold text-muted transition active:scale-95 data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:"
+            className="flex w-[68px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold text-muted transition active:scale-95 data-[active=true]:bg-brand data-[active=true]:text-white"
           >
             <Icon size={22} weight="duotone" />
-            <span className="w-full truncate text-center">{label.split(" ")[0]}</span>
+            <span className="w-full truncate text-center">{label.length <= 11 ? label : label.split(" ")[0]}</span>
           </Link>
         ))}
       </nav>

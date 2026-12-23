@@ -8,7 +8,7 @@ frontend:
     build:
       commands:
         # Amplify no pasa las variables de la consola al servidor (SSR) por sí solo: se escriben en .env.production.
-        - env | grep -E '^(DATABASE_URL|DATABASE_SSL|CRON_SECRET|APP_URL|RECORDATORIOS_MODO|WHATSAPP_[A-Z_]+)=' >> .env.production || true
+        - env | grep -E '^(DATABASE_URL|DATABASE_SSL|CRON_SECRET|APP_URL|PLAN_ACTIVO|INTEGRACIONES_MODO|ALMACEN|OPENAI_API_KEY|RESEND_API_KEY|CORREO_[A-Z_]+|IA_[A-Z_]+|FACTUS_[A-Z_]+|COSTO_[A-Z_]+|WHATSAPP_[A-Z_]+)=' >> .env.production || true
         - npm run build
   artifacts:
     baseDirectory: .next

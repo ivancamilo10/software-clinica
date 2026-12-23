@@ -40,7 +40,8 @@ async function ModoPrueba() {
   if (!enPrueba.length) return null;
   return (
     <p className="border-b border-line bg-oro-50 px-4 py-1.5 text-[13px] text-ink sm:px-8 lg:px-10 print:hidden">
-      <b className="font-semibold">Modo de prueba:</b> {enPrueba.join(", ")}. Nada sale de verdad hasta cargar las credenciales.
+      <b className="font-semibold">Modo de prueba:</b> <span className="sm:hidden">nada se envía de verdad.</span>
+      <span className="hidden sm:inline">{enPrueba.join(", ")}. Nada sale de verdad hasta cargar las credenciales.</span>
     </p>
   );
 }
@@ -62,12 +63,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-line bg-canvas px-4 py-3 sm:px-8 lg:px-10 print:hidden">
-          <Link href="/" className="flex size-10 items-center justify-center rounded-xl bg-white p-1 shadow-[var(--shadow-soft)] sm:hidden" aria-label="Inicio">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-canvas px-4 sm:gap-4 py-3 sm:px-8 lg:px-10 print:hidden">
+          <Link href="/" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-[var(--shadow-soft)] sm:hidden" aria-label="Inicio">
             <Image src="/monograma.png" alt="" width={160} height={137} className="h-auto w-full" />
           </Link>
           <BusquedaRapida />
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Suspense fallback={null}>
               <SedeSesion />
             </Suspense>

@@ -1,3 +1,5 @@
+> Documento histórico de planeación. El estado actual de los módulos está en el [README](../README.md).
+
 # Mapa de módulos: el sistema del video vs. Clínica+
 
 Fuente: el video "Cómo organizar un consultorio médico…" (DotsCom Group), el resumen del video y la captura del menú lateral del sistema de referencia.

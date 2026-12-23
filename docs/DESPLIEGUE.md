@@ -1,12 +1,36 @@
-# Puesta en producción (Paso 11)
+# Puesta en producción
 
-Guía para publicar Clínica+ en **Netlify** con la base de datos en **Neon** (Postgres). Léela completa antes de cargar datos reales de pacientes.
+Léela completa antes de cargar datos reales de pacientes.
+
+## Base actual: Supabase
+
+La base de la consulta es el proyecto **dra-angelica-gnecco** de Supabase (us-east-1, PostgreSQL 17). Las secciones de Neon y Netlify que siguen describen el sitio anterior (*clinica-mas*) y se conservan como referencia.
+
+1. En Supabase → *Connect* copia la cadena **Session pooler** y ponla como `DATABASE_URL` en el hosting. Contiene la contraseña: no la pegues en chats ni la subas al repositorio.
+2. `npm run db:migrate`: aplica lo que falte. Hazlo **antes** de publicar cada versión con migraciones.
+3. `SEED_PASSWORD=… npm run db:init`: crea el administrador y los festivos. Cambia esa contraseña al entrar.
+4. Variables: las de `.env.example`, con `INTEGRACIONES_MODO` vacío. AWS Amplify: `amplify.yml` ya las pasa al servidor.
+5. **Tarea programada**, cada 5 minutos: `GET APP_URL/api/recordatorios` con `Authorization: Bearer CRON_SECRET`. De ella dependen recordatorios, reintentos de envíos, cuestionarios previos, calidad y resúmenes. Docker Compose ya la incluye; en Amplify usa EventBridge Scheduler o el programador que prefieras.
+6. Todas las tablas tienen RLS sin políticas: la API pública de Supabase no entrega datos. La aplicación entra con el usuario dueño de la base.
+
+### Activar cada servicio
+
+| Servicio | Variables | Interruptor |
+|---|---|---|
+| WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` y plantillas | `WHATSAPP_MODO=real` |
+| Factus | `FACTUS_CLIENT_ID`, `FACTUS_CLIENT_SECRET`, `FACTUS_USERNAME`, `FACTUS_PASSWORD` | `FACTUS_MODO=real` y, para validez fiscal, `FACTUS_ENTORNO=production` |
+| IA | `OPENAI_API_KEY`, `IA_TOPE_USD` | basta la clave |
+| Correo | `RESEND_API_KEY`, `CORREO_REMITENTE` | bastan las dos |
+
+### ¿Y n8n?
+
+El asistente de WhatsApp **vive dentro de la aplicación**: consulta la agenda real, aplica las reglas clínicas y deja auditoría sin copiar datos de salud a otro sistema. n8n es opcional para tareas de alrededor, por ejemplo llamar a `/api/recordatorios` cada 5 minutos o avisar al equipo por correo.
 
 ## 0. Antes de empezar: lo legal (Colombia)
 
 - **Ley 1581 de 2012 / Decreto 1377 de 2013**: la clínica es *responsable* del tratamiento; Netlify y Neon son *encargados*. Hay que tener la **política de tratamiento de datos** publicada, el aviso de privacidad (el texto del portal ya pide la autorización) y, si aplica, inscribir las bases en el **RNBD** de la SIC.
 - **Transferencia internacional**: Netlify y Neon guardan los datos en Estados Unidos. Revisa con tu asesor que quede cubierta (país con nivel adecuado según la SIC, o cláusula en el contrato con el encargado).
-- **Historia clínica (Res. 1995 de 1999 y Res. 866 de 2021)**: custodia por al menos 15 años desde la última atención. Por eso las copias de seguridad (punto 6) no son opcionales.
+- **Historia clínica (Res. 1995 de 1999 y Res. 866 de 2021)**: el sistema conserva la historia 20 años desde la última atención. Por eso las copias de seguridad (punto 6) no son opcionales.
 
 ## 1. Lo que ya está creado
 
@@ -25,7 +49,6 @@ El sitio principal está **abierto**: la propia aplicación protege todo con usu
 | `DATABASE_URL` | Cadena *pooled* de Neon | Base de datos. Sin ella, el sistema se niega a arrancar en la nube. |
 | `APP_URL` | `https://clinica-mas-12jy.netlify.app` (o tu dominio) | Enlaces de los mensajes a pacientes. |
 | `CRON_SECRET` | 40 caracteres al azar | Protege `/api/recordatorios`; la tarea programada lo envía. |
-| `RECORDATORIOS_MODO` | vacío (simulación) o `real` | `real` sólo cuando el proveedor de mensajes esté conectado (punto 5). |
 
 En el plan gratuito de Netlify no se pueden marcar como *secretas* ni limitar su alcance: las ve quien sea miembro de tu equipo en Netlify. **Todo cambio de variables necesita volver a publicar.**
 
@@ -64,12 +87,7 @@ Ya configurado en el código:
 - **Cookies de sesión** `Secure` + `HttpOnly`; los enlaces de los mensajes nunca se arman con datos del pedido.
 ## 5. Mensajes reales (WhatsApp y correo)
 
-Hasta conectarlos, el sistema funciona en **simulación**: guarda cada mensaje y lo muestra en *Recordatorios y portal*.
-
-- **Correo**: un proveedor transaccional (sus llaves van como variables del sitio en Netlify). Requiere verificar el dominio del remitente (registros DNS SPF/DKIM).
-- **WhatsApp**: **WhatsApp Business Platform (Cloud API) de Meta**. Requiere cuenta de Meta Business verificada, un número dedicado y **plantillas aprobadas** (los recordatorios son mensajes que inicia la clínica: Meta cobra por conversación de tipo *utilidad*).
-
-Cuando estén, se conectan en `enviar()` de `src/lib/recordatorios.ts` y se pone `RECORDATORIOS_MODO=real`.
+Ver *Activar cada servicio*, arriba. Sin credenciales, cada envío queda marcado como fallido con el motivo; en `sandbox`, como simulado.
 
 ## 6. Copias de seguridad
 
@@ -93,4 +111,4 @@ La **auditoría** y las **consultas firmadas** están protegidas en la base (no 
 - [ ] Retención de historial en Neon ≥ 7 días y primera copia lógica hecha y restaurada.
 - [ ] Política de tratamiento de datos publicada; portal probado con un paciente de prueba.
 - [ ] *Auditoría* revisada: integridad de consultas en verde.
-- [ ] Recordatorios en simulación revisados; `real` sólo tras conectar el proveedor.
+- [ ] Recordatorios revisados en `sandbox`; `WHATSAPP_MODO=real` sólo tras conectar el número.

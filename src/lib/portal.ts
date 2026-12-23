@@ -1,11 +1,15 @@
 import "server-only";
 import { connection } from "next/server";
+import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getDisponibilidad } from "./disponibilidad";
 import { hoyISO, sumarDias } from "./fechas";
 
 const { especialidades, organizacion, profesionales, profesionalSedes, sedes, turnos, pacientes } = schema;
+
+/** El portal web viene apagado: los pacientes agendan por WhatsApp. PORTAL_WEB=si lo abre. */
+export const portalAbierto = () => process.env.PORTAL_WEB === "si";
 
 /** Cuántos días hacia adelante se puede reservar por internet. */
 export const DIAS_PORTAL = 21;
@@ -14,6 +18,7 @@ export const HORAS_MINIMAS = 2;
 
 export async function getPortal(sel: { sedeId?: number; profesionalId?: number; fecha?: string }) {
   await connection();
+  if (!portalAbierto()) notFound();
   const [[org], listaSedes] = await Promise.all([
     db.select({ nombre: organizacion.nombre, telefono: organizacion.telefono }).from(organizacion).limit(1),
     db.select({ id: sedes.id, nombre: sedes.nombre, direccion: sedes.direccion }).from(sedes).where(eq(sedes.activa, true)).orderBy(asc(sedes.nombre)),
@@ -52,6 +57,7 @@ export async function getPortal(sel: { sedeId?: number; profesionalId?: number; 
 export async function getTurnoPorCodigo(codigo: string) {
   if (!/^[a-f0-9]{32}$/.test(codigo)) return null;
   await connection();
+  if (!portalAbierto()) return null;
   const [t] = await db
     .select({
       t: turnos,

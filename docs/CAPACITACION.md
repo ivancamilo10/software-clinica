@@ -345,7 +345,7 @@ La HC es un documento **privado, obligatorio y con valor legal** (en Colombia, R
 
 ### 8.11 Portal de reservas, consentimiento y recordatorios (Paso 9)
 
-**Portal público (`/reservar`).** El paciente reserva solo, sin llamar: elige sede → profesional → día y hora libre (sale de los mismos horarios, bloqueos y festivos del Paso 4) → sus datos. La cita llega a la agenda marcada **WEB** y en estado *pendiente*. Compártelo en la web, redes y WhatsApp Business.
+**Portal público (`/reservar`).** Apagado por defecto: los pacientes agendan por WhatsApp; se abre con `PORTAL_WEB=si`. El paciente reserva solo, sin llamar: elige sede → profesional → día y hora libre (sale de los mismos horarios, bloqueos y festivos del Paso 4) → sus datos. La cita llega a la agenda marcada **WEB** y en estado *pendiente*. Compártelo en la web, redes y WhatsApp Business.
 
 Reglas que protegen la agenda:
 - Se reserva con al menos **2 horas** de antelación y hasta **21 días** adelante; nunca sobreturnos.

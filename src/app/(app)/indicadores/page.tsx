@@ -96,7 +96,7 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
         <Cifra k="Consentimientos firmados" v={a.firmados} />
         <Cifra k="Consentimientos pendientes" v={a.pendientes} tono={a.pendientes ? "alerta" : undefined} sub="enviados y sin firmar" />
         <Cifra k="Agendadas por WhatsApp" v={a.whatsapp} />
-        <Cifra k="Agendadas por la web" v={a.portal} />
+        {a.portal > 0 && <Cifra k="Agendadas por la web" v={a.portal} />}
       </div>
 
       <section className="card mt-6 p-5">

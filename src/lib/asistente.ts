@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Conversacion } from "@/db/schema";
 import { buscarFaq, detectarIntencion, esNo, esSalir, esSi, leerDocumento, leerFechaNacimiento, leerNombre, normalizar, opcion, PREGUNTAS_ANAMNESIS, type Intencion } from "./asistente-nlu";
@@ -9,12 +9,12 @@ import { exigirCupo, generarJSON } from "./ia";
 import { pareceConsejoMedico } from "./ia-guardrail";
 import { modo } from "./modos";
 import { moduloActivo } from "./plan";
-import { cancelarRecordatorios, VERSION_CONSENTIMIENTO } from "./recordatorios";
+import { cancelarRecordatorios, PIDE_CONFIRMAR, VERSION_CONSENTIMIENTO } from "./recordatorios";
 import { buscarHuecos, reservar, type Hueco } from "./reservas";
 import { tarifaVigente } from "./tarifas";
 import { enviarEnConversacion, registrarEvento } from "./whatsapp";
 
-const { waConversaciones, waMensajes, waReglas, pacientes, turnos, servicios, profesionales, sedes, consentimientos, anamnesisPrevias, consentimientosFirmados, documentos, facturasElectronicas } = schema;
+const { waConversaciones, waMensajes, waReglas, pacientes, turnos, servicios, profesionales, sedes, consentimientos, anamnesisPrevias, consentimientosFirmados, documentos, facturasElectronicas, recordatorios } = schema;
 
 /** Paso de la conversación guiada. Vive en wa_conversaciones.contexto. */
 type Contexto =
@@ -125,6 +125,18 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
     return [{ intencion: "saludo", texto: MENU }];
   }
 
+  // El recordatorio pide «confirmo» o «cancelar»: vale en cualquier momento, también en medio del cuestionario previo.
+  if (ctx?.flujo === "anamnesis" && /^(confirmo|cancelar)$/.test(normalizar(texto).replace(/[^a-z ]/g, "").trim())) {
+    await db.update(anamnesisPrevias).set({ estado: "enviada" }).where(and(eq(anamnesisPrevias.id, ctx.id), eq(anamnesisPrevias.estado, "en_curso")));
+    await guardar(conv.id, null);
+    return gestionarCitas(conv, intencion === "cancelar" ? "cancelar" : "confirmar");
+  }
+  // Un «sí» o un «no» justo después del recordatorio habla de la cita.
+  if (!ctx && intencion === "otra" && (esSi(texto) || esNo(texto))) {
+    const [ultimo] = await db.select({ texto: waMensajes.texto }).from(waMensajes).where(and(eq(waMensajes.conversacionId, conv.id), ne(waMensajes.origen, "paciente"))).orderBy(desc(waMensajes.id)).limit(1);
+    if (ultimo?.texto?.includes(PIDE_CONFIRMAR)) return gestionarCitas(conv, esSi(texto) ? "confirmar" : "cancelar");
+  }
+
   // 2. Si hay una conversación guiada en curso, el mensaje es la respuesta a la última pregunta.
   if (ctx) {
     const r = await continuar(conv, ctx, texto);
@@ -133,7 +145,7 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
   }
 
   // 3. ¿Tiene pendiente el cuestionario previo y está aceptando empezarlo?
-  if (conv.pacienteId && (esSi(texto) || esNo(texto))) {
+  if (conv.pacienteId && !["confirmar", "cancelar", "reprogramar"].includes(intencion) && (esSi(texto) || esNo(texto))) {
     const [a] = await db.select().from(anamnesisPrevias).where(and(eq(anamnesisPrevias.conversacionId, conv.id), eq(anamnesisPrevias.estado, "enviada"))).orderBy(desc(anamnesisPrevias.id)).limit(1);
     if (a && esSi(texto)) {
       await db.update(anamnesisPrevias).set({ estado: "en_curso" }).where(eq(anamnesisPrevias.id, a.id));
@@ -297,10 +309,11 @@ async function continuar(conv: Conversacion, ctx: Contexto, texto: string): Prom
         return [{ intencion: "cancelar", texto: "Listo, tu cita sigue en pie. ¿Te ayudo con algo más?" }];
       }
       if (!esSi(texto)) return repetir("Responde «sí» para cancelar la cita o «no» para conservarla.");
+      // La cita ya se comprobó en gestionarCitas: es de este número.
       const [t] = await db
         .update(turnos)
         .set({ estado: "cancelado", notas: sql`coalesce(${turnos.notas} || E'\n', '') || 'Cancelada por el paciente por WhatsApp.'` })
-        .where(and(eq(turnos.id, ctx.turnoId), eq(turnos.pacienteId, conv.pacienteId ?? 0), inArray(turnos.estado, ["pendiente", "confirmado"])))
+        .where(and(eq(turnos.id, ctx.turnoId), inArray(turnos.estado, ["pendiente", "confirmado"])))
         .returning({ id: turnos.id });
       await guardar(conv.id, null);
       if (!t) return [{ intencion: "cancelar", texto: "Esa cita ya no estaba activa." }];
@@ -361,8 +374,10 @@ async function pedirDatos(conv: Conversacion, ctx: Extract<Contexto, { flujo: "d
 }
 
 async function agendar(conv: Conversacion, ctx: Extract<Contexto, { flujo: "confirmar_hueco" }>): Promise<Respuesta[]> {
+  // Al reprogramar, la cita sigue siendo de quien era (puede ser otro paciente de la misma familia).
+  const [original] = ctx.reprogramar ? await db.select({ pacienteId: turnos.pacienteId }).from(turnos).where(eq(turnos.id, ctx.reprogramar)) : [];
   const r = await reservar({
-    pacienteId: conv.pacienteId!,
+    pacienteId: original?.pacienteId ?? conv.pacienteId!,
     profesionalId: ctx.hueco.profesionalId,
     sedeId: ctx.hueco.sedeId,
     servicioId: ctx.servicioId,
@@ -390,17 +405,23 @@ async function gestionarCitas(conv: Conversacion, accion: "mis_citas" | "reprogr
     await escalar(conv, "Quiere gestionar una cita, pero su número no coincide con un paciente", "normal");
     return [{ intencion: accion, texto: "No encuentro citas con este número de WhatsApp. Una asesora te ayuda a ubicarla." }];
   }
+  // Un mismo celular puede recibir los avisos de varios pacientes (una madre y sus hijos): cuentan también las citas ya avisadas a este número.
+  const avisadas = db
+    .select({ id: recordatorios.turnoId })
+    .from(recordatorios)
+    .where(and(eq(recordatorios.destino, conv.telefono), eq(recordatorios.canal, "whatsapp"), eq(recordatorios.estado, "enviado")));
   const citas = await db
-    .select({ id: turnos.id, inicio: turnos.inicio, estado: turnos.estado, servicio: servicios.nombre, profesional: profesionales.nombre, sede: sedes.nombre })
+    .select({ id: turnos.id, inicio: turnos.inicio, estado: turnos.estado, servicio: servicios.nombre, profesional: profesionales.nombre, sede: sedes.nombre, pacienteId: turnos.pacienteId, paciente: pacientes.nombres })
     .from(turnos)
+    .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
     .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
     .innerJoin(sedes, eq(turnos.sedeId, sedes.id))
     .leftJoin(servicios, eq(turnos.servicioId, servicios.id))
-    .where(and(eq(turnos.pacienteId, conv.pacienteId), gte(turnos.inicio, new Date()), inArray(turnos.estado, ["pendiente", "confirmado"])))
+    .where(and(or(eq(turnos.pacienteId, conv.pacienteId), inArray(turnos.id, avisadas)), gte(turnos.inicio, new Date()), inArray(turnos.estado, ["pendiente", "confirmado"])))
     .orderBy(asc(turnos.inicio))
     .limit(5);
   if (!citas.length) return [{ intencion: accion, texto: "No tienes citas próximas. ¿Quieres agendar una? Escribe «agendar»." }];
-  const texto = (c: (typeof citas)[number]) => `${fmtFechaHora(c.inicio)}, ${c.servicio ?? "consulta"} con ${c.profesional} (${c.estado})`;
+  const texto = (c: (typeof citas)[number]) => `${fmtFechaHora(c.inicio)}, ${c.servicio ?? "consulta"} con ${c.profesional}${c.pacienteId === conv.pacienteId ? "" : `, para ${c.paciente}`} (${c.estado})`;
   if (accion === "mis_citas") return [{ intencion: accion, texto: `Tus próximas citas:\n${lista(citas.map(texto))}\n\nPuedes escribir «confirmar», «reprogramar» o «cancelar».` }];
   if (citas.length === 1) return accionCita(conv, accion, citas[0].id, texto(citas[0]));
   await guardar(conv.id, { flujo: "elegir_cita", accion, opciones: citas.map((c) => ({ id: c.id, texto: texto(c) })) });

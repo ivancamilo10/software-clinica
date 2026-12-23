@@ -92,3 +92,39 @@ test("una respuesta frecuente no puede dar consejo médico", async ({ page }) =>
   await f.getByRole("button", { name: "Agregar pregunta" }).click();
   await expect(page.getByText(/parece un consejo médico/)).toBeVisible();
 });
+
+test("un celular para dos pacientes: el aviso se responde en el chat y se elige de quién es la cita", async ({ page, request }) => {
+  const cel = nuevoCelular();
+  for (const nombre of ["Marta", "Tomas"]) {
+    await page.goto("/reservar");
+    await page.getByRole("link", { name: /Sede Centro/ }).click();
+    await page.locator('a[href*="&pro="]').first().click();
+    await page.locator('label:has(input[name="inicio"])').last().click();
+    await page.locator('input[name="documento"]').fill(documentoUnico());
+    await page.locator('input[name="fechaNacimiento"]').fill("1990-05-10");
+    await page.locator('input[name="nombres"]').fill(nombre);
+    await page.locator('input[name="apellidos"]').fill("Celular Compartido");
+    await page.locator('input[name="telefono"]').fill(cel);
+    await page.locator('input[name="aceptaDatos"]').check();
+    await page.locator('input[name="aceptaRecordatorios"]').check();
+    await page.getByRole("button", { name: "Reservar cita" }).click();
+    await expect(page).toHaveURL(/\?nuevo=1/);
+  }
+  await request.get("/api/recordatorios", { headers: { authorization: "Bearer cron-e2e" } });
+  await ingresar(page, "admin", `/chat/simulador?telefono=${cel}`);
+  await expect(page.getByLabel("Mensajes")).toContainText("Responde *confirmo* si asistes");
+  await expect(page.getByLabel("Mensajes")).not.toContainText("/reservar/");
+  await decir(page, "reprogramar", /¿Cuál cita quieres reprogramar/);
+  await decir(page, "2", /Horarios disponibles/);
+  await decir(page, "1", /Movería tu cita/);
+  await decir(page, "sí", /quedó reprogramada/);
+  await decir(page, "confirmo", /¿Cuál cita quieres confirmar\?[\s\S]*para (Marta|Tomas)/);
+  await decir(page, "2", /Confirmada:/);
+  // Cancelar también gana sobre el cuestionario previo pendiente, y pide confirmación
+  await decir(page, "no puedo asistir", /¿Cuál cita quieres cancelar\?/);
+  await decir(page, "1", /Vas a cancelar/);
+  await decir(page, "sí", /cancelad/i);
+  // Y en medio del cuestionario, «confirmo» sigue siendo de la cita
+  await decir(page, "sí", /Son 8 preguntas/);
+  await decir(page, "confirmo", /Confirmada:/);
+});

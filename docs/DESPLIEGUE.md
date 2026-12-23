@@ -49,7 +49,7 @@ El asistente de WhatsApp **vive dentro de la aplicación**: consulta la agenda r
 | Sitio | Netlify, proyecto **clinica-mas-12jy** → https://clinica-mas-12jy.netlify.app | Next.js con el runtime oficial (`@netlify/plugin-nextjs`), funciones en `cmh` (Ohio). |
 | Credenciales | Archivo local **`.env.produccion.local`** (ignorado por git, no se sube) | Cadena de Neon, usuario y contraseña inicial del administrador y `CRON_SECRET`. No lo compartas ni lo subas. |
 
-El sitio principal está **abierto**: la propia aplicación protege todo con usuario y contraseña, y sólo son públicos el ingreso y el portal `/reservar`. Las vistas previas (despliegues que no son producción) siguen protegidas con el inicio de sesión del equipo de Netlify, porque usan la misma base de datos. Se cambia en Netlify → proyecto → *Project configuration → Access & security → Visitor access*.
+El sitio principal está **abierto**: la propia aplicación protege todo con usuario y contraseña, y sólo son públicos el ingreso y los enlaces secretos de firma y encuesta. Los pacientes agendan por WhatsApp; el portal `/reservar` está apagado salvo con `PORTAL_WEB=si`. Las vistas previas (despliegues que no son producción) siguen protegidas con el inicio de sesión del equipo de Netlify, porque usan la misma base de datos. Se cambia en Netlify → proyecto → *Project configuration → Access & security → Visitor access*.
 
 ## 2. Variables de entorno (Netlify → Project configuration → Environment variables)
 

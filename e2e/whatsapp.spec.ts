@@ -47,7 +47,7 @@ test.describe("chat de WhatsApp", () => {
     await expect(admin.getByRole("cell", { name: /Recepción|recepcion/i }).first()).toBeVisible();
     await admin.goto("/chat");
     await admin.getByRole("link", { name: /Marta Prueba/ }).first().click();
-    await expect(admin.getByText("Con gusto, ¿qué zona le interesa tratar?")).toBeVisible();
+    await expect(admin.getByLabel("Mensajes").getByText("Con gusto, ¿qué zona le interesa tratar?")).toBeVisible();
   });
 
   test("el médico no ve el chat", async ({ page }) => {

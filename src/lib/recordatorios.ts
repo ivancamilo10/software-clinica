@@ -39,12 +39,15 @@ export async function urlBase() {
 
 export { normalizarCelular } from "./telefono";
 
-type Datos = { nombre: string; inicio: Date; profesional: string; especialidad: string; sede: string; direccion: string | null; org: string; codigo: string | null };
+type Datos = { nombre: string; inicio: Date; profesional: string; especialidad: string; sede: string; direccion: string | null; org: string };
 
-export function textoMensaje(tipo: string, d: Datos, base: string) {
+export const PIDE_CONFIRMAR = "Responde *confirmo* si asistes, o *cancelar* si no puedes.";
+
+/** Se confirma o cancela respondiendo el chat: el asistente entiende «confirmo» y «cancelar». */
+export function textoMensaje(tipo: string, d: Datos, canal: "email" | "whatsapp") {
   const cuando = `${fmtDiaISO(hoyISO(d.inicio))} a las ${fmtHora(d.inicio)}`;
   const donde = `${d.sede}${d.direccion ? ` (${d.direccion})` : ""}`;
-  const link = d.codigo ? `\nConfirmar o cancelar: ${base}/reservar/turno/${d.codigo}` : "";
+  const link = canal === "whatsapp" ? `\n${PIDE_CONFIRMAR}` : "\nPara confirmar o cancelar, escríbenos por WhatsApp.";
   if (tipo === "confirmacion") {
     return `Hola ${d.nombre}, tu cita en ${d.org} quedó agendada para el ${cuando} con ${d.profesional} (${d.especialidad}), en ${donde}.${link}`;
   }
@@ -125,7 +128,6 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
   if (!tomadas.length) return { enviados: 0, fallidos: 0 };
 
   const [org] = await db.select({ nombre: organizacion.nombre }).from(organizacion).limit(1);
-  const base = await urlBase();
   let enviados = 0;
   let fallidos = 0;
   for (const r of tomadas) {
@@ -137,7 +139,6 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
         especialidad: especialidades.nombre,
         sede: sedes.nombre,
         direccion: sedes.direccion,
-        codigo: turnos.codigo,
         pacienteId: turnos.pacienteId,
       })
       .from(turnos)
@@ -147,7 +148,7 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
       .innerJoin(sedes, eq(turnos.sedeId, sedes.id))
       .where(eq(turnos.id, r.turno_id));
     if (!d) continue;
-    const texto = textoMensaje(r.tipo, { ...d, nombre: d.nombre.split(" ")[0], org: org?.nombre ?? "la clínica" }, base);
+    const texto = textoMensaje(r.tipo, { ...d, nombre: d.nombre.split(" ")[0], org: org?.nombre ?? "la clínica" }, r.canal);
     try {
       const { simulado } = await enviar(r.canal, r.destino, texto, d.pacienteId);
       enviados++;

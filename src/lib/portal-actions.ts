@@ -16,7 +16,7 @@ import { reservar } from "./reservas";
 import { servicioPorDefecto } from "./tarifas";
 import { ipActual } from "./hc";
 import { cancelarRecordatorios, normalizarCelular, VERSION_CONSENTIMIENTO } from "./recordatorios";
-import { DIAS_PORTAL, getTurnoPorCodigo, HORAS_MINIMAS } from "./portal";
+import { DIAS_PORTAL, getTurnoPorCodigo, HORAS_MINIMAS, portalAbierto } from "./portal";
 
 const { consentimientos, pacientes, profesionales, profesionalSedes, turnos } = schema;
 
@@ -40,6 +40,7 @@ const ReservaSchema = z.object({
 const ERROR_DATOS = "Los datos no coinciden con nuestro registro. Revisa tu documento y fecha de nacimiento, o llámanos para reservar.";
 
 export async function reservarOnline(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!portalAbierto()) return { error: "Agenda tu cita por WhatsApp." };
   const parsed = ReservaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;

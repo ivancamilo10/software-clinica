@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { portalAbierto } from "@/lib/portal";
 import type { Metadata } from "next";
 import { ExternalLink, Mail, MessageCircle, Send } from "lucide-react";
 import { requerir } from "@/lib/auth";
@@ -31,7 +32,7 @@ export default async function RecordatoriosPage() {
   return (
     <div>
       <PageHeader
-        title="Recordatorios y portal"
+        title="Recordatorios"
         subtitle="Confirmaciones y recordatorios de citas por WhatsApp o correo, sólo a pacientes que lo autorizaron. Bajan el ausentismo."
         action={
           <form action={enviarPendientesAhora}>
@@ -51,6 +52,7 @@ export default async function RecordatoriosPage() {
         <Cifra label="Fallidos" valor={resumen.fallidos} tono={resumen.fallidos ? "text-danger" : undefined} />
       </div>
 
+      {portalAbierto() && (
       <div className="mb-8 card flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
           <p className="font-semibold">Portal de reservas para pacientes</p>
@@ -60,6 +62,7 @@ export default async function RecordatoriosPage() {
           Abrir portal <ExternalLink size={16} strokeWidth={1.8} />
         </Link>
       </div>
+      )}
 
       <div className="mb-8 grid gap-6 lg:grid-cols-2">
         <section>

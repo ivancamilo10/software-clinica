@@ -21,7 +21,7 @@ export function MapaCorporal({ conteo, nombre, inicial = "" }: { conteo: Record<
                 cy={z.cy}
                 rx={z.rx}
                 ry={z.ry}
-                className={`${activa ? "fill-[#1aa3a6]" : n ? "fill-[#bfe6ea]" : "fill-[#eef4f7]"} stroke-[#8aa0b0] ${elegible ? "cursor-pointer hover:fill-[#8fd3d8]" : ""}`}
+                className={`${activa ? "fill-[#0f62fe]" : n ? "fill-[#a9caff]" : "fill-[#f1f5f9]"} stroke-[#94a3b8] ${elegible ? "cursor-pointer hover:fill-[#6ea4ff]" : ""}`}
                 strokeWidth={1.5}
                 onClick={elegible ? () => setSel(z.k) : undefined}
                 role={elegible ? "button" : undefined}

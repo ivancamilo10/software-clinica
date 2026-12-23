@@ -6,7 +6,12 @@ import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
 import { accesoHC, auditar, auditarLecturaDiferida, getHistoria } from "@/lib/hc";
 import { getPaciente } from "@/lib/queries";
-import { edad, fmtFecha, fmtFechaHora } from "@/lib/fechas";
+import { fmtFecha, fmtFechaHora } from "@/lib/fechas";
+import { consentimientoFotos, getFotosPaciente } from "@/lib/fotos";
+import { datosFaltantes, identificacion, sinAlergias } from "@/lib/hc-legal";
+import { puede } from "@/lib/permisos";
+import { paresAntesDespues } from "@/lib/zonas-foto";
+import { FotosImpresas } from "@/components/fotos-impresas";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { BotonImprimirHistoria } from "@/components/boton-imprimir-historia";
 import { getConsentimientosPaciente } from "@/lib/consentimientos";
@@ -21,12 +26,14 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
   const u = await requerir("pacientes");
   const { id } = await params;
   const pacienteId = Number(id);
-  const [data, acceso, historia, [org], consentimientos] = await Promise.all([
+  const verFotos = puede(u.rol, "fotos");
+  const [data, acceso, historia, [org], consentimientos, fotos] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     getHistoria(pacienteId),
     db.select().from(schema.organizacion).limit(1),
     getConsentimientosPaciente(pacienteId),
+    verFotos ? consentimientoFotos(pacienteId).then((c) => (c ? getFotosPaciente(pacienteId) : [])) : [],
   ]);
   if (!data) notFound();
   if (!acceso.ok) {
@@ -36,17 +43,9 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
   await auditarLecturaDiferida(u, pacienteId, acceso.via);
 
   const p = data.paciente;
-  const sexo = p.sexo === "F" ? "Femenino" : p.sexo === "M" ? "Masculino" : p.sexo === "O" ? "Otro" : "—";
-  const datos: [string, string | null][] = [
-    ["Documento", `${p.tipoDocumento} ${p.documento}`],
-    ["Fecha de nacimiento", p.fechaNacimiento ? `${fmtFecha(new Date(`${p.fechaNacimiento}T12:00:00-05:00`))} (${edad(p.fechaNacimiento)} años)` : null],
-    ["Sexo", sexo],
-    ["Grupo sanguíneo", p.grupoSanguineo],
-    ["Teléfono", p.telefono],
-    ["Dirección", p.direccion],
-    ["Afiliación", data.cobertura ?? "Particular"],
-    ["N.º de afiliado", p.numeroAfiliado],
-  ];
+  const datos = identificacion(p, data.cobertura);
+  const faltan = datosFaltantes(p, data.cobertura);
+  const pares = paresAntesDespues(fotos);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 print:max-w-none print:space-y-4">
@@ -61,6 +60,17 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
           <BotonImprimirHistoria pacienteId={p.id} />
         </div>
       </div>
+
+      {faltan.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-oro-50 px-4 py-3 text-sm print:hidden">
+          <p>
+            <b className="font-semibold">Faltan datos que exige la historia clínica:</b> {faltan.join(", ")}.
+          </p>
+          <Link href={`/pacientes/${p.id}/editar`} className="font-semibold text-brand hover:underline">
+            Completar la ficha
+          </Link>
+        </div>
+      )}
 
       <header className="border-b-2 border-ink pb-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- logo estático para impresión */}
@@ -80,12 +90,12 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
           {datos.map(([k, v]) => (
             <div key={k}>
               <dt className="label">{k}</dt>
-              <dd className="font-medium">{v ?? "—"}</dd>
+              <dd className="font-medium">{v ?? "Sin dato"}</dd>
             </div>
           ))}
         </dl>
         {p.alergias && (
-          <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-danger print:border print:border-danger print:bg-transparent">Alergias: {p.alergias}</p>
+          <p className={sinAlergias(p.alergias) ? "mt-3 text-sm" : "mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-danger print:border print:border-danger print:bg-transparent"}>Alergias: {p.alergias}</p>
         )}
         {p.antecedentes && (
           <div className="mt-3">
@@ -103,6 +113,15 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
         ))}
       </section>
 
+      {pares.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-sm font-bold uppercase tracking-wide">Registro fotográfico</h2>
+          {pares.map((g) => (
+            <FotosImpresas key={g.zona} zona={g.zona} antes={g.antes} despues={g.despues} />
+          ))}
+        </section>
+      )}
+
       {consentimientos.length > 0 && (
         <section className="break-inside-avoid">
           <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">Consentimientos ({consentimientos.length})</h2>
@@ -118,7 +137,7 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
       )}
 
       <footer className="border-t border-line pt-3 text-[11px] text-muted">
-        Documento reservado (Ley 23 de 1981, Resolución 1995 de 1999, Ley 2015 de 2020 y Resolución 866 de 2021; la vigencia y aplicación de estas normas se valida con la asesoría jurídica de la consulta). Cada evolución está firmada digitalmente; la huella SHA-256 permite verificar que su contenido no fue alterado.
+        Documento reservado (Ley 23 de 1981, Ley 1581 de 2012, Ley 2015 de 2020, Resolución 1995 de 1999 modificada por la Resolución 839 de 2017). Cada evolución lleva la firma electrónica de su autor (Ley 527 de 1999); la huella SHA-256 permite comprobar que su contenido no fue alterado. Las correcciones se hacen con notas aclaratorias.
       </footer>
     </div>
   );

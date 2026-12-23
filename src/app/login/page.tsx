@@ -49,11 +49,11 @@ const MARCAS = Array.from({ length: 180 }, (_, i) => i);
 function Lente() {
   return (
     <svg viewBox="-500 -500 1000 1000" aria-hidden className="absolute left-1/2 top-1/2 w-[min(112%,calc(100dvh*1.05))] -translate-x-1/2 -translate-y-1/2">
-      <circle r={470} fill="none" stroke="#f2c14e" strokeOpacity={0.55} strokeWidth={2} />
+      <circle r={470} fill="none" stroke="#5eead4" strokeOpacity={0.55} strokeWidth={2} />
       {MARCAS.map((i) => (
-        <line key={i} x1={0} x2={0} y1={-462} y2={i % 15 === 0 ? -415 : i % 5 === 0 ? -436 : -450} stroke="#f2c14e" strokeOpacity={i % 15 === 0 ? 0.95 : 0.5} strokeWidth={i % 15 === 0 ? 3.5 : 1.5} transform={`rotate(${i * 2})`} />
+        <line key={i} x1={0} x2={0} y1={-462} y2={i % 15 === 0 ? -415 : i % 5 === 0 ? -436 : -450} stroke="#5eead4" strokeOpacity={i % 15 === 0 ? 0.95 : 0.5} strokeWidth={i % 15 === 0 ? 3.5 : 1.5} transform={`rotate(${i * 2})`} />
       ))}
-      <circle r={392} fill="#7b3155" />
+      <circle r={392} fill="#0353e9" />
     </svg>
   );
 }

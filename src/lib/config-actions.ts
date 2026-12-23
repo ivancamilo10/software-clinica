@@ -11,6 +11,7 @@ import { analizarConversaciones, generarResumen } from "./calidad";
 import { ESQUEMAS, guardarConfig, type ClaveConfig } from "./configuracion";
 import { digitoVerificacion } from "./fe-calculo";
 import { auditar } from "./hc";
+import { normalizarCelular } from "./telefono";
 import { reintentarFallidos } from "./cola";
 
 const n = z.coerce.number();
@@ -20,6 +21,17 @@ const FORMULARIOS = {
   asistente: z.object({ activo: si, nombre: z.string("ponle un nombre"), bienvenida: z.string("escribe el saludo") }),
   presupuesto: z.object({ topeIaUsd: n, topeTotalUsd: n, avisoPct: n, trm: n }),
   calidad: z.object({ primeraRespuestaMin: n, desatencionMin: n, resumenDiario: si, resumenSemanal: si }),
+  informeMensual: z.object({ activo: si, correos: z.string().default(""), dia: n }).transform((d) => ({ ...d, correos: [...new Set(d.correos.split(/[\s,;]+/).filter(Boolean).map((x) => x.toLowerCase()))] })),
+  soporte: z.object({
+    nombre: z.string().trim().default(""),
+    whatsapp: z.string().default("").transform((v, ctx) => {
+      const n = normalizarCelular(v);
+      if (v.trim() && !n) ctx.addIssue({ code: "custom", message: "escribe un celular colombiano de 10 dígitos" });
+      return n ?? "";
+    }),
+    correo: z.union([z.literal(""), z.email("el correo no está bien escrito")]).default(""),
+    horario: z.string().trim().default(""),
+  }),
   emisor: z.object({ razonSocial: z.string().default(""), nit: z.string().default(""), direccion: z.string().default(""), municipio: z.string().default("08001"), telefono: z.string().default(""), email: z.string().default(""), responsabilidad: z.string().default(""), reenvioAutomatico: si }).transform((d) => {
     const nit = d.nit.split("-")[0].replace(/\D/g, "");
     return { ...d, nit, dv: nit ? (digitoVerificacion(nit) ?? "") : "" };
@@ -31,6 +43,8 @@ export async function guardarParametros(_: ActionState, fd: FormData): Promise<A
   const clave = z.enum(Object.keys(ESQUEMAS) as [ClaveConfig, ...ClaveConfig[]]).parse(fd.get("clave"));
   const formulario = FORMULARIOS[clave].safeParse(formToObject(fd));
   if (!formulario.success) return { error: primerError(formulario.error) };
+  if (clave === "informeMensual" && !z.array(z.email()).safeParse((formulario.data as { correos: string[] }).correos).success) return { error: "Revisa los correos: alguno no está bien escrito." };
+  if (clave === "informeMensual" && (formulario.data as { activo: boolean }).activo && !(formulario.data as { correos: string[] }).correos.length) return { error: "Escribe a qué correo se envía el informe." };
   const valor = ESQUEMAS[clave].safeParse(formulario.data);
   if (!valor.success) return { error: primerError(valor.error) };
   await guardarConfig(clave, valor.data as never, u.id);

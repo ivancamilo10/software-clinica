@@ -122,6 +122,8 @@ La **auditoría** y las **consultas firmadas** están protegidas en la base (no 
 ## 7. Lista de chequeo antes de abrir
 
 - [x] `DATABASE_URL`, `APP_URL` y `CRON_SECRET` en Netlify.
+- [ ] `CRON_SECRET` definido: sin él no salen los recordatorios ni el informe mensual (`vercel.json` llama la tarea una vez al día).
+- [ ] Correo de la doctora guardado en «Informe mensual» y `RESEND_API_KEY` + `CORREO_REMITENTE` cargados.
 - [ ] `npm run db:migrate` y `npm run db:init` corridos; contraseña del administrador cambiada.
 - [x] Sitio principal abierto (sin inicio de sesión de Netlify); vistas previas protegidas.
 - [ ] Retención de historial en Neon ≥ 7 días y primera copia lógica hecha y restaurada.

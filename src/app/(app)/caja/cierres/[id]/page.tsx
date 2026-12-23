@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { ArrowLeft } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
+import { puede } from "@/lib/permisos";
 import { puedeOperarEnSede } from "@/lib/sede";
 import { cobrosDeCaja, resumenCaja } from "@/lib/caja";
 import { CATEGORIAS_EGRESO, DENOMINACIONES, type Conteo } from "@/lib/arqueo";
@@ -17,10 +18,13 @@ const METODO: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta
 
 export default async function CierreDetallePage({ params }: PageProps<"/caja/cierres/[id]">) {
   await connection();
-  await requerir("caja");
+  const u = await requerir("caja");
+  const verIngresos = puede(u.rol, "verIngresos");
   const { id } = await params;
   const r = await resumenCaja(Number(id));
   if (!r || !r.c.cerradaEn || !(await puedeOperarEnSede(r.c.sedeId))) notFound();
+  // Quien cerró la caja ve su conteo y si cuadró; los cobros y lo esperado, sólo la administración.
+  if (!verIngresos && r.c.cerradaPor !== u.id) notFound();
   const cobros = await cobrosDeCaja(r.c.id);
   const conteo: Conteo = r.c.conteo ? JSON.parse(r.c.conteo) : {};
   const esperado = Number(r.c.efectivoEsperado);
@@ -28,8 +32,8 @@ export default async function CierreDetallePage({ params }: PageProps<"/caja/cie
 
   return (
     <div className="max-w-4xl space-y-6">
-      <Link href="/caja/cierres" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-brand">
-        <ArrowLeft size={15} /> Cierres de caja
+      <Link href={verIngresos ? "/caja/cierres" : "/caja"} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-brand">
+        <ArrowLeft size={15} /> {verIngresos ? "Cierres de caja" : "Volver a caja"}
       </Link>
       <PageHeader
         title={`Cierre de caja · ${fmtFecha(r.c.abiertaEn)}`}
@@ -37,13 +41,13 @@ export default async function CierreDetallePage({ params }: PageProps<"/caja/cie
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card p-5">
+        {verIngresos && <div className="card p-5">
           <p className="text-xs text-muted">Efectivo esperado</p>
           <p className="text-xl font-bold tabular-nums">{fmtMoneda(esperado)}</p>
           <p className="mt-1 text-[11px] text-muted">
             base {fmtMoneda(r.base)} + cobros {fmtMoneda(r.efectivoCobrado)} − egresos {fmtMoneda(r.egresosEfectivo)}
           </p>
-        </div>
+        </div>}
         <div className="card p-5">
           <p className="text-xs text-muted">Efectivo contado</p>
           <p className="text-xl font-bold tabular-nums">{fmtMoneda(contado)}</p>
@@ -58,7 +62,7 @@ export default async function CierreDetallePage({ params }: PageProps<"/caja/cie
       {r.c.observaciones && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Observaciones: {r.c.observaciones}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <section className="space-y-3">
+        {verIngresos && <section className="space-y-3">
           <h2 className="section-title">Cobros ({cobros.length})</h2>
           <div className="card p-2 text-sm">
             {cobros.map(({ p, paciente }) => (
@@ -89,7 +93,7 @@ export default async function CierreDetallePage({ params }: PageProps<"/caja/cie
               </div>
             </>
           )}
-        </section>
+        </section>}
 
         <section className="space-y-3">
           <h2 className="section-title">Conteo</h2>
@@ -107,7 +111,7 @@ export default async function CierreDetallePage({ params }: PageProps<"/caja/cie
               <span>{fmtMoneda(contado)}</span>
             </div>
           </div>
-          {r.porMetodo
+          {verIngresos && r.porMetodo
             .filter((p) => p.metodo !== "efectivo")
             .map((p) => (
               <p key={p.metodo} className="flex justify-between px-1 text-xs text-muted">

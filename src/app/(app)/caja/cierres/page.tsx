@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Cierres de caja" };
 
 export default async function CierresPage() {
   await connection();
-  await requerir("caja");
+  await requerir("verIngresos");
   const sede = await requerirSede();
   const cierres = await listCierres(sede.id);
 

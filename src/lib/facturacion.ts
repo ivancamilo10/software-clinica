@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { hoyISO, rangoDia } from "./fechas";
+import { REGIMENES } from "./hc-legal";
 
 const { aseguradoras, consultas, egresos, facturas, honorarios, organizacion, pacientes, pagos, profesionales, especialidades, servicios, sedes, turnos } = schema;
 
@@ -92,7 +93,7 @@ export async function getFactura(id: number) {
   return { ...cab, lineas };
 }
 
-/* ───────────── RIPS (Resolución 2275 de 2023, formato JSON) ───────────── */
+/* ───────────── RIPS (JSON; estructura de la Res. 2275 de 2023, reemplazada por la 948 de 2026: falta contrastar sus anexos técnicos) ───────────── */
 
 /** CIE-10 en RIPS: 4 caracteres sin punto, completando con X (I10 → I10X, J06.9 → J069). */
 const cie4 = (c: string | null) => (c ? c.replace(".", "").toUpperCase().padEnd(4, "X").slice(0, 4) : null);
@@ -163,12 +164,12 @@ export async function ripsDeFactura(id: number) {
       return {
         tipoDocumentoIdentificacion: p.tipoDocumento,
         numDocumentoIdentificacion: p.documento,
-        tipoUsuario: "01", // contributivo cotizante (ajustar según afiliación)
+        tipoUsuario: REGIMENES.find((r) => r.v === p.regimen)?.rips ?? "01", // sin dato: contributivo cotizante
         fechaNacimiento: p.fechaNacimiento,
         codSexo: p.sexo === "F" ? "F" : p.sexo === "M" ? "M" : "I",
         codPaisResidencia: "170",
-        codMunicipioResidencia: "11001",
-        codZonaTerritorialResidencia: "01",
+        codMunicipioResidencia: p.municipioCodigo ?? "08001",
+        codZonaTerritorialResidencia: p.zona === "rural" ? "02" : "01",
         incapacidad: "NO",
         consecutivo: ++usuarioN,
         codPaisOrigen: "170",

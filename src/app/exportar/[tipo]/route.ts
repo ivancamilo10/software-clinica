@@ -28,6 +28,7 @@ const pesos = (n: number | string | null) => (n == null ? "" : Math.round(Number
 export async function GET(req: Request, ctx: RouteContext<"/exportar/[tipo]">) {
   const u = await requerir("exportar");
   const { tipo } = await ctx.params;
+  if (["pagos", "egresos", "presupuestos", "ventas-productos"].includes(tipo)) await requerir("verIngresos");
   const mesParam = new URL(req.url).searchParams.get("mes") ?? "";
   const mes = /^\d{4}-\d{2}$/.test(mesParam) ? mesParam : hoyISO().slice(0, 7);
   const { inicio, fin } = rangoMes(mes);

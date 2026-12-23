@@ -13,6 +13,8 @@ import { puede } from "@/lib/permisos";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field } from "@/components/ui";
 import { revocarConsentimiento } from "@/lib/consentimientos-actions";
+import { fotosDeConsentimiento } from "@/lib/consentimiento-fotos";
+import { AnexoFotos } from "@/components/anexo-fotos";
 
 export const metadata: Metadata = { title: "Consentimiento firmado" };
 
@@ -22,7 +24,8 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
   const { id, cid } = await params;
   const [c, [org]] = await Promise.all([getConsentimiento(Number(cid), Number(id)), db.select().from(schema.organizacion).limit(1)]);
   if (!c) notFound();
-  const pdfId = await pdfConsentimiento(c.id, u.id);
+  const verFotos = puede(u.rol, "fotos");
+  const [pdfId, fotos] = await Promise.all([pdfConsentimiento(c.id, u.id), verFotos ? fotosDeConsentimiento(c) : null]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 print:max-w-none">
@@ -38,7 +41,12 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
           )}
           {pdfId && (
             <a href={`/documentos/${pdfId}?descargar`} className="btn-ghost">
-              Descargar PDF
+              {fotos?.grupos.length ? "PDF firmado" : "Descargar PDF"}
+            </a>
+          )}
+          {!!fotos?.grupos.length && (
+            <a href={`/pacientes/${c.pacienteId}/consentimiento/${c.id}/con-fotos`} className="btn-ghost">
+              PDF con fotos
             </a>
           )}
           {firma && <EnviarConsentimiento id={c.id} />}
@@ -82,6 +90,8 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
           <span className="text-muted">{c.firmanteRelacion === "paciente" ? "Firma el paciente" : `Firma como representante (${c.parentesco})`}</span>
         </p>
       </section>
+
+      {fotos && <AnexoFotos consentimiento={c} fotos={fotos} edita={firma} />}
 
       {firma && c.decision === "acepta" && !c.revocatoria && (
         <details className="card p-4 print:hidden">

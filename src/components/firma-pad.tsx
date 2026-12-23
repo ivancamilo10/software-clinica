@@ -69,7 +69,7 @@ export function FirmaPad({ name = "firma" }: { name?: string }) {
 
   return (
     <div className="space-y-2">
-      <div className="relative rounded-xl border border-dashed border-[#c5ccd6] bg-white">
+      <div className="relative rounded-xl border border-dashed border-[#94a3b8] bg-white">
         <canvas
           ref={lienzo}
           onPointerDown={empezar}

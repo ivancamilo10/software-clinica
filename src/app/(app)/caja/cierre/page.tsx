@@ -65,10 +65,10 @@ export default async function CierrePage() {
                 <dt className="text-muted">Base inicial</dt>
                 <dd className="font-semibold tabular-nums">{fmtMoneda(r.base)}</dd>
               </div>
-              <div className="flex justify-between">
+              {verEsperado && <div className="flex justify-between">
                 <dt className="text-muted">Cobros en efectivo</dt>
                 <dd className="font-semibold tabular-nums">+{fmtMoneda(r.efectivoCobrado)}</dd>
-              </div>
+              </div>}
               <div className="flex justify-between">
                 <dt className="text-muted">Egresos en efectivo ({r.egresos.filter((e) => e.metodo === "efectivo").length})</dt>
                 <dd className="font-semibold tabular-nums text-danger">−{fmtMoneda(r.egresosEfectivo)}</dd>
@@ -87,7 +87,7 @@ export default async function CierrePage() {
               </div>
             </dl>
           </div>
-          {otros.length > 0 && (
+          {verEsperado && otros.length > 0 && (
             <div className="card space-y-2 p-5 text-sm">
               <h3 className="font-semibold">Otros medios (no se cuentan)</h3>
               {otros.map((p) => (

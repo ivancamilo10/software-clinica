@@ -97,4 +97,44 @@ test.describe("fotos antes y después", () => {
   test("las fotos exigen sesión", async ({ request }) => {
     expect((await request.get("/api/fotos/1", { maxRedirects: 0 })).status()).toBeGreaterThanOrEqual(300);
   });
+
+  test("el consentimiento del procedimiento muestra el antes y el después sin cambiar lo firmado", async ({ page }) => {
+    const jpg = async (c: string) => await sharp({ create: { width: 800, height: 600, channels: 3, background: c } }).jpeg().toBuffer();
+    const subir = async (tipo: string, zona: string, c: string) => {
+      const b = await jpg(c);
+      const r = await page.request.post("/api/fotos", { multipart: { pacienteId: String(pacienteId), tipo, zona, foto: { name: "f.jpg", mimeType: "image/jpeg", buffer: b }, miniatura: { name: "m.jpg", mimeType: "image/jpeg", buffer: b } } });
+      expect(r.ok()).toBe(true);
+    };
+    await ingresar(page, "recepcion");
+    await subir("antes", "Cuello", "#aa7755");
+    await page.goto(`/pacientes/${pacienteId}/consentimiento`);
+    await page.getByRole("link", { name: /Consentimiento para láser/ }).click();
+    await page.locator('input[name="procedimiento"]').last().fill("Láser en cuello");
+    await page.getByLabel(/Se leyó el texto completo/).check();
+    await firmar(page);
+    await page.getByRole("button", { name: "Firmar y guardar" }).click();
+    await expect(page.getByRole("heading", { name: "Antes y después" })).toBeVisible();
+    const url = page.url().split("?")[0];
+    await expect(page.getByText(/Huella SHA-256/)).toBeVisible();
+    const huella = (await page.locator("body").innerText()).match(/[0-9a-f]{64}/)?.[0];
+    // Hay varias zonas con fotos: se elige la tratada
+    for (const c of await page.locator('input[name="zona"]:checked').all()) await c.uncheck();
+    await page.getByRole("checkbox", { name: "Cuello" }).check();
+    await page.getByRole("button", { name: "Mostrar estas fotos" }).click();
+    await expect(page.getByText("Pendiente: se toma en el control")).toBeVisible();
+
+    await subir("despues", "Cuello", "#ddbb99");
+    await page.goto(url);
+    expect(huella).toBeTruthy();
+    await expect(page.getByText(huella!)).toBeVisible();
+    await expect(page.getByText("Documento íntegro")).toBeVisible();
+    await expect(page.getByText("Pendiente: se toma en el control")).toHaveCount(0);
+    const pdf = await page.request.get(url + "/con-fotos");
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+
+    // Quien no puede ver fotos no recibe el anexo
+    await page.context().clearCookies();
+    await ingresar(page, "auditor");
+    expect((await page.request.get(url + "/con-fotos")).status()).toBe(403);
+  });
 });

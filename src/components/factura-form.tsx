@@ -17,7 +17,7 @@ export function ClienteFactura({ c, metodoPago, venceEn, observacion }: { c?: Da
       <div className="grid grid-cols-[120px_1fr] gap-3">
         <Field label="Tipo">
           <select name="clienteTipoDoc" className="input" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-            {["CC", "NIT", "CE", "TI", "PA", "RC"].map((t) => (
+            {["CC", "NIT", "CE", "PT", "PE", "TI", "PA", "RC"].map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>

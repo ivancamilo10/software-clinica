@@ -202,6 +202,9 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           <Campo titulo="Motivo de consulta *" ayuda="Con las palabras del paciente.">
             <input name="motivo" className="input" defaultValue={motivoInicial ?? ""} required maxLength={200} autoFocus />
           </Campo>
+          <Campo titulo="Acompañante" ayuda="Nombre, parentesco y teléfono. Si vino solo, déjalo vacío.">
+            <input name="acompanante" className="input" maxLength={160} />
+          </Campo>
           <Campo titulo="Enfermedad actual" ayuda="Inicio, evolución, síntomas asociados, tratamientos previos.">
             <textarea name="enfermedadActual" className="input min-h-28" />
           </Campo>

@@ -86,7 +86,7 @@ export default async function ConsumoPage({ searchParams }: PageProps<"/consumo"
           </section>
           <section className="card p-5">
             <h2 className="section-title mb-3">Día a día</h2>
-            {d.diario.length ? <Columnas etiqueta="Costo estimado por día en dólares" formato="usd" series={[{ k: "costo", nombre: "Costo", color: "#8a3a62" }]} datos={d.diario.map((x) => ({ x: x.dia.slice(8), titulo: fmtDiaISO(x.dia), v: { costo: x.costo } }))} /> : <Empty>Sin consumo este mes.</Empty>}
+            {d.diario.length ? <Columnas etiqueta="Costo estimado por día en dólares" formato="usd" series={[{ k: "costo", nombre: "Costo", color: "#0f62fe" }]} datos={d.diario.map((x) => ({ x: x.dia.slice(8), titulo: fmtDiaISO(x.dia), v: { costo: x.costo } }))} /> : <Empty>Sin consumo este mes.</Empty>}
           </section>
           <section className="card overflow-x-auto p-5">
             <h2 className="section-title mb-3">Últimos consumos</h2>

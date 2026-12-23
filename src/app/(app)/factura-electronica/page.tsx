@@ -41,7 +41,7 @@ export default async function FacturaElectronicaPage({ searchParams }: PageProps
       {modo("factus") === "sin_configurar" && <Aviso tono="aviso" className="mb-5">{mensajeSinConfigurar("factus")} Puedes preparar borradores; se emiten cuando esté listo.</Aviso>}
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Cifra k="Facturado este mes" v={fmtMoneda(mes.emitido)} />
+        {puede(u.rol, "verIngresos") && <Cifra k="Facturado este mes" v={fmtMoneda(mes.emitido)} />}
         <Cifra k="Aceptadas por la DIAN" v={mes.aceptadas} sub="este mes" />
         <Cifra k="Por resolver" v={mes.porResolver} sub="borradores, en espera o rechazadas" tono={mes.porResolver ? "alerta" : undefined} href={url({ estado: "rechazada" })} />
       </div>

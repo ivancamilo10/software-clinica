@@ -30,6 +30,17 @@ export const ESQUEMAS = {
     resumenDiario: z.boolean().default(true),
     resumenSemanal: z.boolean().default(true),
   }),
+  informeMensual: z.object({
+    activo: z.boolean().default(false),
+    correos: z.array(z.email()).max(5).default([]),
+    dia: z.number().int().min(1).max(28).default(1),
+  }),
+  soporte: z.object({
+    nombre: z.string().max(80).default(""),
+    whatsapp: z.string().max(20).default("573006984927"),
+    correo: z.string().max(120).default(""),
+    horario: z.string().max(120).default(""),
+  }),
   emisor: z.object({
     razonSocial: z.string().max(200).default(""),
     nit: z.string().max(20).default(""),

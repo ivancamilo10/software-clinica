@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAlert, Stethoscope } from "@/components/iconos";
 import { getPaciente, getPagosPaciente, getTurnosPaciente } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
+import { ESTADOS_CIVILES, REGIMENES, sinAlergias } from "@/lib/hc-legal";
 import { puede } from "@/lib/permisos";
 import { Avatar, Empty, EstadoBadge } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -139,7 +140,8 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           </div>
         </div>
 
-        {p.alergias && (
+        {p.alergias && sinAlergias(p.alergias) && <p className="text-sm text-muted">Alergias: {p.alergias}</p>}
+        {p.alergias && !sinAlergias(p.alergias) && (
           <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">
             <AlertTriangle size={16} /> Alergias: {p.alergias}
           </p>
@@ -286,10 +288,12 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             <Row k="Dirección" v={p.direccion} />
             <Row k="Nacimiento" v={p.fechaNacimiento} />
             <Row k="Grupo sanguíneo" v={p.grupoSanguineo} />
+            <Row k="Estado civil" v={ESTADOS_CIVILES.find((x) => x.v === p.estadoCivil)?.l ?? null} />
             <Row k="N.º afiliado" v={p.numeroAfiliado} />
             <Row k="Municipio" v={p.municipio} />
             <Row k="Ocupación" v={p.ocupacion} />
             <Row k="En emergencia, llamar a" v={p.emergenciaNombre && [p.emergenciaNombre, p.emergenciaParentesco && `(${p.emergenciaParentesco})`, p.emergenciaTelefono].filter(Boolean).join(" ")} />
+            <Row k="Vinculación en salud" v={REGIMENES.find((x) => x.v === p.regimen)?.l ?? null} />
             {p.fechaRetencionMinima && <Row k="Historia: conservar hasta" v={p.fechaRetencionMinima} />}
           </div>
           {puede(u.rol, "configuracion") && p.ultimaAtencion && (

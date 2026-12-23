@@ -73,7 +73,7 @@ export default async function MesPage({ searchParams }: PageProps<"/agenda/mes">
                 className={`min-h-28 border-b border-r border-line p-2 transition-colors hover:bg-brand-50 [&:nth-child(7n)]:border-r-0 ${fuera ? "bg-well/50 text-faint" : cerrado || !d.franjas.length ? "bg-well/60" : ""}`}
               >
                 <span className="flex items-center justify-between">
-                  <span className={`grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums ${d.fecha === hoy ? "bg-oro-claro text-ink" : ""}`}>{Number(d.fecha.slice(8))}</span>
+                  <span className={`grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums ${d.fecha === hoy ? "bg-acento-700 text-white" : ""}`}>{Number(d.fecha.slice(8))}</span>
                   {activas.length > 0 && <span className="text-[13px] text-muted">{activas.length}</span>}
                 </span>
                 {cerrado && <span className="mt-1 block truncate text-xs text-danger">{cerrado.b.motivo.replace(/^Festivo: /, "")}</span>}

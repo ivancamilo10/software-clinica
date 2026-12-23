@@ -41,6 +41,7 @@ const MATRIZ = {
   caja: ["admin", "recepcion", "contador"],
   packs: ["admin", "recepcion", "contador"], // paquetes de sesiones: vender, agendar en serie, seguimiento
   egresos: ["admin", "recepcion", "contador"], // registrar gastos (en efectivo salen de la caja)
+  verIngresos: ["admin"], // cuánto genera la clínica: totales, gráficos, reportes de dinero e informe mensual
   verEsperado: ["admin", "contador"], // ver el efectivo esperado antes de contar (recepción hace arqueo "ciego")
   convenios: ["admin", "contador"], // aseguradoras, planes, nomenclador y tarifas
   facturacion: ["admin", "contador"], // facturas a EPS, radicación, pagos y glosas, RIPS

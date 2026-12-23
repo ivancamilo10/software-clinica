@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { requerir } from "@/lib/auth";
+import { puede } from "@/lib/permisos";
 import { getSedeActual } from "@/lib/sede";
 import { getIndicadores } from "@/lib/indicadores";
 import { leerRango } from "@/lib/rango";
@@ -39,6 +40,7 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
   const { actual: a, previo: b } = d;
   const pct = (n: number) => `${n.toFixed(1).replace(".", ",")} %`;
   const extra: Record<string, string> = { ...(profesionalId && !propio && { profesional: String(profesionalId) }), ...(servicioId && { servicio: String(servicioId) }) };
+  const verIngresos = puede(u.rol, "verIngresos");
   const qs = new URLSearchParams({ ...extra, desde, hasta });
 
   return (
@@ -91,8 +93,8 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
         <Cifra k="Canceladas" v={a.canceladas} sub={<Cambio a={a.canceladas} b={b.canceladas} />} />
         <Cifra k="Tasa de inasistencia" v={pct(a.inasistencia)} sub={<Cambio a={a.inasistencia} b={b.inasistencia} fmt={pct} />} tono={a.inasistencia > 15 ? "alerta" : undefined} />
         <Cifra k="Pacientes nuevos" v={a.nuevos} sub={`${a.recurrentes} recurrentes`} />
-        <Cifra k="Ingresos cobrados" v={fmtMoneda(a.ingresos + a.productos)} sub={a.productos ? `${fmtMoneda(a.productos)} en productos` : <Cambio a={a.ingresos} b={b.ingresos + b.productos} fmt={fmtMoneda} />} />
-        <Cifra k="Facturado electrónicamente" v={fmtMoneda(a.facturado)} sub={`${a.facturas} facturas${a.rechazadas ? `, ${a.rechazadas} rechazadas` : ""}`} />
+        {verIngresos && <Cifra k="Ingresos cobrados" v={fmtMoneda(a.ingresos + a.productos)} sub={a.productos ? `${fmtMoneda(a.productos)} en productos` : <Cambio a={a.ingresos} b={b.ingresos + b.productos} fmt={fmtMoneda} />} />}
+        {verIngresos && <Cifra k="Facturado electrónicamente" v={fmtMoneda(a.facturado)} sub={`${a.facturas} facturas${a.rechazadas ? `, ${a.rechazadas} rechazadas` : ""}`} />}
         <Cifra k="Consentimientos firmados" v={a.firmados} />
         <Cifra k="Consentimientos pendientes" v={a.pendientes} tono={a.pendientes ? "alerta" : undefined} sub="enviados y sin firmar" />
         <Cifra k="Agendadas por WhatsApp" v={a.whatsapp} />
@@ -107,7 +109,7 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <section className="card p-5">
           <h2 className="section-title mb-4">Servicios más atendidos</h2>
-          {d.porServicio.length ? <Barras datos={d.porServicio.map((s) => ({ nombre: s.nombre, v: s.n, texto: String(s.n), sub: `${fmtMoneda(s.ingresos)} cobrados` }))} /> : <Empty>Sin atenciones en el período.</Empty>}
+          {d.porServicio.length ? <Barras datos={d.porServicio.map((s) => ({ nombre: s.nombre, v: s.n, texto: String(s.n), sub: verIngresos ? `${fmtMoneda(s.ingresos)} cobrados` : undefined }))} /> : <Empty>Sin atenciones en el período.</Empty>}
         </section>
         <section className="card p-5">
           <h2 className="section-title mb-4">Por profesional</h2>

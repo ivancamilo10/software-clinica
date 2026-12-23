@@ -225,6 +225,11 @@ export const pacientes = pgTable(
     ocupacion: varchar("ocupacion", { length: 80 }),
     fototipo: integer("fototipo"), // escala de Fitzpatrick, 1 a 6: define energía de láser y fotoprotección
     estadoCivil: varchar("estado_civil", { length: 20 }),
+    regimen: varchar("regimen", { length: 30 }), // tipo de vinculación al sistema de salud (Res. 1995/1999 art. 9 y RIPS)
+    zona: varchar("zona", { length: 10 }), // urbana | rural
+    identidadGenero: varchar("identidad_genero", { length: 30 }), // sólo si la persona la informa
+    etnia: varchar("etnia", { length: 30 }),
+    discapacidad: varchar("discapacidad", { length: 30 }),
     emergenciaNombre: varchar("emergencia_nombre", { length: 120 }),
     emergenciaTelefono: varchar("emergencia_telefono", { length: 30 }),
     emergenciaParentesco: varchar("emergencia_parentesco", { length: 40 }),
@@ -326,6 +331,7 @@ export const consultas = pgTable(
     control: varchar("control", { length: 100 }), // "Control en 8 días"
     enfermedadActual: text("enfermedad_actual"),
     evolucion: text("evolucion"),
+    acompanante: varchar("acompanante", { length: 160 }), // quién acompañó al paciente: nombre, parentesco y teléfono
     iaAsistida: boolean("ia_asistida"), // true: usó un borrador de IA que el profesional revisó. null = no aplica
     // Copia del autor al firmar (la llena el trigger): si luego cambia su ficha, lo firmado no cambia.
     autorNombre: varchar("autor_nombre", { length: 120 }),
@@ -620,6 +626,19 @@ export const consentimientoRevocatorias = pgTable("consentimiento_revocatorias",
   solicitante: varchar("solicitante", { length: 120 }).notNull(), // paciente o representante que la pide
   motivo: text("motivo"),
   registradoPor: integer("registrado_por").references(() => usuarios.id),
+  fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Qué zonas muestra el anexo fotográfico (antes y después) de un consentimiento. El documento firmado no cambia:
+ * las fotos se buscan por zona al abrirlo, así la de «después» aparece sola cuando se toma.
+ */
+export const consentimientoZonas = pgTable("consentimiento_zonas", {
+  consentimientoId: integer("consentimiento_id")
+    .primaryKey()
+    .references(() => consentimientosFirmados.id),
+  zonas: text("zonas").array().notNull(), // clave de zona en minúsculas
+  elegidasPor: integer("elegidas_por").references(() => usuarios.id),
   fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1515,3 +1534,42 @@ export const resumenesCalidad = pgTable(
 export type FacturaElectronica = typeof facturasElectronicas.$inferSelect;
 export type FeItem = typeof feItems.$inferSelect;
 export type Conversacion = typeof waConversaciones.$inferSelect;
+
+/** Informe mensual enviado por correo. El automático se reserva por mes (índice único), así nunca sale dos veces. */
+export const informesMensuales = pgTable(
+  "informes_mensuales",
+  {
+    id: serial("id").primaryKey(),
+    mes: varchar("mes", { length: 7 }).notNull(), // YYYY-MM
+    automatico: boolean("automatico").notNull().default(false),
+    correos: text("correos").array().notNull(),
+    estado: varchar("estado", { length: 12 }).notNull().default("enviando"), // enviando, enviado, fallido
+    simulado: boolean("simulado").notNull().default(false),
+    intentos: integer("intentos").notNull().default(1),
+    error: text("error"),
+    enviadoPor: integer("enviado_por").references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("informes_mensuales_auto_mes").on(t.mes).where(sql`${t.automatico}`)],
+);
+
+/** Pedidos de ayuda del equipo: quién, desde qué pantalla, y la respuesta de la administración. */
+export const solicitudesSoporte = pgTable(
+  "solicitudes_soporte",
+  {
+    id: serial("id").primaryKey(),
+    usuarioId: integer("usuario_id")
+      .notNull()
+      .references(() => usuarios.id),
+    tipo: varchar("tipo", { length: 12 }).notNull(), // error | duda | idea
+    pantalla: varchar("pantalla", { length: 60 }),
+    urgente: boolean("urgente").notNull().default(false), // no puede trabajar
+    detalle: text("detalle").notNull(),
+    estado: varchar("estado", { length: 12 }).notNull().default("abierta"), // abierta | resuelta
+    respuesta: text("respuesta"),
+    respondidaPor: integer("respondida_por").references(() => usuarios.id),
+    respondidaEn: timestamp("respondida_en", { withTimezone: true }),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("solicitudes_soporte_usuario_idx").on(t.usuarioId, t.creadaEn)],
+);

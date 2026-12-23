@@ -19,7 +19,7 @@ const { facturasElectronicas: fe, feRangos } = schema;
 
 const ClienteSchema = z
   .object({
-    clienteTipoDoc: z.enum(["CC", "TI", "CE", "PA", "RC", "NIT"]),
+    clienteTipoDoc: z.enum(["CC", "TI", "CE", "PA", "RC", "PT", "PE", "NIT"]),
     clienteDocumento: z.string("escribe el documento del cliente").trim().regex(/^[A-Za-z0-9]{4,30}$/, "documento sin puntos ni guiones"),
     clienteNombre: z.string("escribe el nombre o razón social").trim().min(3, "escribe el nombre o razón social").max(200),
     clienteEmail: z.email("correo inválido").max(120).optional(),

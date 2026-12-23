@@ -1,5 +1,6 @@
 "use client";
 
+import { sinAlergias } from "@/lib/hc-legal";
 import { useState } from "react";
 import { AlertTriangle, Sparkles } from "@/components/iconos";
 import type { ResumenHistorial } from "@/lib/resumen";
@@ -27,7 +28,9 @@ export function PanelResumen({ pacienteId, r, iaLista }: { pacienteId: number; r
         <h2 className="section-title">Antes de empezar</h2>
         <p className="text-muted">{r.total ? `${r.total} consulta${r.total === 1 ? "" : "s"} en la historia` : "Primera consulta con nosotros"}</p>
       </div>
-      {r.alergias ? (
+      {r.alergias && sinAlergias(r.alergias) ? (
+        <p className="text-muted">Alergias: {r.alergias}. Confírmalo con el paciente.</p>
+      ) : r.alergias ? (
         <p className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2.5 font-semibold text-danger">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" /> Alergias: {r.alergias}
         </p>

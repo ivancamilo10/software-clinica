@@ -22,6 +22,7 @@ import { getCajaAbierta } from "./caja";
 import { accesoHC, auditar, ipActual } from "./hc";
 import { CAUSAS_EXTERNAS, FINALIDADES, TIPOS_DIAGNOSTICO } from "./hc-plantilla";
 import { cancelarRecordatorios, normalizarCelular, VERSION_CONSENTIMIENTO } from "./recordatorios";
+import { codigos, CODIGOS_DOCUMENTO, DISCAPACIDADES, ESTADOS_CIVILES, ETNIAS, IDENTIDADES_GENERO, REGIMENES, ZONAS_RESIDENCIA } from "./hc-legal";
 
 const { pacientes, profesionales, turnos, consultas, pagos, estadoTurno, profesionalSedes, especialidades, borradoresIa, cie10 } = schema;
 
@@ -34,7 +35,7 @@ const PacienteSchema = z.object({
   id: optInt,
   nombres: z.string().min(2, "mínimo 2 letras").max(80),
   apellidos: z.string().min(2, "mínimo 2 letras").max(80),
-  tipoDocumento: z.enum(["CC", "TI", "CE", "PA", "RC"]).default("CC"),
+  tipoDocumento: z.enum(CODIGOS_DOCUMENTO).default("CC"),
   documento: z.string().regex(/^[A-Za-z0-9-]{4,30}$/, "solo letras, números o guion (4–30)"),
   fechaNacimiento: z.iso.date().optional(),
   sexo: z.enum(["F", "M", "O"]).optional(),
@@ -51,7 +52,12 @@ const PacienteSchema = z.object({
   municipio: z.string().max(80).optional(),
   municipioCodigo: z.string().regex(/^\d{5}$/, "código DANE de 5 dígitos (Barranquilla: 08001)").optional(),
   ocupacion: z.string().max(80).optional(),
-  estadoCivil: z.enum(["soltero", "casado", "union_libre", "separado", "viudo"]).optional(),
+  estadoCivil: z.enum(codigos(ESTADOS_CIVILES)).optional(),
+  regimen: z.enum(codigos(REGIMENES)).optional(),
+  zona: z.enum(codigos(ZONAS_RESIDENCIA)).optional(),
+  identidadGenero: z.enum(codigos(IDENTIDADES_GENERO)).optional(),
+  etnia: z.enum(codigos(ETNIAS)).optional(),
+  discapacidad: z.enum(codigos(DISCAPACIDADES)).optional(),
   fototipo: z.coerce.number().int().min(1).max(6).optional(),
   emergenciaNombre: z.string().max(120).optional(),
   emergenciaTelefono: z.string().max(30).optional(),
@@ -77,7 +83,7 @@ export async function guardarPaciente(_: ActionState, fd: FormData): Promise<Act
     .where(and(eq(pacientes.documento, data.documento), id ? ne(pacientes.id, id) : undefined));
   if (dup) return { error: "Ya existe un paciente con ese número de documento." };
 
-  const vacios = { fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, planId: null, numeroAfiliado: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null, telefonoWhatsapp: null, municipio: null, municipioCodigo: null, ocupacion: null, estadoCivil: null, fototipo: null, emergenciaNombre: null, emergenciaTelefono: null, emergenciaParentesco: null };
+  const vacios = { fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, planId: null, numeroAfiliado: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null, telefonoWhatsapp: null, municipio: null, municipioCodigo: null, ocupacion: null, estadoCivil: null, regimen: null, zona: null, identidadGenero: null, etnia: null, discapacidad: null, fototipo: null, emergenciaNombre: null, emergenciaTelefono: null, emergenciaParentesco: null };
   let pacienteId = id;
   if (id) {
     await db.update(pacientes).set({ ...vacios, ...data }).where(eq(pacientes.id, id));
@@ -244,6 +250,7 @@ const ConsultaSchema = z.object({
   control: z.string().max(100).optional(),
   enfermedadActual: z.string().max(5000).optional(),
   evolucion: z.string().max(5000).optional(),
+  acompanante: z.string().max(160).optional(),
   iaRevisada: z.literal("on").optional(),
 });
 

@@ -15,3 +15,10 @@ export function porZona<T extends { zona: string | null }>(fotos: T[]) {
   }
   return [...grupos.values()];
 }
+
+/** Por cada zona: la primera «antes» y la última «después», que es donde se ve todo el cambio. Entra de la más nueva a la más vieja. */
+export function paresAntesDespues<T extends { tipo: string; zona: string | null }>(fotos: T[]) {
+  return porZona(fotos)
+    .map((g) => ({ zona: g.zona, antes: g.fotos.filter((f) => f.tipo === "antes").at(-1) ?? null, despues: g.fotos.find((f) => f.tipo === "despues") ?? null }))
+    .filter((g) => g.antes || g.despues);
+}

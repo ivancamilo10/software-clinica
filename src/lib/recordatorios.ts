@@ -1,11 +1,12 @@
 import "server-only";
+import { enviarCorreo } from "./correo";
 import { headers } from "next/headers";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { fmtDiaISO, fmtHora, hoyISO } from "./fechas";
 import { filas } from "./facturacion";
 import { normalizarCelular } from "./telefono";
-import { ErrorServicio, exigirServicio, modo } from "./modos";
+import { ErrorServicio, modo } from "./modos";
 import { pausaEntreEnvios, whatsappListo } from "./puente";
 import { leerConfig } from "./configuracion";
 
@@ -64,15 +65,7 @@ async function enviar(canal: "email" | "whatsapp", destino: string, texto: strin
     await enviarAPaciente({ telefono: destino, pacienteId, texto, modulo: "recordatorios" });
     return { simulado: modo("whatsapp") === "sandbox" };
   }
-  if (exigirServicio("correo") === "sandbox") return { simulado: true };
-  const r = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.CORREO_REMITENTE, to: [destino], subject: "Tu cita", text: texto }),
-    signal: AbortSignal.timeout(15_000),
-  }).catch(() => null);
-  if (!r?.ok) throw new ErrorServicio(`El proveedor de correo no aceptó el mensaje${r ? ` (${r.status})` : ""}.`, true);
-  return { simulado: false };
+  return enviarCorreo({ para: [destino], asunto: "Tu cita", texto });
 }
 
 /* ───────────── Cola ───────────── */

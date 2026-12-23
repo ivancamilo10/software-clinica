@@ -24,6 +24,7 @@ export async function puestaEnMarcha(): Promise<PasoMarcha[]> {
       (select count(*) from wa_reglas where activa and validada_en is not null) >= 4 as faq,
       exists(select 1 from fe_rangos where activo) as rangos,
       exists(select 1 from configuracion where clave = 'emisor') as emisor,
+      exists(select 1 from configuracion where clave = 'informeMensual' and valor like '%"activo":true%') as informe,
       (select count(*) from usuarios where activo) >= 2 as equipo`),
   );
   return [
@@ -44,6 +45,8 @@ export async function puestaEnMarcha(): Promise<PasoMarcha[]> {
       : []),
     { titulo: "Numeración de la DIAN", detalle: "Datos fiscales y rango autorizado.", href: "/factura-electronica/configuracion", hecho: r.rangos && r.emisor },
     { titulo: "Factus conectado", detalle: "Credenciales para emitir facturas reales.", href: "/factura-electronica/configuracion", hecho: modo("factus") === "real" },
+    { titulo: "Informe mensual por correo", detalle: "A qué correo se envía cada mes cuánto se generó y cuántos pacientes se atendieron.", href: "/informe-mensual", hecho: r.informe && modo("correo") === "real" },
+    { titulo: "Reporte al Ministerio (RDA)", detalle: "La Resolución 1888 de 2025 pide enviar el resumen de cada atención al nodo nacional. Falta el registro del prestador y sus credenciales: el sistema prepara el archivo, pero todavía no lo envía.", href: "/organizacion", hecho: false },
     ...(moduloActivo("ia") ? [{ titulo: "Inteligencia artificial conectada", detalle: "Clave del proveedor y tope de gasto.", href: "/consumo", hecho: modo("ia") === "real" }] : []),
   ];
 }

@@ -4,6 +4,14 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field } from "@/components/ui";
 import { planesParaSelect } from "@/lib/tarifas";
 import { SelectorFototipo } from "@/components/fototipo";
+import { DISCAPACIDADES, ESTADOS_CIVILES, ETNIAS, IDENTIDADES_GENERO, REGIMENES, TIPOS_DOCUMENTO, ZONAS_RESIDENCIA } from "@/lib/hc-legal";
+
+const Opciones = ({ lista }: { lista: readonly { v: string; l: string }[] }) =>
+  lista.map((x) => (
+    <option key={x.v} value={x.v}>
+      {x.l}
+    </option>
+  ));
 
 export async function PacienteForm({ p }: { p?: Paciente }) {
   const planes = await planesParaSelect();
@@ -24,11 +32,11 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
           <div className="grid grid-cols-[110px_1fr] gap-3">
             <Field label="Tipo">
               <select name="tipoDocumento" className="input" defaultValue={p?.tipoDocumento ?? "CC"}>
-                <option value="CC">CC</option>
-                <option value="TI">TI</option>
-                <option value="CE">CE</option>
-                <option value="PA">Pasaporte</option>
-                <option value="RC">RC</option>
+                {TIPOS_DOCUMENTO.map((t) => (
+                  <option key={t.v} value={t.v} title={t.l}>
+                    {t.v}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Número de documento *">
@@ -83,11 +91,7 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
             <Field label="Estado civil">
               <select name="estadoCivil" className="input" defaultValue={p?.estadoCivil ?? ""}>
                 <option value="">—</option>
-                <option value="soltero">Soltero(a)</option>
-                <option value="casado">Casado(a)</option>
-                <option value="union_libre">Unión libre</option>
-                <option value="separado">Separado(a)</option>
-                <option value="viudo">Viudo(a)</option>
+                <Opciones lista={ESTADOS_CIVILES} />
               </select>
             </Field>
           </div>
@@ -110,6 +114,20 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
               <input name="numeroAfiliado" className="input" defaultValue={p?.numeroAfiliado ?? ""} />
             </Field>
           </div>
+          <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3">
+            <Field label="Tipo de vinculación" hint="Lo exige la historia clínica.">
+              <select name="regimen" className="input" defaultValue={p?.regimen ?? (p ? "" : "particular")}>
+                <option value="">—</option>
+                <Opciones lista={REGIMENES} />
+              </select>
+            </Field>
+            <Field label="Zona de residencia">
+              <select name="zona" className="input" defaultValue={p?.zona ?? (p ? "" : "urbana")}>
+                <option value="">—</option>
+                <Opciones lista={ZONAS_RESIDENCIA} />
+              </select>
+            </Field>
+          </div>
         </div>
         <div className="grid gap-4 rounded-xl bg-well p-4 sm:grid-cols-[220px_1fr] sm:items-end">
           <Field label="Recordatorios de citas">
@@ -127,7 +145,7 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
       </fieldset>
 
       <fieldset className="card space-y-4 p-6">
-        <legend className="section-title mb-2">Contacto de emergencia</legend>
+        <legend className="section-title mb-2">Responsable o contacto de emergencia</legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Nombre">
             <input name="emergenciaNombre" className="input" defaultValue={p?.emergenciaNombre ?? ""} />
@@ -161,6 +179,33 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
           <textarea name="antecedentes" className="input" defaultValue={p?.antecedentes ?? ""} />
         </Field>
       </fieldset>
+
+      <details className="card p-6">
+        <summary className="cursor-pointer font-semibold">
+          Datos que la persona puede informar si quiere <span className="font-normal text-muted">(género, etnia, discapacidad)</span>
+        </summary>
+        <p className="mt-2 text-sm text-muted">Son datos sensibles: explícale que responder es voluntario. Sirven para la interoperabilidad de la historia clínica.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <Field label="Identidad de género">
+            <select name="identidadGenero" className="input" defaultValue={p?.identidadGenero ?? ""}>
+              <option value="">Sin preguntar</option>
+              <Opciones lista={IDENTIDADES_GENERO} />
+            </select>
+          </Field>
+          <Field label="Pertenencia étnica">
+            <select name="etnia" className="input" defaultValue={p?.etnia ?? ""}>
+              <option value="">Sin preguntar</option>
+              <Opciones lista={ETNIAS} />
+            </select>
+          </Field>
+          <Field label="Discapacidad">
+            <select name="discapacidad" className="input" defaultValue={p?.discapacidad ?? ""}>
+              <option value="">Sin preguntar</option>
+              <Opciones lista={DISCAPACIDADES} />
+            </select>
+          </Field>
+        </div>
+      </details>
 
       <div className="flex justify-end">
         <SubmitButton>{p ? "Guardar cambios" : "Registrar paciente"}</SubmitButton>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, UserRound } from "@/components/iconos";
+import { LifeBuoy, LogOut, UserRound } from "@/components/iconos";
 import { cerrarSesion } from "@/lib/auth-actions";
 import { ROL_LABEL, type Rol } from "@/lib/permisos";
 
@@ -28,6 +28,9 @@ export function UserMenu({ nombre, rol }: { nombre: string; rol: Rol }) {
         </p>
         <Link href="/cuenta" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink/80 transition hover:bg-well hover:text-brand">
           <UserRound size={15} /> Editar perfil
+        </Link>
+        <Link href="/ayuda" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink/80 transition hover:bg-well hover:text-brand">
+          <LifeBuoy size={15} /> Ayuda y soporte
         </Link>
         <form action={cerrarSesion}>
           <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink/80 transition hover:bg-rose-50 hover:text-danger">

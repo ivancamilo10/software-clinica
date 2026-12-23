@@ -80,16 +80,16 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
   );
 }
 
-/** El dorado queda reservado para lo que está pasando ahora. */
+/** El teal marca lo que está pasando ahora. */
 export const ESTADOS: Record<EstadoTurno, { label: string; cls: string; color: string }> = {
-  pendiente: { label: "Pendiente", cls: "bg-well text-ink", color: "#b9afc2" },
-  confirmado: { label: "Confirmado", cls: "bg-brand-50 text-brand", color: "#b97a98" },
-  en_sala: { label: "En sala", cls: "bg-violet-50 text-violet-800", color: "#6a2546" },
-  en_atencion: { label: "En atención", cls: "bg-oro-50 text-oro", color: "#d99a1c" },
+  pendiente: { label: "Pendiente", cls: "bg-well text-ink", color: "#a3afbf" },
+  confirmado: { label: "Confirmado", cls: "bg-brand-50 text-brand", color: "#7fb0ff" },
+  en_sala: { label: "En sala", cls: "bg-brand-50 text-brand-700", color: "#0f62fe" },
+  en_atencion: { label: "En atención", cls: "bg-acento-50 text-acento-700", color: "#0d9488" },
   atendido: { label: "Atendido", cls: "bg-emerald-50 text-emerald-800", color: "#3f8f70" },
   ausente: { label: "No asistió", cls: "bg-rose-50 text-danger", color: "#d0605a" },
-  cancelado: { label: "Cancelado", cls: "bg-well text-muted", color: "#d9d3de" },
-  reprogramado: { label: "Reprogramado", cls: "bg-well text-muted", color: "#d9d3de" },
+  cancelado: { label: "Cancelado", cls: "bg-well text-muted", color: "#d5dce5" },
+  reprogramado: { label: "Reprogramado", cls: "bg-well text-muted", color: "#d5dce5" },
 };
 export const estadoLabel = (e: EstadoTurno) => ESTADOS[e].label;
 

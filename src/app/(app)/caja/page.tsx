@@ -38,13 +38,18 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
   const u = await requerir("caja");
   const sede = await requerirSede();
   const sp = await searchParams;
-  const mes = typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : hoyISO().slice(0, 7);
+  const verIngresos = puede(u.rol, "verIngresos");
+  // Sin permiso de ingresos sólo se trabaja el día: ni meses anteriores ni sumas.
+  const mes = verIngresos && typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : hoyISO().slice(0, 7);
   const [{ movimientos, cobrado, pendiente, productos }, turnosSinCobro, abierta, gastos] = await Promise.all([
     getCaja(mes, sede.id),
     getPorCobrar(sede.id),
     getCajaAbierta(sede.id),
     getEgresosMes(mes, sede.id),
   ]);
+  const esHoy = (d: Date) => hoyISO(d) === hoyISO();
+  const visibles = verIngresos ? movimientos : movimientos.filter((m) => m.estado === "pendiente" || esHoy(m.fecha));
+  const egresosVisibles = verIngresos ? gastos.lista : gastos.lista.filter(({ e }) => esHoy(e.fecha));
   const resumen = abierta ? await resumenCaja(abierta.c.id) : null;
   const ok = typeof sp.ok === "string" ? { abierta: "Caja abierta.", egreso: "Egreso registrado." }[sp.ok] : undefined;
   // Liquidación de cada turno con el tarifario vigente el día del turno.
@@ -63,7 +68,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
           title="Caja"
           subtitle={`Cobros de consultas, pagos de aseguradoras y saldos pendientes · ${sede.nombre}`}
           action={
-            <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
+            verIngresos && <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
               <Link href={`/caja?mes=${mover(mes, -1)}`} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Mes anterior">
                 <ArrowLeft size={15} />
               </Link>
@@ -86,10 +91,10 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
             <div className="min-w-48 flex-1">
               <h2 className="font-semibold">Caja abierta</h2>
               <p className="text-xs text-muted">
-                Desde {fmtFecha(abierta.c.abiertaEn)} {horaHHMM(abierta.c.abiertaEn)} · {abierta.abrio} · base {fmtMoneda(resumen.base)} {resumen.totalProductos > 0 && ` · incluye ${fmtMoneda(resumen.totalProductos)} en productos`}
+                Desde {fmtFecha(abierta.c.abiertaEn)} {horaHHMM(abierta.c.abiertaEn)} · {abierta.abrio} · base {fmtMoneda(resumen.base)} {verIngresos && resumen.totalProductos > 0 && ` · incluye ${fmtMoneda(resumen.totalProductos)} en productos`}
               </p>
             </div>
-            <dl className="flex flex-wrap gap-5 text-xs">
+            {verIngresos && <dl className="flex flex-wrap gap-5 text-xs">
               {(["efectivo", "tarjeta", "transferencia"] as const).map((m) => (
                 <div key={m}>
                   <dt className="text-muted">{METODOS[m].label}</dt>
@@ -100,13 +105,11 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
                 <dt className="text-muted">Egresos en efectivo</dt>
                 <dd className="text-sm font-bold tabular-nums text-danger">−{fmtMoneda(resumen.egresosEfectivo)}</dd>
               </div>
-              {puede(u.rol, "verEsperado") && (
-                <div>
-                  <dt className="text-muted">Efectivo esperado</dt>
-                  <dd className="text-sm font-bold tabular-nums text-brand">{fmtMoneda(resumen.efectivoEsperado)}</dd>
-                </div>
-              )}
-            </dl>
+              <div>
+                <dt className="text-muted">Efectivo esperado</dt>
+                <dd className="text-sm font-bold tabular-nums text-brand">{fmtMoneda(resumen.efectivoEsperado)}</dd>
+              </div>
+            </dl>}
             <Link href="/caja/cierre" className="btn-primary">
               <Lock size={15} /> Arqueo y cierre
             </Link>
@@ -128,18 +131,18 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
             </ActionForm>
           </section>
         )}
-        <Link href="/caja/cierres" className="-mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand">
+        {verIngresos && <Link href="/caja/cierres" className="-mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand">
           <History size={13} /> Cierres anteriores
-        </Link>
+        </Link>}
 
-        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+        {verIngresos && <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
           <Cifra k={productos > 0 ? "Cobrado (con productos)" : "Cobrado en el mes"} v={fmtMoneda(cobrado)} />
           <Cifra k="Pendiente de cobro" v={fmtMoneda(pendiente)} tono={pendiente > 0 ? "alerta" : undefined} />
           <Cifra k="Egresos del mes" v={fmtMoneda(gastos.total)} />
           <Cifra k="Resultado (cobrado − egresos)" v={fmtMoneda(cobrado - gastos.total)} tono={cobrado - gastos.total < 0 ? "alerta" : undefined} />
-        </div>
+        </div>}
 
-        {puede(u.rol, "exportar") && (
+        {verIngresos && (
           <p className="-mt-4 flex flex-wrap gap-4 text-sm">
             <a href={`/exportar/pagos?mes=${mes}`} className="font-semibold text-brand hover:underline">
               Descargar cobros del mes (Excel)
@@ -202,10 +205,10 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
         )}
 
         <section className="space-y-4">
-          <h2 className="section-title">Movimientos</h2>
+          <h2 className="section-title">{verIngresos ? "Movimientos" : "Cobros de hoy y pendientes"}</h2>
           <div className="card p-2">
-            {movimientos.length === 0 && <Empty>Sin movimientos este mes.</Empty>}
-            {movimientos.map((m) => {
+            {visibles.length === 0 && <Empty>{verIngresos ? "Sin movimientos este mes." : "Sin movimientos hoy."}</Empty>}
+            {visibles.map((m) => {
               const Icon = METODOS[m.metodo].icon;
               return (
                 <div key={m.id} className="fila grid-cols-[auto_1fr_auto] md:grid-cols-[auto_1.5fr_1fr_auto_auto]">
@@ -245,10 +248,10 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
         </section>
 
         <section className="space-y-4">
-          <h2 className="section-title">Egresos</h2>
+          <h2 className="section-title">{verIngresos ? "Egresos" : "Egresos de hoy"}</h2>
           <div className="card p-2">
-            {gastos.lista.length === 0 && <Empty>Sin egresos este mes.</Empty>}
-            {gastos.lista.map(({ e, cajaCerrada }) => (
+            {egresosVisibles.length === 0 && <Empty>{verIngresos ? "Sin egresos este mes." : "Sin egresos hoy."}</Empty>}
+            {egresosVisibles.map(({ e, cajaCerrada }) => (
               <div key={e.id} className={`fila grid-cols-[auto_1fr_auto] md:grid-cols-[auto_1.5fr_1fr_auto_auto] ${e.anulado ? "opacity-50" : ""}`}>
                 <span className="icon-tile size-9">
                   <TrendingDown size={16} />

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@/components/iconos";
+import { SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@/components/iconos";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -50,6 +50,7 @@ const grupos = [
     titulo: "Cómo vamos",
     items: [
       { href: "/indicadores", label: "Indicadores", icon: ChartBar, permiso: "indicadores" },
+      { href: "/informe-mensual", label: "Informe mensual", icon: Mail, permiso: "verIngresos" },
       { href: "/supervision", label: "Calidad de atención", icon: Star, permiso: "supervision" },
       { href: "/encuestas", label: "Satisfacción", icon: Smiley, permiso: "encuestas" },
       { href: "/consumo", label: "Consumo por uso", icon: Gauge, permiso: "consumo" },
@@ -67,6 +68,10 @@ const grupos = [
       { href: "/usuarios", label: "Usuarios", icon: Key, permiso: "usuarios" },
       { href: "/organizacion", label: "Organización", icon: Buildings, permiso: "organizacion" },
     ],
+  },
+  {
+    titulo: "Ayuda",
+    items: [{ href: "/ayuda", label: "Ayuda y soporte", icon: LifeBuoy, permiso: "guia" }],
   },
 ] as const;
 
@@ -103,7 +108,7 @@ type GrupoVisible = { titulo: string; items: readonly { href: string; label: str
 /** Grupos plegables: quedan abiertos el del lugar donde estás y los de uso diario; el resto se abre con un clic. */
 function NavLateral({ grupos, isActive, esperan }: { grupos: GrupoVisible[]; isActive: (href: string) => boolean; esperan: number }) {
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
-  const abierto = (g: GrupoVisible) => abiertos[g.titulo] ?? (g.items.some((i) => isActive(i.href)) || g.titulo === "Hoy" || g.titulo === "Pacientes" || grupos.length <= 4);
+  const abierto = (g: GrupoVisible) => abiertos[g.titulo] ?? (g.items.some((i) => isActive(i.href)) || g.titulo === "Hoy" || g.titulo === "Pacientes" || g.titulo === "Ayuda" || grupos.length <= 4);
   return (
     <nav aria-label="Principal" className="space-y-1">
       {grupos.map((g) => (
@@ -125,7 +130,7 @@ function NavLateral({ grupos, isActive, esperan }: { grupos: GrupoVisible[]; isA
                     href={href}
                     data-active={isActive(href)}
                     aria-current={isActive(href) ? "page" : undefined}
-                    className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] text-ink transition-colors before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full hover:bg-well data-[active=true]:bg-brand-50 data-[active=true]:font-semibold data-[active=true]:text-brand data-[active=true]:before:bg-oro-claro"
+                    className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] text-ink transition-colors before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full hover:bg-well data-[active=true]:bg-brand-50 data-[active=true]:font-semibold data-[active=true]:text-brand data-[active=true]:before:bg-acento"
                   >
                     <Icon size={20} className="shrink-0" />
                     <span className="truncate">{label}</span>

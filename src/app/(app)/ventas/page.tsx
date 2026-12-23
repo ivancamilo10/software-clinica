@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requerir } from "@/lib/auth";
+import { puede } from "@/lib/permisos";
 import { requerirSede } from "@/lib/sede";
 import { getCajaAbierta } from "@/lib/caja";
 import { getProductosConStock, getVentasRecientes } from "@/lib/inventario";
@@ -13,9 +14,10 @@ export const metadata: Metadata = { title: "Vender productos" };
 
 /** Venta de mostrador: aparte de las consultas y de la historia clínica, pero en la misma caja. */
 export default async function VentasPage() {
-  await requerir("inventario");
+  const u = await requerir("inventario");
+  const verIngresos = puede(u.rol, "verIngresos");
   const sede = await requerirSede();
-  const [lista, ventas, abierta] = await Promise.all([getProductosConStock(sede.id), getVentasRecientes(sede.id), getCajaAbierta(sede.id)]);
+  const [lista, ventas, abierta] = await Promise.all([getProductosConStock(sede.id), getVentasRecientes(sede.id).then((v) => (verIngresos ? v : v.filter((x) => hoyISO(x.fecha) === hoyISO()))), getCajaAbierta(sede.id)]);
   const enVenta = lista.filter((x) => x.p.activo && x.p.tipo === "venta" && x.stock > 0).map((x) => ({ id: x.p.id, nombre: x.p.nombre, precio: Number(x.p.precio), stock: x.stock, foto: x.p.foto }));
 
   return (
@@ -33,7 +35,7 @@ export default async function VentasPage() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="section-title">Últimas ventas</h2>
-          <a href={`/exportar/ventas-productos?mes=${hoyISO().slice(0, 7)}`} className="btn-accion">Descargar Excel del mes</a>
+          {verIngresos && <a href={`/exportar/ventas-productos?mes=${hoyISO().slice(0, 7)}`} className="btn-accion">Descargar Excel del mes</a>}
         </div>
         <div className="card p-2">
           {ventas.length === 0 && <Empty>Las ventas que registres aparecen aquí.</Empty>}

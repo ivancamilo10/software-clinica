@@ -77,7 +77,7 @@ export function BuscadorPaciente({
 
   if (elegido)
     return (
-      <div className="flex h-10 items-center gap-3 rounded-[10px] bg-brand-50 pl-2 pr-1 shadow-[inset_0_0_0_1px_rgb(11_99_246/0.25)]">
+      <div className="flex h-10 items-center gap-3 rounded-[10px] bg-brand-50 pl-2 pr-1 shadow-[inset_0_0_0_1px_rgb(15_98_254/0.25)]">
         <input type="hidden" name={name} value={elegido.id} />
         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-brand shadow-[var(--shadow-soft)]">
           <UserRound size={14} />

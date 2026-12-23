@@ -112,6 +112,7 @@ export default async function ReservarPage({ searchParams }: PageProps<"/reserva
                     <option value="TI">Tarjeta de identidad</option>
                     <option value="CE">Cédula de extranjería</option>
                     <option value="PA">Pasaporte</option>
+                    <option value="PT">Permiso por protección temporal</option>
                     <option value="RC">Registro civil</option>
                   </select>
                 </Field>

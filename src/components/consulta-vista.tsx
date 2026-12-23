@@ -32,7 +32,7 @@ function Vital({ k, v }: { k: string; v: string | null }) {
  * Muestra sólo las secciones que tienen contenido.
  */
 export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children?: React.ReactNode }) {
-  const { c, profesional, registro, especialidad, integra, enmiendas } = fila;
+  const { c, folio, profesional, registro, especialidad, integra, enmiendas } = fila;
   const peso = c.peso ? Number(c.peso) : null;
   const valorImc = imc(peso, c.talla);
   const pa = c.presionSistolica || c.presionDiastolica ? `${c.presionSistolica ?? "—"}/${c.presionDiastolica ?? "—"} mmHg` : null;
@@ -60,6 +60,7 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
       </p>
 
       <dl className="mt-4 space-y-4">
+        <Bloque t="Acompañante" v={c.acompanante} />
         <Bloque t="Enfermedad actual" v={c.enfermedadActual} />
         <Bloque t={c.enfermedadActual ? "Anamnesis" : "Enfermedad actual y anamnesis"} v={c.anamnesis} />
         <Bloque t="Antecedentes" v={c.antecedentes} />
@@ -69,14 +70,14 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
           <div className="break-inside-avoid">
             <dt className="label">Signos vitales</dt>
             <dd className="mt-1.5 flex flex-wrap gap-1.5">
-              <Vital k="PA" v={pa} />
-              <Vital k="FC" v={c.frecuenciaCardiaca ? `${c.frecuenciaCardiaca} lpm` : null} />
-              <Vital k="FR" v={c.frecuenciaRespiratoria ? `${c.frecuenciaRespiratoria} rpm` : null} />
-              <Vital k="Temp." v={c.temperatura ? `${c.temperatura} °C` : null} />
-              <Vital k="SpO₂" v={c.saturacion ? `${c.saturacion}%` : null} />
+              <Vital k="Presión arterial" v={pa} />
+              <Vital k="Frecuencia cardíaca" v={c.frecuenciaCardiaca ? `${c.frecuenciaCardiaca} por minuto` : null} />
+              <Vital k="Frecuencia respiratoria" v={c.frecuenciaRespiratoria ? `${c.frecuenciaRespiratoria} por minuto` : null} />
+              <Vital k="Temperatura" v={c.temperatura ? `${c.temperatura} °C` : null} />
+              <Vital k="Saturación de oxígeno" v={c.saturacion ? `${c.saturacion}%` : null} />
               <Vital k="Peso" v={peso ? `${peso} kg` : null} />
               <Vital k="Talla" v={c.talla ? `${c.talla} cm` : null} />
-              <Vital k="IMC" v={valorImc ? `${valorImc.valor.toFixed(1)} · ${valorImc.categoria}` : null} />
+              <Vital k="Índice de masa corporal" v={valorImc ? `${valorImc.valor.toFixed(1)} · ${valorImc.categoria}` : null} />
             </dd>
           </div>
         )}
@@ -120,7 +121,7 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
           <img src={c.autorFirma} alt={`Firma de ${c.autorNombre}`} className="h-14 w-auto" />
         )}
         <span>
-          Folio {c.id}. Huella {c.huella?.slice(0, 16)}…{c.iaAsistida && " Redactada con apoyo de IA, revisada y firmada por el profesional."}
+          Folio {folio}, registro {c.id}. Huella {c.huella?.slice(0, 16)}…{c.iaAsistida && " Redactada con apoyo de IA, revisada y firmada por el profesional."}
         </span>
       </footer>
 

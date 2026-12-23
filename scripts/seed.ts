@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { sembrarEjemplo } from "./ejemplo";
 import { and, asc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { db, schema } from "../src/db";
 import { TZ_OFFSET, hoyISO, rangoDia } from "../src/lib/fechas";
@@ -514,6 +515,46 @@ async function sembrarChats(recepcion: number, karen: number) {
 
 const sumarDiasISO = (ymd: string, dias: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 
+/** Meses anteriores con atenciones cobradas y gastos, para que los gráficos de la administración tengan historia. */
+async function sembrarHistorico() {
+  if (VARIOS || (await db.select({ id: egresos.id }).from(egresos).where(eq(egresos.concepto, "Arriendo del consultorio")).limit(1)).length) return;
+  const [[pro], [sede], [adm], pacs, svs] = await Promise.all([
+    db.select().from(profesionales).orderBy(asc(profesionales.id)).limit(1),
+    db.select().from(sedes).orderBy(asc(sedes.id)).limit(1),
+    db.select().from(usuarios).where(eq(usuarios.usuario, "admin")),
+    db.select({ id: pacientes.id }).from(pacientes),
+    db.select({ id: servicios.id, nombre: servicios.nombre, precio: tarifas.precio }).from(servicios).innerJoin(tarifas, and(eq(tarifas.servicioId, servicios.id), isNull(tarifas.planId))).where(inArray(servicios.codigo, ["DER-01", "DER-02", "DER-03", "DER-05"])),
+  ]);
+  const mesActual = hoyISO().slice(0, 7);
+  const desdeRecientes = Date.now() - 31 * 86_400_000; // desde ahí ya hay turnos sembrados
+  for (let k = 6; k >= 0; k--) {
+    const [a, m] = mesActual.split("-").map(Number);
+    const base = new Date(Date.UTC(a, m - 1 - k, 1));
+    const citas: (typeof turnos.$inferInsert)[] = [];
+    for (let d = 1; d <= 28; d++) {
+      const f = new Date(base.getTime() + (d - 1) * 86_400_000);
+      if ([0, 6].includes(f.getUTCDay()) || f.getTime() > desdeRecientes) continue;
+      for (let h = 0; h < 2 + rnd(2) + (k < 3 ? 1 : 0); h++)
+        citas.push({ pacienteId: pick(pacs).id, profesionalId: pro.id, sedeId: sede.id, servicioId: pick(svs).id, inicio: new Date(`${f.toISOString().slice(0, 10)}T${String(9 + h).padStart(2, "0")}:00:00-05:00`), duracion: 45, motivo: "Consulta", estado: Math.random() < 0.9 ? "atendido" : "ausente" });
+    }
+    if (citas.length) {
+      const ts = await db.insert(turnos).values(citas).returning();
+      await db.insert(pagos).values(
+        ts.filter((t) => t.estado === "atendido").map((t) => {
+          const s = svs.find((q) => q.id === t.servicioId)!;
+          return { pacienteId: t.pacienteId, turnoId: t.id, sedeId: sede.id, fecha: t.inicio, concepto: s.nombre, monto: s.precio, metodo: pick(["efectivo", "tarjeta", "tarjeta", "transferencia"] as const), estado: "pagado" as const };
+        }),
+      );
+    }
+    const dia = (n: number) => new Date(Math.min(base.getTime() + n * 86_400_000 + 15 * 3_600_000, Date.now()));
+    await db.insert(egresos).values([
+      { sedeId: sede.id, categoria: "arriendo", concepto: "Arriendo del consultorio", metodo: "transferencia", monto: "4200000", fecha: dia(2), registradoPor: adm.id },
+      { sedeId: sede.id, categoria: "insumos", concepto: "Insumos de procedimientos", metodo: "transferencia", monto: String(1_500_000 + rnd(20) * 100_000), fecha: dia(9), registradoPor: adm.id },
+    ]);
+  }
+  console.log("✔ Histórico de seis meses para los gráficos.");
+}
+
 async function main() {
   // Los datos de demostración (pacientes ficticios) nunca deben ir a la base real por accidente.
   // Para una base de pruebas en Neon (p. ej. una rama "demo") hay que pedirlo explícitamente.
@@ -528,7 +569,9 @@ async function main() {
     await sembrarFacturacion();
     await sembrarPortal();
     await sembrarPacks();
-  await sembrarPlataforma();
+    await sembrarPlataforma();
+    await sembrarHistorico();
+    await sembrarEjemplo();
     return;
   }
 
@@ -734,6 +777,8 @@ async function main() {
   await sembrarPortal();
   await sembrarPacks();
   await sembrarPlataforma();
+  await sembrarHistorico();
+  await sembrarEjemplo();
 }
 
 main()

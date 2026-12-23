@@ -5,7 +5,7 @@ const A4 = { w: 595.28, h: 841.89 };
 const M = 50;
 const TINTA = rgb(0.17, 0.13, 0.19);
 const GRIS = rgb(0.42, 0.38, 0.44);
-const CIRUELA = rgb(0.416, 0.145, 0.275);
+const AZUL = rgb(0.059, 0.384, 0.996);
 const LINEA = rgb(0.87, 0.85, 0.88);
 
 /** Las fuentes estándar del PDF sólo tienen Latin-1: se cambian los signos que no existen allí para no romper el documento. */
@@ -50,10 +50,10 @@ export class Documento {
     this.pagina = this.pdf.addPage([A4.w, A4.h]);
     this.y = A4.h - M;
     const [nombre, ...resto] = this.encabezado;
-    if (nombre) this.pagina.drawText(nombre, { x: M, y: this.y, size: 11, font: this.fuerte, color: CIRUELA });
+    if (nombre) this.pagina.drawText(nombre, { x: M, y: this.y, size: 11, font: this.fuerte, color: AZUL });
     if (resto.length) this.pagina.drawText(this.partir(resto.join("  |  "), this.normal, 8, A4.w - 2 * M)[0] ?? "", { x: M, y: this.y - 12, size: 8, font: this.normal, color: GRIS });
     this.y -= 22;
-    this.pagina.drawLine({ start: { x: M, y: this.y }, end: { x: A4.w - M, y: this.y }, thickness: 1, color: CIRUELA });
+    this.pagina.drawLine({ start: { x: M, y: this.y }, end: { x: A4.w - M, y: this.y }, thickness: 1, color: AZUL });
     this.y -= 18;
   }
 
@@ -100,20 +100,39 @@ export class Documento {
   seccion(titulo: string) {
     this.espacio(46);
     this.y -= 12;
-    this.escribir(titulo, { tam: 12, fuerte: true, color: CIRUELA });
+    this.escribir(titulo, { tam: 12, fuerte: true, color: AZUL });
     this.y -= 2;
     return this;
   }
 
   dato(nombre: string, valor: string | null | undefined) {
     if (!valor) return this;
+    this.espacio(32); // el título no queda solo al final de la página
     this.escribir(nombre, { tam: 8.5, fuerte: true, color: GRIS });
     this.escribir(valor, { tam: 10 });
     this.y -= 4;
     return this;
   }
 
+  /** Datos cortos en tres columnas. Lo vacío se escribe «Sin dato»: en una historia no quedan espacios en blanco. */
+  ficha(datos: [string, string | null][]) {
+    const col = (A4.w - 2 * M) / 3;
+    for (let i = 0; i < datos.length; i += 3) {
+      const fila = datos.slice(i, i + 3).map(([k, v]) => ({ k: limpiar(k), v: this.partir(limpiar(v ?? "Sin dato"), this.normal, 9.5, col - 12) }));
+      const alto = 14 + Math.max(...fila.map((f) => f.v.length)) * 12.5 + 5;
+      this.espacio(alto);
+      fila.forEach((f, n) => {
+        const x = M + n * col;
+        this.pagina.drawText(f.k, { x, y: this.y - 10, size: 8, font: this.fuerte, color: GRIS });
+        f.v.forEach((l, j) => this.pagina.drawText(l, { x, y: this.y - 22 - j * 12.5, size: 9.5, font: this.normal, color: TINTA }));
+      });
+      this.y -= alto;
+    }
+    return this;
+  }
+
   nota(texto: string) {
+    this.espacio(24); // dos renglones juntos: una huella no se parte entre páginas
     return this.escribir(texto, { tam: 8, color: GRIS });
   }
 
@@ -172,6 +191,41 @@ export class Documento {
     return this;
   }
 
+  /** Dos fotos JPEG lado a lado (base64), con su rótulo. Si falta una, queda el recuadro con el aviso. */
+  async pareja(fotos: { rotulo: string; jpeg: string | null; vacio?: string }[]) {
+    const ancho = (A4.w - 2 * M - 16) / 2;
+    const alto = 230;
+    this.espacio(alto + 26);
+    const arriba = this.y - 6;
+    for (const [i, f] of fotos.entries()) {
+      const x = M + i * (ancho + 16);
+      const [rotulo] = this.partir(limpiar(f.rotulo), this.fuerte, 9, ancho);
+      this.pagina.drawText(rotulo ?? "", { x, y: arriba - 9, size: 9, font: this.fuerte, color: TINTA });
+      const caja = arriba - 16 - alto;
+      let img: PDFImage | null = null;
+      try {
+        img = f.jpeg ? await this.pdf.embedJpg(Buffer.from(f.jpeg, "base64")) : null;
+      } catch {
+        /* foto dañada: se deja el recuadro */
+      }
+      if (img) {
+        const e = Math.min(ancho / img.width, alto / img.height);
+        this.pagina.drawImage(img, { x, y: caja + alto - img.height * e, width: img.width * e, height: img.height * e });
+      } else {
+        this.pagina.drawRectangle({ x, y: caja, width: ancho, height: alto, borderColor: LINEA, borderWidth: 1 });
+        this.pagina.drawText(limpiar(f.jpeg ? "(foto no legible)" : (f.vacio ?? "Sin foto")), { x: x + 12, y: caja + alto / 2, size: 9, font: this.normal, color: GRIS });
+      }
+    }
+    this.y = arriba - 16 - alto - 8;
+    return this;
+  }
+
+  /** Empieza en hoja nueva. */
+  salto() {
+    this.nuevaPagina();
+    return this;
+  }
+
   async terminar(pie: string) {
     const paginas = this.pdf.getPages();
     paginas.forEach((p, i) => {
@@ -182,4 +236,11 @@ export class Documento {
     });
     return this.pdf.save();
   }
+}
+
+/** Une un PDF ya emitido con su anexo, sin tocar el contenido del primero. */
+export async function unirPdf(original: Uint8Array, anexo: Uint8Array) {
+  const [a, b] = await Promise.all([PDFDocument.load(original), PDFDocument.load(anexo)]);
+  for (const p of await a.copyPages(b, b.getPageIndices())) a.addPage(p);
+  return a.save();
 }

@@ -1,21 +1,12 @@
 import "server-only";
 import { connection } from "next/server";
-import { createHash } from "node:crypto";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { huellaConsentimiento } from "./huellas";
 
 const { plantillasConsentimiento, consentimientosFirmados, consentimientoRevocatorias, consentimientos, organizacion } = schema;
 
-type Documento = Pick<
-  typeof consentimientosFirmados.$inferSelect,
-  "pacienteId" | "titulo" | "version" | "texto" | "procedimiento" | "decision" | "firmanteNombre" | "firmanteDocumento" | "firmanteRelacion" | "parentesco" | "firma"
-> & { fecha: Date };
-
-/** Huella SHA-256 de todo lo que hace válido el documento. Si algo cambia por fuera del sistema, deja de coincidir. */
-export function huellaConsentimiento(d: Documento) {
-  const partes = [d.pacienteId, d.titulo, d.version, d.texto, d.procedimiento ?? "", d.decision, d.firmanteNombre, d.firmanteDocumento, d.firmanteRelacion, d.parentesco ?? "", d.firma, d.fecha.toISOString()];
-  return createHash("sha256").update(partes.join("|"), "utf8").digest("hex");
-}
+export { huellaConsentimiento };
 
 export async function getNombreClinica() {
   const [org] = await db.select({ nombre: organizacion.nombre }).from(organizacion).limit(1);

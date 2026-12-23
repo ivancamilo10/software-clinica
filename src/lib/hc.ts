@@ -104,7 +104,8 @@ export async function auditarLecturaDiferida(u: Quien, pacienteId: number, via: 
 export async function getHistoria(pacienteId: number) {
   // Consultas y enmiendas se piden a la vez (la base une por paciente, no por una lista de ids).
   const [filas, enms] = await Promise.all([getConsultasConIntegridad(pacienteId), getEnmiendasDePaciente(pacienteId)]);
-  return filas.map((f) => ({ ...f, enmiendas: enms.filter((x) => x.e.consultaId === f.c.id) }));
+  // Folio: número consecutivo dentro de la historia del paciente (Res. 1995 de 1999, art. 5 y 6). La lista viene de la más nueva a la más vieja.
+  return filas.map((f, i) => ({ ...f, folio: filas.length - i, enmiendas: enms.filter((x) => x.e.consultaId === f.c.id) }));
 }
 
 function getEnmiendasDePaciente(pacienteId: number) {

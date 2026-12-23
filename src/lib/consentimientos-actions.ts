@@ -12,6 +12,8 @@ import { agenteActual, auditar, ipActual } from "./hc";
 import { crearSolicitud, enviarSolicitud, getSolicitudPorToken, pdfConsentimiento, reenviarConsentimiento } from "./solicitudes";
 import { getNombreClinica, getPlantilla, huellaConsentimiento } from "./consentimientos";
 import { renderizarTexto } from "./consentimiento-texto";
+import { puede } from "./permisos";
+import { claveZona } from "./zonas-foto";
 
 const { pacientes, plantillasConsentimiento, consentimientosFirmados, consentimientoRevocatorias, solicitudesConsentimiento } = schema;
 
@@ -220,11 +222,25 @@ export async function revocarConsentimiento(_: ActionState, fd: FormData): Promi
   redirect(`/pacientes/${c.pacienteId}/consentimiento/${d.consentimientoId}`);
 }
 
+/** Elige qué zonas muestra el anexo de antes y después de un procedimiento. No toca el documento firmado. */
+export async function elegirZonasConsentimiento(fd: FormData) {
+  const u = await requerir("consentimientos");
+  if (!puede(u.rol, "fotos")) throw new Error("Sin permiso");
+  const id = z.coerce.number().int().positive().parse(fd.get("consentimientoId"));
+  const zonas = z.array(z.string().max(120)).max(30).parse(fd.getAll("zona")).map(claveZona);
+  const [c] = await db.select({ pacienteId: consentimientosFirmados.pacienteId, tipo: consentimientosFirmados.tipo }).from(consentimientosFirmados).where(eq(consentimientosFirmados.id, id));
+  if (!c || c.tipo !== "procedimiento") return;
+  const datos = { zonas, elegidasPor: u.id, fecha: new Date() };
+  await db.insert(schema.consentimientoZonas).values({ consentimientoId: id, ...datos }).onConflictDoUpdate({ target: schema.consentimientoZonas.consentimientoId, set: datos });
+  await auditar(u, "consentimiento", { pacienteId: c.pacienteId, detalle: `Fotos del consentimiento n.º ${id}: ${zonas.join(", ") || "ninguna zona"}` });
+  revalidatePath(`/pacientes/${c.pacienteId}/consentimiento/${id}`);
+}
+
 /* ───────────── Administración de los textos ───────────── */
 
 const PlantillaSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
-  tipo: z.enum(["datos", "atencion", "procedimiento", "imagenes"], "elige el tipo"),
+  tipo: z.enum(["datos", "atencion", "procedimiento", "imagenes", "retiro"], "elige el tipo"),
   nombre: z.string().min(4, "nombre muy corto").max(120),
   texto: z.string().min(40, "el texto es muy corto").max(12000),
 });

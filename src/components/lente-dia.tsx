@@ -63,8 +63,8 @@ export function LenteDia({ citas, ahora, children }: { citas: Cita[]; ahora: Dat
           })}
           {enJornada && (
             <g style={{ "--angulo": `${angulo(min)}deg`, transform: `rotate(${angulo(min)}deg)`, transformOrigin: "200px 200px", animation: "aguja 0.9s var(--ease-suave)" } as React.CSSProperties}>
-              <line x1={C} y1={8} x2={C} y2={76} stroke="var(--color-oro)" strokeWidth={3} strokeLinecap="round" />
-              <circle cx={C} cy={76} r={4.5} fill="var(--color-oro)" />
+              <line x1={C} y1={8} x2={C} y2={76} stroke="var(--color-acento)" strokeWidth={3} strokeLinecap="round" />
+              <circle cx={C} cy={76} r={4.5} fill="var(--color-acento)" />
             </g>
           )}
         </svg>
@@ -78,7 +78,7 @@ export function LenteDia({ citas, ahora, children }: { citas: Cita[]; ahora: Dat
         ))}
         {enJornada && (
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-[3px] w-4 rounded-full bg-oro" /> Ahora, {horaHHMM(ahora)}
+            <span className="h-[3px] w-4 rounded-full bg-acento" /> Ahora, {horaHHMM(ahora)}
           </span>
         )}
       </figcaption>

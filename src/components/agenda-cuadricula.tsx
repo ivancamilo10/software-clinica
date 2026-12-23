@@ -56,7 +56,7 @@ export function AgendaCuadricula({ turnos, columnas, ahora }: { ahora?: number; 
               {marcas.map((m, i) => (
                 <div key={m} className={`absolute inset-x-0 border-t ${m % 60 === 0 ? "border-line" : "border-line/50"}`} style={{ top: i * PX_POR_15 }} />
               ))}
-              {ahora !== undefined && ahora > desde && ahora < hasta && <div className="absolute inset-x-0 z-10 border-t-2 border-oro" style={{ top: ((ahora - desde) / 15) * PX_POR_15 }} aria-hidden />}
+              {ahora !== undefined && ahora > desde && ahora < hasta && <div className="absolute inset-x-0 z-10 border-t-2 border-acento" style={{ top: ((ahora - desde) / 15) * PX_POR_15 }} aria-hidden />}
               {mins
                 .filter((m) => m.t.columnaId === c.id)
                 .map(({ t, ini }) => {

@@ -410,6 +410,14 @@ Las terapias (fisioterapia, kinesiología, fonoaudiología, psicología) se vend
 
 ---
 
+### 8.14 Quién ve el dinero, informe mensual y ayuda
+
+- **Ingresos sólo para la administración** (`verIngresos` en `src/lib/permisos.ts`). Recepción y asesoras registran pagos y ven los cobros de hoy, pero no totales, meses anteriores, cierres ni descargas de dinero. Médico, contador y auditor tampoco ven los totales de la clínica.
+- **Informe mensual** (`/informe-mensual`). Correo de la doctora, día de envío y botón «Enviar ahora». Lo envía la tarea de `/api/recordatorios`, una sola vez por mes. Lleva totales, nunca datos de pacientes.
+- **Gráficos** con Recharts (licencia MIT), en el inicio de la administración y en Indicadores.
+- **Ayuda y soporte** (`/ayuda`). Preguntas frecuentes según el perfil, la guía de cada pantalla, pedidos de ayuda con respuesta y el WhatsApp de soporte.
+- **Historia de ejemplo**: `npm run db:ejemplo` crea la paciente ficticia `EJEMPLO-001`. Nunca en la base real: lo firmado no se puede borrar.
+
 ## 9. Hoja de ruta: construcción paso a paso
 
 > La hoja de ruta completa, comparada módulo por módulo con el sistema del video, está en [MODULOS.md](MODULOS.md). La tabla de abajo es la versión corta.

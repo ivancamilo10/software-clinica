@@ -28,7 +28,7 @@ services:
 
   preparar:
     <<: *app
-    command: sh -c "npm run db:migrate && npm run db:init"
+    command: sh -c "npm run db:migrate && npm run db:init && npm run db:ejemplo"
     environment: { <<: *entorno, SEED_PASSWORD: PruebaLocal2026 }
     depends_on: { db: { condition: service_healthy } }
 

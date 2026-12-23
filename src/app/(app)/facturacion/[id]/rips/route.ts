@@ -1,4 +1,4 @@
-/** Descarga el RIPS (JSON, Resolución 2275 de 2023) de una factura. */
+/** Descarga el RIPS (JSON, estructura de la Resolución 2275 de 2023; la 948 de 2026 la reemplazó: validar antes de radicar) de una factura. */
 import { requerir } from "@/lib/auth";
 import { auditar } from "@/lib/hc";
 import { ripsDeFactura } from "@/lib/facturacion";

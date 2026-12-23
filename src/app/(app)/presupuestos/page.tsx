@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
+import { puede } from "@/lib/permisos";
 import { ESTADOS_PRESUPUESTO, listPresupuestos } from "@/lib/presupuestos";
 import { Empty, LinkButton, PageHeader } from "@/components/ui";
 import { fmtFecha, fmtMoneda, hoyISO } from "@/lib/fechas";
@@ -8,7 +9,8 @@ import { fmtFecha, fmtMoneda, hoyISO } from "@/lib/fechas";
 export const metadata: Metadata = { title: "Presupuestos" };
 
 export default async function PresupuestosPage({ searchParams }: PageProps<"/presupuestos">) {
-  await requerir("presupuestos");
+  const u = await requerir("presupuestos");
+  const verIngresos = puede(u.rol, "verIngresos");
   const sp = await searchParams;
   const estado = typeof sp.estado === "string" && sp.estado in ESTADOS_PRESUPUESTO ? sp.estado : undefined;
   const lista = await listPresupuestos({ estado });
@@ -34,14 +36,14 @@ export default async function PresupuestosPage({ searchParams }: PageProps<"/pre
         ))}
         {pendientes.length > 0 && (
           <span className="ml-auto text-xs text-muted">
-            {pendientes.length} aceptados con saldo · por cobrar <b className="text-ink">{fmtMoneda(porCobrar)}</b>
+            {pendientes.length} aceptados con saldo{verIngresos && <>, por cobrar <b className="text-ink">{fmtMoneda(porCobrar)}</b></>}
           </span>
         )}
       </div>
 
-      <p className="text-xs text-muted">
+      {verIngresos && <p className="text-xs text-muted">
         <a href={`/exportar/presupuestos?mes=${hoyISO().slice(0, 7)}`} className="font-semibold text-brand hover:underline">Descargar presupuestos del mes (Excel)</a>
-      </p>
+      </p>}
 
       <div className="card p-2">
         {lista.length === 0 && <Empty>No hay presupuestos.</Empty>}

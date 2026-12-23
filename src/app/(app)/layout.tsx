@@ -63,7 +63,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-canvas px-4 sm:gap-4 py-3 sm:px-8 lg:px-10 print:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-card px-4 sm:gap-4 py-3 sm:px-8 lg:px-10 print:hidden">
           <Link href="/" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-[var(--shadow-soft)] sm:hidden" aria-label="Inicio">
             <Image src="/monograma.png" alt="" width={160} height={137} className="h-auto w-full" />
           </Link>

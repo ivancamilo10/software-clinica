@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import { TableroAdmin } from "@/components/tablero-admin";
 import { Check, DoorOpen, UserPlus, CalendarPlus } from "@/components/iconos";
 import { getPanel } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
@@ -15,7 +17,7 @@ import { fmtDiaISO, fmtHora, fmtMoneda } from "@/lib/fechas";
 export default async function PanelPage() {
   const u = await requerir("panel");
   const sede = await requerirSede();
-  const verCaja = puede(u.rol, "caja");
+  const verCaja = puede(u.rol, "verIngresos");
   const soloMios = u.rol === "medico" && !!u.profesionalId;
   const d = await getPanel(sede.id, { profesionalId: soloMios ? (u.profesionalId ?? undefined) : undefined, conCaja: verCaja });
 
@@ -73,19 +75,25 @@ export default async function PanelPage() {
             <p className="text-sm text-muted">{d.turnosHoy.length ? "No queda nadie por atender hoy." : "Hoy no hay citas."}</p>
           )}
         </LenteDia>
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-6 content-center">
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-6 content-center sm:gap-x-8">
           <Dato href="/agenda" k={soloMios ? "Mis citas de hoy" : "Citas de hoy"} v={d.turnosHoy.length} sub={`${atendidos} atendida${atendidos === 1 ? "" : "s"}, ${pendientes} por atender`} />
           <Dato k="En sala de espera" v={enSala.length} sub={enSala.length ? enSala.map((t) => t.paciente.split(" ")[0]).join(", ") : "nadie esperando"} />
           {verCaja ? (
             <Dato href="/caja" k="Cobrado este mes" v={fmtMoneda(d.cobradoMes)} sub={d.pendienteMes ? `${fmtMoneda(d.pendienteMes)} por cobrar` : "sin pendientes"} />
           ) : (
-            <Dato href="/pacientes" k="Pacientes" v={d.totalPacientes} sub="registrados" />
+            <Dato href={puede(u.rol, "pacientes") ? "/pacientes" : undefined} k="Pacientes" v={d.totalPacientes} sub="registrados" />
           )}
           <Dato k="Asistencia en 30 días" v={`${d.tasaAsistencia} %`} sub={`${100 - d.tasaAsistencia} % no llegó`} />
           {esperan > 0 && <Dato href="/chat?estado=espera" k="Esperan en WhatsApp" v={esperan} sub="piden hablar con una persona" />}
           {alertas > 0 && <Dato href="/supervision" k="Alertas de calidad" v={alertas} sub="sin atender" />}
         </dl>
       </section>
+
+      {verCaja && (
+        <Suspense fallback={<div className="esqueleto h-96" />}>
+          <TableroAdmin sedeId={sede.id} />
+        </Suspense>
+      )}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
@@ -151,7 +159,7 @@ function Dato({ k, v, sub, href }: { k: string; v: React.ReactNode; sub: string;
     <div>
       <dt className="label">{href ? <Link href={href} className="hover:text-brand hover:underline">{k}</Link> : k}</dt>
       <dd>
-        <span className="con-remate block text-[32px] font-semibold leading-tight tabular-nums">{v}</span>
+        <span className="con-remate block text-2xl font-semibold leading-tight sm:text-[32px] tabular-nums">{v}</span>
         <span className="text-sm text-muted">{sub}</span>
       </dd>
     </div>

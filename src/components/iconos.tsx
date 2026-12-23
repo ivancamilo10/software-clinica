@@ -168,6 +168,8 @@ export const Lock = icono(akarLockOn);
 export const LockOpen = icono(akarLockOff);
 export const LogOut = icono(akarSignOut);
 export const Mail = icono(akarEnvelope);
+// Dibujo propio en la misma cuadrícula: Akar no trae salvavidas.
+export const LifeBuoy = icono(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" /><path d="M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4" /></>);
 export const MapPin = icono(akarLocation);
 export const MessageCircle = icono(akarChatBubble);
 export const Mic = icono(akarMicrophone);

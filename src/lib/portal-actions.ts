@@ -24,7 +24,7 @@ const ReservaSchema = z.object({
   sedeId: z.coerce.number().int().positive(),
   profesionalId: z.coerce.number().int().positive(),
   inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "elige un horario"),
-  tipoDocumento: z.enum(["CC", "TI", "CE", "PA", "RC"]),
+  tipoDocumento: z.enum(["CC", "TI", "CE", "PA", "RC", "PT"]),
   documento: z.string().trim().regex(/^[A-Za-z0-9-]{4,30}$/, "documento inválido"),
   fechaNacimiento: z.iso.date("escribe tu fecha de nacimiento"),
   nombres: z.string().trim().min(2, "escribe tus nombres").max(80),

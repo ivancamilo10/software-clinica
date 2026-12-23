@@ -143,7 +143,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                 {unir(d.franjas).map(([a, b]) => (
                   <div key={a} className="absolute inset-x-0 rounded-lg bg-white ring-1 ring-inset ring-brand/20" style={{ top: y(a), height: y(b) - y(a) }} />
                 ))}
-                {d.fecha === hoy && <div className="absolute inset-x-0 z-20 border-t-2 border-oro" style={{ top: y(aMinutos(horaHHMM(new Date()))) }} aria-hidden />}
+                {d.fecha === hoy && <div className="absolute inset-x-0 z-20 border-t-2 border-acento" style={{ top: y(aMinutos(horaHHMM(new Date()))) }} aria-hidden />}
                 {/* Día bloqueado */}
                 {cerrado && (
                   <div className="absolute inset-0 z-10 grid place-items-center rounded-xl bg-[repeating-linear-gradient(135deg,rgb(244_63_94/0.08)_0_8px,transparent_8px_16px)] p-2 text-center text-[11px] font-semibold text-rose-700">
@@ -156,7 +156,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                   </p>
                 ))}
                 {parciales.map(({ b }) => (
-                  <div key={b.id} title={b.motivo} className="absolute inset-x-0 z-10 overflow-hidden bg-[repeating-linear-gradient(135deg,rgb(42_31_48/0.12)_0_6px,transparent_6px_12px)] px-1.5 text-[11px] text-muted" style={{ top: y(aMinutos(b.horaDesde!)), height: y(aMinutos(b.horaHasta ?? "23:59")) - y(aMinutos(b.horaDesde!)) }}>
+                  <div key={b.id} title={b.motivo} className="absolute inset-x-0 z-10 overflow-hidden bg-[repeating-linear-gradient(135deg,rgb(15_23_42/0.12)_0_6px,transparent_6px_12px)] px-1.5 text-[11px] text-muted" style={{ top: y(aMinutos(b.horaDesde!)), height: y(aMinutos(b.horaHasta ?? "23:59")) - y(aMinutos(b.horaDesde!)) }}>
                     {b.motivo}
                   </div>
                 ))}

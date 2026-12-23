@@ -154,7 +154,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
             </article>
           ))}
           <p className="text-xs text-muted">
-            Ciruela: horario en esta sede. Blanco: en otra sede. Clic en un bloque para quitarlo. Un horario nuevo reemplaza al que se cruce; si hay citas agendadas, no se puede cambiar.
+            Azul: horario en esta sede. Blanco: en otra sede. Clic en un bloque para quitarlo. Un horario nuevo reemplaza al que se cruce; si hay citas agendadas, no se puede cambiar.
           </p>
         </section>
 

@@ -72,6 +72,7 @@ El paso a paso está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). En resumen:
 |---|---|
 | `npm run db:migrate` | Aplica las migraciones |
 | `npm run db:seed` | Datos de demostración (se niega a correr en una base real) |
+| `npm run db:ejemplo` | Historia clínica de ejemplo, con fotos ilustradas (sólo bases de prueba) |
 | `npm run db:init` | Producción: administrador, festivos y datos de la consulta |
 | `npm run cie10:importar archivo.csv` | Carga el catálogo CIE-10 completo. Viene con 108 códigos frecuentes |
 | `npm run usuario` | Crea o restablece un usuario desde la consola |

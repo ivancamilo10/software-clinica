@@ -52,21 +52,22 @@ export function MapaCorporal({ conteo, nombre, inicial = "" }: { conteo: Record<
 
   return (
     <div>
-      {nombre && <input type="hidden" name={nombre} value={sel} />}
       <div className="flex flex-wrap justify-center gap-6">
         {vista("frente")}
         {vista("espalda")}
       </div>
-      {elegible && (
-        <p className="mt-2 text-center text-sm">
-          {sel ? (
-            <>
-              Zona elegida: <b>{ZONAS.find((z) => z.k === sel)?.l}</b>
-            </>
-          ) : (
-            <span className="text-muted">Toca una zona del cuerpo.</span>
-          )}
-        </p>
+      {nombre && (
+        <label className="mt-3 block">
+          <span className="label">Zona del cuerpo: toca el mapa o elige de la lista</span>
+          <select name={nombre} value={sel} onChange={(e) => setSel(e.target.value)} className="input mt-1">
+            <option value="">Elige la zona</option>
+            {ZONAS.map((z) => (
+              <option key={z.k} value={z.k}>
+                {z.l}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
     </div>
   );

@@ -22,6 +22,17 @@ export const ZONAS: Zona[] = [
   { k: "pierna_izq", l: "Pierna izquierda", vista: "ambas", cx: 118, cy: 335, rx: 12, ry: 34 },
   { k: "pie_der", l: "Pie derecho", vista: "ambas", cx: 80, cy: 395, rx: 12, ry: 12 },
   { k: "pie_izq", l: "Pie izquierdo", vista: "ambas", cx: 120, cy: 395, rx: 12, ry: 12 },
+  // Zonas pequeñas: van al final para quedar encima de las grandes.
+  { k: "boca", l: "Labios y boca", vista: "frente", cx: 100, cy: 44, rx: 8, ry: 4 },
+  { k: "oreja_der", l: "Oreja derecha", vista: "frente", cx: 76, cy: 32, rx: 4, ry: 8 },
+  { k: "oreja_izq", l: "Oreja izquierda", vista: "frente", cx: 124, cy: 32, rx: 4, ry: 8 },
+  { k: "axila_der", l: "Axila derecha", vista: "frente", cx: 72, cy: 98, rx: 6, ry: 9 },
+  { k: "axila_izq", l: "Axila izquierda", vista: "frente", cx: 128, cy: 98, rx: 6, ry: 9 },
+  { k: "genital", l: "Zona genital e ingle", vista: "frente", cx: 100, cy: 206, rx: 16, ry: 14 },
+  { k: "unas_mano_der", l: "Uñas, mano derecha", vista: "ambas", cx: 38, cy: 249, rx: 9, ry: 5 },
+  { k: "unas_mano_izq", l: "Uñas, mano izquierda", vista: "ambas", cx: 162, cy: 249, rx: 9, ry: 5 },
+  { k: "unas_pie_der", l: "Uñas, pie derecho", vista: "frente", cx: 80, cy: 412, rx: 10, ry: 5 },
+  { k: "unas_pie_izq", l: "Uñas, pie izquierdo", vista: "frente", cx: 120, cy: 412, rx: 10, ry: 5 },
 ];
 
 export const nombreZona = (k: string) => ZONAS.find((z) => z.k === k)?.l ?? k;

@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { fmtFecha, fmtFechaHora } from "./fechas";
+import { fmtFecha, fmtFechaDocumento, fmtFechaHoraDocumento } from "./fechas";
 import { getHistoria } from "./hc";
 import { CAUSAS_EXTERNAS, etiqueta, FINALIDADES, TIPOS_DIAGNOSTICO } from "./hc-plantilla";
 import { getConsentimientosPaciente } from "./consentimientos";
@@ -11,6 +11,8 @@ import { getPaciente } from "./queries";
 import { agregarFotosPdf, consentimientoFotos, getFotosPaciente } from "./fotos";
 import { agregarAplicacionesPdf, getAplicaciones } from "./aplicaciones";
 import { paresAntesDespues } from "./zonas-foto";
+import { getDermatologia } from "./dermatologia";
+import { ESTADOS_LESION, nombreZona, TECNICAS_BIOPSIA } from "./dermatologia-zonas";
 
 const DOC_FHIR: Record<string, string> = Object.fromEntries(TIPOS_DOCUMENTO.map((t) => [t.v, t.l]));
 const CIE = "http://hl7.org/fhir/sid/icd-10";
@@ -76,7 +78,7 @@ export async function bundleFhir(pacienteId: number) {
           ...texto("11506-3", "Evolución", c.evolucion),
           ...texto("51848-0", "Análisis", c.analisis),
           ...texto("18776-5", "Plan", [c.tratamiento, c.recomendaciones, c.control].filter(Boolean).join("\n") || null),
-          ...h.enmiendas.flatMap((x) => texto("48767-8", `Nota aclaratoria del ${fmtFechaHora(x.e.fecha)}`, `${x.e.motivo}\n${x.e.texto}`)),
+          ...h.enmiendas.flatMap((x) => texto("48767-8", `Nota aclaratoria del ${fmtFechaHoraDocumento(x.e.fecha)}`, `${x.e.motivo}\n${x.e.texto}`)),
         ],
       },
     ];
@@ -113,22 +115,26 @@ export async function bundleFhir(pacienteId: number) {
 }
 
 /** Historia clínica completa en PDF, con cada evolución, sus notas aclaratorias, firmas y huellas. */
-export async function pdfHistoria(pacienteId: number, generadaPor: string, conFotos = false) {
-  const [data, [org], historia, consentimientos, aplicaciones] = await Promise.all([
+export async function pdfHistoria(pacienteId: number, generadaPor: string, conFotos = false, para = "") {
+  const [data, [org], historia, consentimientos, aplicaciones, derma] = await Promise.all([
     getPaciente(pacienteId),
     db.select().from(schema.organizacion).limit(1),
     getHistoria(pacienteId),
     getConsentimientosPaciente(pacienteId),
     getAplicaciones(pacienteId),
+    getDermatologia(pacienteId),
   ]);
   if (!data) return null;
   const p = data.paciente;
   const fotos = conFotos && (await consentimientoFotos(pacienteId)) ? paresAntesDespues(await getFotosPaciente(pacienteId)) : [];
   const d = await Documento.crear({
     titulo: "Historia clínica",
-    subtitulo: `Generada el ${fmtFechaHora(new Date())} por ${generadaPor}`,
+    subtitulo: `Copia generada el ${fmtFechaHoraDocumento(new Date())} por ${generadaPor}${para ? `. Para: ${para}` : ""}`,
+    logo: true,
+    identidad: [`${p.nombres} ${p.apellidos}`, `Historia clínica n.º ${p.documento}`, TIPOS_DOCUMENTO.find((t) => t.v === p.tipoDocumento)?.l ?? p.tipoDocumento],
     encabezado: [org?.nombre, org?.nit && `NIT ${org.nit}`, org?.codigoPrestador && `Prestador ${org.codigoPrestador}`, org?.direccion, org?.telefono],
   });
+  if (p.esPrueba) d.aviso("Documento de ejemplo: la persona y sus datos son ficticios.");
   d.seccion("Identificación del paciente").escribir(`${p.nombres} ${p.apellidos}`, { tam: 13, fuerte: true });
   d.ficha(identificacion(p, data.cobertura));
   if (p.alergias) {
@@ -138,8 +144,8 @@ export async function pdfHistoria(pacienteId: number, generadaPor: string, conFo
   d.dato("Antecedentes", p.antecedentes);
   for (const h of historia.toReversed()) {
     const { c } = h;
-    d.separador().seccion(`Folio ${h.folio}. ${c.motivo}`);
-    d.nota(`Atención del ${fmtFechaHora(c.fecha)}. ${h.especialidad}.`).dato("Acompañante", c.acompanante);
+    d.separador().seccion(`Folio ${h.folio}. ${h.especialidad}, ${fmtFechaHoraDocumento(c.fecha)}`);
+    d.dato("Motivo de consulta", c.motivo).dato("Acompañante", c.acompanante);
     if (!h.integra) d.aviso("ATENCIÓN: el contenido no coincide con su huella de firma.");
     d.dato("Enfermedad actual", c.enfermedadActual).dato("Anamnesis", c.anamnesis).dato("Antecedentes", c.antecedentes).dato("Revisión por sistemas", c.revisionSistemas);
     d.dato(
@@ -149,24 +155,55 @@ export async function pdfHistoria(pacienteId: number, generadaPor: string, conFo
     d.dato("Examen físico", c.examenFisico).dato("Evolución", c.evolucion).dato("Análisis", c.analisis);
     d.dato("Diagnóstico principal", c.diagnostico && `${c.codigoCie10 ? `${c.codigoCie10} ` : ""}${c.diagnostico}${c.tipoDiagnostico ? ` (${etiqueta(TIPOS_DIAGNOSTICO, c.tipoDiagnostico)?.toLowerCase()})` : ""}`).dato("Diagnósticos relacionados", c.diagnosticosRelacionados);
     d.dato("Finalidad y causa", [etiqueta(FINALIDADES, c.finalidad), etiqueta(CAUSAS_EXTERNAS, c.causaExterna)].filter(Boolean).join(" · "));
-    d.dato("Tratamiento e indicaciones", c.tratamiento).dato("Fórmula", c.receta).dato("Órdenes", c.ordenes).dato("Incapacidad", c.incapacidadDias ? `${c.incapacidadDias} días` : null).dato("Remisión", c.remision).dato("Recomendaciones", c.recomendaciones).dato("Control", c.control);
-    await d.imagen(c.autorFirma, 45);
-    d.nota(`Firmada por ${c.autorNombre ?? h.profesional}${(c.autorRegistro ?? h.registro) ? `, registro ${c.autorRegistro ?? h.registro}` : ""}, el ${fmtFechaHora(c.firmadaEn ?? c.fecha)}. Huella SHA-256: ${c.huella}`);
+    d.dato("Tratamiento e indicaciones", c.tratamiento).dato("Fórmula", c.receta).dato("Órdenes", c.ordenes).dato("Incapacidad", c.incapacidadDias ? `${c.incapacidadDias} días` : null).dato("Remisión", c.remision).dato("Recomendaciones", c.recomendaciones).junto(130).dato("Control", c.control);
+    const registro = c.autorRegistro ?? h.registro;
+    await d.firma({
+      imagen: c.autorFirma,
+      nombre: c.autorNombre ?? h.profesional,
+      detalle: `${h.especialidad}. Registro médico ${registro || "sin dato"}`,
+      fecha: `Firmada electrónicamente el ${fmtFechaHoraDocumento(c.firmadaEn ?? c.fecha)}`,
+    });
     for (const x of h.enmiendas) {
-      d.dato(`Nota aclaratoria del ${fmtFechaHora(x.e.fecha)}: ${x.e.motivo}`, x.e.texto);
-      d.nota(`Firmada por ${x.e.autorNombre ?? x.profesional}${x.e.autorRegistro ? `, registro ${x.e.autorRegistro}` : ""}. Huella: ${x.e.huella}`);
+      d.junto(70).dato(`Nota aclaratoria del ${fmtFechaHoraDocumento(x.e.fecha)}: ${x.e.motivo}`, x.e.texto);
+      d.nota(`Firmada por ${x.e.autorNombre ?? x.profesional}${x.e.autorRegistro ? `, registro ${x.e.autorRegistro}` : ""}.`);
     }
   }
   if (!historia.length) d.escribir("Sin evoluciones registradas.");
+  if (derma.lesiones.length || derma.biopsias.length) {
+    d.separador().seccion("Registro dermatológico");
+    for (const { l, seguimientos } of derma.lesiones.toReversed()) {
+      d.junto(80).escribir(`${l.tipo}. ${nombreZona(l.zona)}`, { tam: 10.5, fuerte: true }).dato("Descripción", l.descripcion).dato("Impresión diagnóstica", l.presuntivo);
+      d.dato("Estado", ESTADOS_LESION[l.estado as keyof typeof ESTADOS_LESION]);
+      if (seguimientos.length) d.tabla(["Fecha", "Tamaño", "Control", "Registró"], seguimientos.map(({ s, autor }) => [fmtFechaHoraDocumento(s.fecha), s.tamanoMm ? `${Number(s.tamanoMm)} mm` : "No medido", s.nota, autor ?? "Sin dato"]), [2.1, 1, 3.6, 1.8]);
+    }
+    if (derma.biopsias.length) {
+      d.junto(80).escribir("Biopsias", { tam: 10.5, fuerte: true });
+      d.tabla(
+        ["Tomada", "Sitio y técnica", "Laboratorio", "Resultado"],
+        derma.biopsias.toReversed().map((b) => [fmtFechaDocumento(b.tomadaEn), `${b.sitio}, ${TECNICAS_BIOPSIA[b.tecnica as keyof typeof TECNICAS_BIOPSIA]?.toLowerCase() ?? b.tecnica}`, b.laboratorio ?? "Sin dato", b.resultado ? `${b.resultado}${b.resultadoEn ? ` (${fmtFechaDocumento(b.resultadoEn)})` : ""}` : "Pendiente"]),
+        [1.7, 2, 1.6, 3.2],
+      );
+    }
+  }
   if (consentimientos.length) {
-    d.separador().seccion("Consentimientos");
-    for (const c of consentimientos) d.escribir(`${fmtFechaHora(c.fecha)} · ${c.titulo}${c.procedimiento ? ` (${c.procedimiento})` : ""} · ${c.revocadoEn ? "revocado" : c.decision === "acepta" ? "aceptado" : "no aceptado"} · firmó ${c.firmante}`, { tam: 9 });
+    const filas: string[][] = [];
+    for (const c of consentimientos.toReversed()) filas.push([fmtFechaHoraDocumento(c.fecha), `${c.titulo}${c.procedimiento ? ` (${c.procedimiento})` : ""}`, c.revocadoEn ? "Revocado" : c.decision === "acepta" ? "Aceptado" : "No aceptado", c.firmante]);
+    d.separador().seccion("Consentimientos informados").tabla(["Fecha", "Documento", "Decisión", "Firmó"], filas, [2.1, 3.6, 1, 1.8]);
   }
   await agregarAplicacionesPdf(d, aplicaciones);
   if (fotos.length) {
     d.salto().seccion("Registro fotográfico");
     await agregarFotosPdf(d, fotos);
   }
-  if (p.fechaRetencionMinima) d.nota(`Conservación mínima de esta historia: hasta el ${p.fechaRetencionMinima}.`);
-  return d.terminar(`Documento reservado (Ley 23 de 1981, Ley 1581 de 2012, Resolución 1995 de 1999). ${p.tipoDocumento} ${p.documento}`);
+  const firmados = historia.toReversed().flatMap((h) => [
+    [`Folio ${h.folio}`, h.c.huella ?? ""],
+    ...h.enmiendas.map((x) => [`Folio ${h.folio}, nota aclaratoria`, x.e.huella ?? ""]),
+  ]);
+  for (const f of aplicaciones.toReversed()) firmados.push([`Aplicación facial n.º ${f.a.id}`, f.a.huella]);
+  if (firmados.length) {
+    d.junto(110).seccion("Verificación de las firmas electrónicas").nota("Con este código se comprueba en el sistema que el contenido no cambió después de firmado.");
+    d.tabla(["Registro", "Código"], firmados, [1.4, 4]);
+  }
+  if (p.fechaRetencionMinima) d.nota(`Conservación mínima de esta historia: hasta el ${fmtFechaDocumento(new Date(`${p.fechaRetencionMinima}T12:00:00Z`))}.`);
+  return d.terminar(`Documento reservado (Ley 23 de 1981, Ley 1581 de 2012, Ley 2015 de 2020, Resolución 1995 de 1999).`);
 }

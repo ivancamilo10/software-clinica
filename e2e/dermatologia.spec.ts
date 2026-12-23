@@ -36,6 +36,18 @@ test.describe("ficha dermatológica", () => {
     await page.locator('textarea[name="resultado"]').fill("Nevo compuesto, sin atipia");
     await page.getByRole("button", { name: "Registrar resultado" }).click();
     await expect(page.getByText("Nevo compuesto, sin atipia")).toBeVisible();
+
+    // La piel es todo el cuerpo: también uñas, axilas o espalda, desde la lista o tocando el mapa.
+    await page.locator('main select[name="zona"]:visible').selectOption({ label: "Uñas, pie derecho" });
+    await page.locator('textarea[name="descripcion"]').fill("Engrosamiento de la primera uña");
+    await page.getByRole("button", { name: "Registrar lesión" }).click();
+    await expect(page.getByRole("heading", { name: /Uñas, pie derecho/ })).toBeVisible();
+
+    // Todo lo registrado sale en la historia completa.
+    await page.goto(`/pacientes/${pacienteId}/historia`);
+    const historia = page.locator("section:visible").filter({ hasText: "Registro dermatológico" });
+    for (const t of ["Mácula parda de bordes irregulares", "Engrosamiento de la primera uña", "Nevo compuesto, sin atipia"]) await expect(historia).toContainText(t);
+    expect((await page.request.get(`/pacientes/${pacienteId}/historia/pdf`)).status()).toBe(200);
   });
 
   test("recepción no abre la ficha dermatológica", async ({ page }) => {

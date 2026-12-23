@@ -61,7 +61,7 @@ test.describe("historia clínica", () => {
     await expect(page.getByRole("heading", { name: "Historia clínica", level: 1 })).toBeVisible();
     await expect(page.getByText("Identificación del paciente")).toBeVisible();
     await expect(page.getByText("Refiere cefalea matutina hace una semana.").filter({ visible: true })).toHaveCount(1);
-    await expect(page.getByRole("button", { name: /Imprimir o guardar PDF/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Imprimir", exact: true })).toBeVisible();
   });
 
   test("otro médico no ve la historia sin declarar emergencia", async ({ page }) => {

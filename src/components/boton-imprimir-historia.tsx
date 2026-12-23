@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Printer } from "@/components/iconos";
-import { registrarImpresionHC } from "@/lib/hc-actions";
 
-/** Imprimir la historia deja rastro en la auditoría antes de abrir el diálogo de impresión. */
+/** Imprimir abre el PDF de la historia, sin la dirección web que agrega el navegador. La ruta deja el rastro en la auditoría. */
 export function BotonImprimirHistoria({ pacienteId }: { pacienteId: number }) {
   const [destinatario, setDestinatario] = useState("");
-  const [pendiente, iniciar] = useTransition();
+  const pdf = `/pacientes/${pacienteId}/historia/pdf?para=${encodeURIComponent(destinatario)}`;
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
       <input
@@ -18,20 +17,10 @@ export function BotonImprimirHistoria({ pacienteId }: { pacienteId: number }) {
         placeholder="Copia para (paciente, juzgado…)"
         className="input w-64"
       />
-      <button
-        type="button"
-        className="btn-primary"
-        disabled={pendiente}
-        onClick={() =>
-          iniciar(async () => {
-            await registrarImpresionHC(pacienteId, destinatario);
-            window.print();
-          })
-        }
-      >
-        <Printer size={16} /> Imprimir o guardar PDF
-      </button>
-      <a href={`/pacientes/${pacienteId}/historia/pdf?para=${encodeURIComponent(destinatario)}`} className="btn-ghost">
+      <a href={`${pdf}&ver=1`} target="_blank" rel="noopener" className="btn-primary">
+        <Printer size={16} /> Imprimir
+      </a>
+      <a href={pdf} className="btn-ghost">
         Descargar PDF
       </a>
     </div>

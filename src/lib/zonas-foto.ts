@@ -1,5 +1,5 @@
 /** Zonas que se ofrecen con un toque al tomar fotos. Una foto «después» se compara con la «antes» de la misma zona. */
-export const ZONAS_FOTO = ["Rostro", "Frente", "Contorno de ojos", "Labios", "Mejillas", "Cuello", "Escote", "Manos", "Abdomen", "Espalda", "Piernas"];
+export const ZONAS_FOTO = ["Rostro", "Frente", "Contorno de ojos", "Labios", "Mejillas", "Cuero cabelludo", "Cuello", "Escote", "Axilas", "Brazos", "Manos", "Uñas", "Abdomen", "Espalda", "Glúteos", "Piernas", "Pies"];
 
 export type FotoClinica = { id: number; tipo: string; zona: string | null; fecha: string };
 

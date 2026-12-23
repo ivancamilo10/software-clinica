@@ -57,15 +57,6 @@ export async function crearEnmienda(_: ActionState, fd: FormData): Promise<Actio
   redirect(`/pacientes/${c.pacienteId}#consulta-${d.consultaId}`);
 }
 
-/** Deja en la bitácora cada impresión o descarga de la historia (copia para el paciente o una autoridad). */
-export async function registrarImpresionHC(pacienteId: number, destinatario: string) {
-  const u = await requerir("pacientes");
-  const id = z.coerce.number().int().positive().parse(pacienteId);
-  const para = z.string().trim().max(160).parse(destinatario);
-  if (!(await accesoHC(u, id)).ok) throw new Error("Sin permiso");
-  await auditar(u, "imprimir_hc", { pacienteId: id, detalle: `Imprimió la historia clínica${para ? ` para: ${para}` : ""}` });
-}
-
 /** Pasa la historia a archivo pasivo (o la reactiva). No borra nada: sólo sale de las listas de uso diario. */
 export async function archivarHistoria(fd: FormData) {
   const u = await requerir("configuracion");

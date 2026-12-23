@@ -4,7 +4,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { encolar } from "./cola";
 import { filas } from "./facturacion";
-import { fmtDiaISO, fmtFecha, fmtFechaHora, horaHHMM, hoyISO, sumarDias } from "./fechas";
+import { fmtDiaISO, fmtFecha, fmtFechaHora, fmtFechaHoraDocumento, horaHHMM, hoyISO, sumarDias } from "./fechas";
 import { huellaAplicacion } from "./huellas";
 import { enVistas, fmtCantidad, tipoDe, totales, type Contenido } from "./mapa-facial";
 import { modo } from "./modos";
@@ -106,7 +106,7 @@ export async function agregarAplicacionesPdf(d: Documento, lista: Aplicacion[]) 
   d.salto().seccion("Aplicaciones faciales");
   for (const f of lista.toReversed()) {
     const t = totales(f.contenido);
-    d.escribir(`Aplicación n.º ${f.a.id}, ${fmtFechaHora(f.a.fecha)}`, { tam: 11, fuerte: true });
+    d.escribir(`Aplicación n.º ${f.a.id}, ${fmtFechaHoraDocumento(f.a.fecha)}`, { tam: 11, fuerte: true });
     if (f.anulacion) d.aviso(`ANULADA el ${fmtFechaHora(f.anulacion.fecha)} por ${f.anulacion.autor}. Motivo: ${f.anulacion.motivo}`);
     if (!f.integra) d.aviso("ATENCIÓN: el contenido no coincide con su huella de firma.");
     await d.rostros(
@@ -124,6 +124,7 @@ export async function agregarAplicacionesPdf(d: Documento, lista: Aplicacion[]) 
     );
     d.escribir(`Total: ${t.map((g) => `${g.producto.nombre} ${fmtCantidad(g.total, g.producto.tipo)}`).join(", ")}`, { tam: 10, fuerte: true });
     d.dato("Nota", f.contenido.nota);
-    d.nota(`Firmada por ${f.a.autorNombre}, registro ${f.a.autorRegistro}, el ${fmtFechaHora(f.a.fecha)}. Huella SHA-256: ${f.a.huella}`).separador();
+    await d.firma({ nombre: f.a.autorNombre, detalle: `Registro médico ${f.a.autorRegistro}`, fecha: `Firmada electrónicamente el ${fmtFechaHoraDocumento(f.a.fecha)}` });
+    d.separador();
   }
 }

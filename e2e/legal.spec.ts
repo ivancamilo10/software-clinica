@@ -29,10 +29,12 @@ test("imprimir la historia deja rastro en la auditoría", async ({ browser }) =>
 
   const medico = await (await browser.newContext()).newPage();
   await ingresar(medico, "hragheb", `/pacientes/${pacienteId}/historia`);
-  await medico.evaluate(() => (window.print = () => void document.body.setAttribute("data-impreso", "1")));
   await medico.getByLabel("Copia para").fill("Juzgado de prueba");
-  await medico.getByRole("button", { name: /Imprimir/ }).click();
-  await expect(medico.locator("body")).toHaveAttribute("data-impreso", "1");
+  const imprimir = medico.getByRole("link", { name: "Imprimir", exact: true });
+  await expect(imprimir).toHaveAttribute("href", /para=Juzgado/);
+  const pdf = await medico.request.get((await imprimir.getAttribute("href"))!);
+  expect(pdf.headers()["content-disposition"]).toMatch(/^inline/);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
 
   const admin = await (await browser.newContext()).newPage();
   await ingresar(admin, "admin", "/auditoria");

@@ -13,9 +13,11 @@ export async function GET(req: Request, ctx: RouteContext<"/pacientes/[id]/histo
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó descargar la historia en PDF" });
     return new Response("No tienes acceso a esta historia clínica.", { status: 403 });
   }
-  const para = (new URL(req.url).searchParams.get("para") ?? "").trim().slice(0, 160);
-  const pdf = await pdfHistoria(pacienteId, u.nombre, puede(u.rol, "fotos"));
+  const q = new URL(req.url).searchParams;
+  const ver = q.has("ver"); // se abre en el visor para imprimir, en vez de descargarse
+  const para = (q.get("para") ?? "").trim().slice(0, 160);
+  const pdf = await pdfHistoria(pacienteId, u.nombre, puede(u.rol, "fotos"), para);
   if (!pdf) return new Response("Paciente no encontrado.", { status: 404 });
-  await auditar(u, "descargar_hc", { pacienteId, detalle: `Descargó la historia en PDF${para ? ` para: ${para}` : ""}` });
-  return new Response(new Uint8Array(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="historia-${pacienteId}.pdf"`, "Cache-Control": "private, no-store" } });
+  await auditar(u, ver ? "imprimir_hc" : "descargar_hc", { pacienteId, detalle: `${ver ? "Imprimió la historia clínica" : "Descargó la historia en PDF"}${para ? ` para: ${para}` : ""}` });
+  return new Response(new Uint8Array(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${ver ? "inline" : "attachment"}; filename="historia-${pacienteId}.pdf"`, "Cache-Control": "private, no-store" } });
 }

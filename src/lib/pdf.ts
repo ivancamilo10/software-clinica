@@ -1,4 +1,5 @@
 import "server-only";
+import { LOGO_PDF } from "./logo-pdf";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 
 const A4 = { w: 595.28, h: 841.89 };
@@ -30,14 +31,16 @@ export class Documento {
     private readonly normal: PDFFont,
     private readonly fuerte: PDFFont,
     private readonly encabezado: string[],
+    private readonly logo: PDFImage | null,
+    private readonly identidad: string[],
   ) {}
 
-  static async crear(o: { titulo: string; subtitulo?: string; encabezado: (string | null | undefined | false)[] }) {
+  static async crear(o: { titulo: string; subtitulo?: string; encabezado: (string | null | undefined | false)[]; logo?: boolean; /** Nombre y número que se repiten arriba en cada hoja. */ identidad?: string[] }) {
     const pdf = await PDFDocument.create();
     pdf.setTitle(limpiar(o.titulo));
     pdf.setLanguage("es-CO");
     pdf.setCreator("Software de la consulta");
-    const d = new Documento(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold), o.encabezado.filter((x): x is string => !!x).map(limpiar));
+    const d = new Documento(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold), o.encabezado.filter((x): x is string => !!x).map(limpiar), o.logo ? await pdf.embedPng(Buffer.from(LOGO_PDF, "base64")) : null, (o.identidad ?? []).map(limpiar));
     d.nuevaPagina();
     d.y -= 8;
     d.escribir(o.titulo, { tam: 17, fuerte: true });
@@ -50,11 +53,54 @@ export class Documento {
     this.pagina = this.pdf.addPage([A4.w, A4.h]);
     this.y = A4.h - M;
     const [nombre, ...resto] = this.encabezado;
+    if (this.logo || this.identidad.length) return this.membrete(nombre, resto);
     if (nombre) this.pagina.drawText(nombre, { x: M, y: this.y, size: 11, font: this.fuerte, color: AZUL });
     if (resto.length) this.pagina.drawText(this.partir(resto.join("  |  "), this.normal, 8, A4.w - 2 * M)[0] ?? "", { x: M, y: this.y - 12, size: 8, font: this.normal, color: GRIS });
     this.y -= 22;
     this.pagina.drawLine({ start: { x: M, y: this.y }, end: { x: A4.w - M, y: this.y }, thickness: 1, color: AZUL });
     this.y -= 18;
+  }
+
+  /** Encabezado con logo a la izquierda y la persona a la derecha, igual en todas las hojas. */
+  private membrete(nombre: string | undefined, resto: string[]) {
+    const alto = 44;
+    const arriba = A4.h - 34;
+    let x = M;
+    if (this.logo) {
+      const ancho = (this.logo.width / this.logo.height) * alto;
+      this.pagina.drawImage(this.logo, { x, y: arriba - alto, width: ancho, height: alto });
+      x += ancho + 12;
+    }
+    const anchoDer = 165;
+    const util = A4.w - M - x - (this.identidad.length ? anchoDer + 12 : 0);
+    if (nombre) this.pagina.drawText(this.partir(nombre, this.fuerte, 11, util)[0], { x, y: arriba - 12, size: 11, font: this.fuerte, color: TINTA });
+    this.partir(resto.join("  |  "), this.normal, 7.5, util).slice(0, 3).forEach((l, i) => this.pagina.drawText(l, { x, y: arriba - 23 - i * 9.5, size: 7.5, font: this.normal, color: GRIS }));
+    this.identidad.flatMap((t, i) => this.partir(t, i ? this.normal : this.fuerte, i ? 8 : 9, anchoDer).map((l) => ({ l, i }))).slice(0, 4).forEach(({ l, i }, n) => {
+      const f = i ? this.normal : this.fuerte;
+      const tam = i ? 8 : 9;
+      this.pagina.drawText(l, { x: A4.w - M - f.widthOfTextAtSize(l, tam), y: arriba - 12 - n * 10.5, size: tam, font: f, color: i ? GRIS : TINTA });
+    });
+    this.y = arriba - alto - 8;
+    this.pagina.drawLine({ start: { x: M, y: this.y }, end: { x: A4.w - M, y: this.y }, thickness: 1, color: AZUL });
+    this.y -= 16;
+  }
+
+  /** Reserva alto para que lo que sigue no se separe entre hojas. */
+  junto(alto: number) {
+    this.espacio(alto);
+    return this;
+  }
+
+  /** Firma de quien atendió: imagen (si la registró), renglón, nombre, registro y fecha. Nunca se parte entre hojas. */
+  async firma(o: { imagen?: string | null; nombre: string; detalle: string; fecha: string }) {
+    this.espacio(96);
+    this.y -= 6;
+    if (o.imagen) await this.imagen(o.imagen, 40);
+    else this.y -= 14;
+    this.y -= 4;
+    this.pagina.drawLine({ start: { x: M, y: this.y }, end: { x: M + 230, y: this.y }, thickness: 0.8, color: TINTA });
+    this.y -= 1;
+    return this.escribir(o.nombre, { tam: 10, fuerte: true }).escribir(o.detalle, { tam: 8.5 }).escribir(o.fecha, { tam: 8, color: GRIS });
   }
 
   private espacio(alto: number) {

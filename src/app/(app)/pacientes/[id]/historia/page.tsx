@@ -14,6 +14,8 @@ import { paresAntesDespues } from "@/lib/zonas-foto";
 import { FotosImpresas } from "@/components/fotos-impresas";
 import { AplicacionVista } from "@/components/aplicacion-vista";
 import { getAplicaciones } from "@/lib/aplicaciones";
+import { getDermatologia } from "@/lib/dermatologia";
+import { ESTADOS_LESION, nombreZona } from "@/lib/dermatologia-zonas";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { BotonImprimirHistoria } from "@/components/boton-imprimir-historia";
 import { getConsentimientosPaciente } from "@/lib/consentimientos";
@@ -29,7 +31,7 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
   const { id } = await params;
   const pacienteId = Number(id);
   const verFotos = puede(u.rol, "fotos");
-  const [data, acceso, historia, [org], consentimientos, fotos, aplicaciones] = await Promise.all([
+  const [data, acceso, historia, [org], consentimientos, fotos, aplicaciones, derma] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     getHistoria(pacienteId),
@@ -37,6 +39,7 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
     getConsentimientosPaciente(pacienteId),
     verFotos ? consentimientoFotos(pacienteId).then((c) => (c ? getFotosPaciente(pacienteId) : [])) : [],
     getAplicaciones(pacienteId),
+    getDermatologia(pacienteId),
   ]);
   if (!data) notFound();
   if (!acceso.ok) {
@@ -115,6 +118,34 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
           <ConsultaVista key={fila.c.id} fila={fila} />
         ))}
       </section>
+
+      {(derma.lesiones.length > 0 || derma.biopsias.length > 0) && (
+        <section className="space-y-3 text-[13px]">
+          <h2 className="text-sm font-bold uppercase tracking-wide">Registro dermatológico</h2>
+          {derma.lesiones.toReversed().map(({ l, seguimientos }) => (
+            <div key={l.id} className="break-inside-avoid">
+              <p className="font-semibold">
+                {l.tipo}. {nombreZona(l.zona)} ({ESTADOS_LESION[l.estado as keyof typeof ESTADOS_LESION].toLowerCase()})
+              </p>
+              <p>{l.descripcion}</p>
+              {l.presuntivo && <p>Impresión diagnóstica: {l.presuntivo}</p>}
+              <ul className="mt-1 text-muted">
+                {seguimientos.map(({ s, autor }) => (
+                  <li key={s.id}>
+                    {fmtFechaHora(s.fecha)}: {s.nota}
+                    {s.tamanoMm && ` (${Number(s.tamanoMm)} mm)`}. {autor}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {derma.biopsias.toReversed().map((b) => (
+            <p key={b.id}>
+              Biopsia de {b.sitio}, {fmtFecha(b.tomadaEn)}: {b.resultado ?? "pendiente de resultado"}
+            </p>
+          ))}
+        </section>
+      )}
 
       {pares.length > 0 && (
         <section className="space-y-4">

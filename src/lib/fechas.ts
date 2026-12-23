@@ -38,6 +38,12 @@ export const fmtFecha = (d: Date) =>
 export const fmtFechaLarga = (d: Date) =>
   new Intl.DateTimeFormat(LOCALE, { timeZone: APP_TIMEZONE, weekday: "short", day: "numeric", month: "short" }).format(d);
 
+/** Fecha de documento: «21 de octubre de 2026», sin abreviar. */
+export const fmtFechaDocumento = (d: Date) =>
+  new Intl.DateTimeFormat(LOCALE, { timeZone: APP_TIMEZONE, day: "numeric", month: "long", year: "numeric" }).format(d);
+
+export const fmtFechaHoraDocumento = (d: Date) => `${fmtFechaDocumento(d)}, ${fmtHora(d)}`;
+
 export const fmtFechaHora = (d: Date) => `${fmtFecha(d)} · ${fmtHora(d)}`;
 
 export function fmtDiaISO(ymd: string) {

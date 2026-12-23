@@ -419,6 +419,7 @@ Las terapias (fisioterapia, kinesiología, fonoaudiología, psicología) se vend
 - **Gráficos** con Recharts (licencia MIT), en el inicio de la administración y en Indicadores.
 - **Ayuda y soporte** (`/ayuda`). Preguntas frecuentes según el perfil, la guía de cada pantalla, pedidos de ayuda con respuesta y el WhatsApp de soporte.
 - **Pacientes que deben** (`/deudas`). Reúne cobros pendientes, atenciones sin cobrar y saldos de presupuestos aceptados. Admite abonos; lo recibido cuenta en el mes en que entra. El total sólo lo ve la administración.
+- **Práctica de fotos** (`/fotos/practica`). Misma cámara que la real; guarda en `fotos_practica`, que no pertenece a ningún paciente, cada quien ve sólo lo suyo y se borra a los 7 días o con un botón. «Usar mi celular» muestra un QR y el computador consulta cada 3 s si llegó la foto; también sirve con pacientes reales.
 - **Historia de ejemplo**: `npm run db:ejemplo` crea la paciente ficticia `EJEMPLO-001`. Nunca en la base real: lo firmado no se puede borrar.
 
 ## 9. Hoja de ruta: construcción paso a paso

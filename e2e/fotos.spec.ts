@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { chromium, devices, expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { documentoUnico, firmar, ingresar, registrarPaciente } from "./ayudas";
 
@@ -137,4 +137,62 @@ test.describe("fotos antes y después", () => {
     await ingresar(page, "auditor");
     expect((await page.request.get(url + "/con-fotos")).status()).toBe(403);
   });
+
+  test("la asesora entra desde el celular, abre la cámara y toma el antes y el después", async ({ baseURL }) => {
+    const cel = await chromium.launch({ executablePath: process.env.PW_CHROMIUM, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+    const page = await (await cel.newContext({ ...devices["Pixel 7"], baseURL, permissions: ["camera"], locale: "es-CO", timezoneId: "America/Bogota" })).newPage();
+    await ingresar(page, "asesora");
+    await page.getByRole("navigation", { name: "Principal" }).filter({ visible: true }).getByRole("link", { name: "Fotos" }).click();
+    await page.getByRole("textbox", { name: "Buscar paciente" }).fill("Fotogénica");
+    await page.getByRole("button", { name: /Fotogénica/ }).click();
+    for (const [n, tipo] of [[1, "antes"], [2, "después"]] as const) {
+      await page.getByRole("button", { name: "Espalda" }).click();
+      await expect(page.getByText(`Espalda, ${tipo}`, { exact: true }).first()).toBeVisible();
+      const tomar = page.getByRole("button", { name: "Tomar foto" });
+      await expect(tomar).toBeEnabled();
+      await expect(tomar).toBeInViewport({ ratio: 1 });
+      await tomar.click();
+      await expect(page.getByText(n === 1 ? "1 foto guardada en la ficha" : "2 fotos guardadas en la ficha")).toBeVisible();
+    }
+    await expect(page.getByRole("heading", { name: "Así cambió: Espalda" })).toBeVisible();
+    await page.getByRole("link", { name: "Ver sus fotos" }).click();
+    await expect(page.getByRole("heading", { name: "Espalda" })).toBeVisible();
+    await cel.close();
+  });
+});
+
+test("práctica: la foto del celular aparece sola en el computador, se compara, sale en el PDF y se borra", async ({ browser }) => {
+  const jpg = async (background: string) => ({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await sharp({ create: { width: 800, height: 600, channels: 3, background } }).jpeg().toBuffer() });
+  const contexto = await browser.newContext();
+  const pc = await contexto.newPage();
+  await ingresar(pc, "asesora", "/fotos");
+  await pc.getByRole("link", { name: "Practica con un paciente de ejemplo" }).click();
+  await expect(pc.getByRole("heading", { name: "Así se verá el resultado" })).toBeVisible();
+  await pc.getByRole("button", { name: "Usar mi celular" }).click();
+  await expect(pc.getByAltText(/Código QR/)).toBeVisible();
+
+  const otro = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const cel = await otro.newPage();
+  await ingresar(cel, "asesora", "/fotos/practica");
+  await cel.getByRole("button", { name: "Manos" }).click();
+  await cel.locator("input[data-galeria]").setInputFiles(await jpg("#b98"));
+  await expect(pc.getByRole("heading", { name: "Llegó desde el celular: Manos, antes" })).toBeVisible({ timeout: 20_000 });
+  await expect(cel.getByText("1 foto guardada en la ficha")).toBeVisible();
+  await cel.getByRole("button", { name: "Manos" }).click();
+  await cel.locator("input[data-galeria]").setInputFiles(await jpg("#eca"));
+  await expect(pc.getByRole("heading", { name: "Llegó desde el celular: Manos, después" })).toBeVisible({ timeout: 20_000 });
+  await expect(pc.getByRole("heading", { name: "Tu álbum de práctica" })).toBeVisible();
+  const pdf = await contexto.request.get("/api/fotos/practica/pdf");
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  // Nadie más las ve, y no pertenecen a ningún paciente
+  const src = await pc.getByAltText("Manos, antes").last().getAttribute("src");
+  const ajeno = await browser.newContext();
+  await ingresar(await ajeno.newPage(), "admin");
+  expect((await ajeno.request.get(src!)).status()).toBe(404);
+
+  await pc.getByRole("button", { name: "Borrar la práctica" }).click();
+  await expect(pc.getByRole("heading", { name: "Así se verá el resultado" })).toBeVisible();
+  expect((await contexto.request.get(src!)).status()).toBe(404);
+  for (const c of [contexto, otro, ajeno]) await c.close();
 });

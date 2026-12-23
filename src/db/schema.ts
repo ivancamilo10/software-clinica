@@ -1573,3 +1573,20 @@ export const solicitudesSoporte = pgTable(
   },
   (t) => [index("solicitudes_soporte_usuario_idx").on(t.usuarioId, t.creadaEn)],
 );
+
+/** Fotos de práctica (capacitación y presentaciones). Van aparte de las clínicas para poder borrarlas: no pertenecen a ningún paciente. */
+export const fotosPractica = pgTable(
+  "fotos_practica",
+  {
+    id: serial("id").primaryKey(),
+    usuarioId: integer("usuario_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    tipo: varchar("tipo", { length: 10 }).notNull(),
+    zona: varchar("zona", { length: 120 }),
+    datos: text("datos").notNull(),
+    miniatura: text("miniatura").notNull(),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("fotos_practica_usuario_idx").on(t.usuarioId, t.fecha)],
+);

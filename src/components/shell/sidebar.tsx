@@ -82,10 +82,14 @@ export function Sidebar({ rol, variant, ocultos = [], esperan = 0 }: { rol: Rol;
   const visibles = grupos.map((g) => ({ ...g, items: g.items.filter((i) => puede(rol, i.permiso) && !ocultos.includes(i.permiso)) })).filter((g) => g.items.length);
 
   if (variant === "bar") {
+    // En el celular se toman las fotos: van al lado de la agenda, sin tener que deslizar la barra.
+    const items: GrupoVisible["items"][number][] = visibles.flatMap((g) => g.items);
+    const fotos = items.findIndex((i) => i.href === "/fotos");
+    if (fotos > 2) items.splice(2, 0, ...items.splice(fotos, 1));
     // Móvil: barra inferior deslizable, con el nombre corto bajo cada icono.
     return (
       <nav aria-label="Principal" className="fixed inset-x-3 bottom-3 z-40 flex gap-1 overflow-x-auto rounded-xl bg-card/95 p-1.5 shadow-[var(--shadow-float)] backdrop-blur sm:hidden">
-        {visibles.flatMap((g) => g.items).map(({ href, label, icon: Icon }) => (
+        {items.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}

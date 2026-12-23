@@ -6,6 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { procesarPendientes } from "@/lib/recordatorios";
 import { procesarCola } from "@/lib/cola";
 import { informeAutomatico } from "@/lib/informe-mensual";
+import { limpiarPracticaVencida } from "@/lib/fotos-practica";
 import { enviarAnamnesisPendientes } from "@/lib/asistente";
 import { modo, proveedorWhatsapp } from "@/lib/modos";
 import { analizarConversaciones, resumenesAutomaticos } from "@/lib/calidad";
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
     cola: await tarea("cola", () => procesarCola({ limite: poco ? 10 : 50 })),
     cuestionarios: await tarea("cuestionarios", () => enviarAnamnesisPendientes()),
     informe: (await tarea("informe", () => informeAutomatico())) ?? "ok",
+    practica: await tarea("practica", () => limpiarPracticaVencida()),
     calidad: await tarea("calidad", () => analizarConversaciones()),
     resumenes: (await tarea("resumenes", () => resumenesAutomaticos())) ?? "ok",
   });

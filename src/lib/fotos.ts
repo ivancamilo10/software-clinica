@@ -15,8 +15,6 @@ export const TIPOS_FOTO = [
 
 export const nombreTipoFoto = (v: string) => TIPOS_FOTO.find((t) => t.v === v)?.l ?? v;
 
-export const MAX_FOTO_BYTES = 3_500_000;
-
 export { huellaFoto } from "./huellas";
 
 /** Último consentimiento fotográfico del paciente: sólo si fue aceptado (y no revocado después) se pueden tomar fotos. */

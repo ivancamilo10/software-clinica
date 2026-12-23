@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, Camera, CheckCircle2, ImagePlus, LoaderCircle, RefreshCw, Search, X } from "@/components/iconos";
 import { ComparadorFotos } from "@/components/comparador-fotos";
 import { buscarPacientes, type PacienteEncontrado } from "@/lib/buscar-actions";
@@ -58,7 +59,10 @@ async function prepararImagen(origen: CanvasImageSource, ancho: number, alto: nu
 /** La última foto «antes» de esa zona: sirve de guía para repetir el encuadre. */
 const fotoGuia = (fotos: FotoClinica[], zona: string) => fotos.find((f) => f.tipo === "antes" && claveZona(f.zona) === claveZona(zona)) ?? null;
 
-export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: PacienteEncontrado | null; datosIniciales: DatosFotos | null; deHoy: (PacienteEncontrado & { hora: string })[] }) {
+export function CamaraFotos({ inicial, datosIniciales, deHoy, practica = false }: { inicial: PacienteEncontrado | null; datosIniciales: DatosFotos | null; deHoy: (PacienteEncontrado & { hora: string })[]; practica?: boolean }) {
+  // La práctica usa la misma cámara; sólo cambia dónde se guarda.
+  const api = practica ? "/api/fotos/practica" : "/api/fotos";
+  const router = useRouter();
   const video = useRef<HTMLVideoElement>(null);
   const visor = useRef<HTMLDivElement>(null);
   const flujo = useRef<MediaStream | null>(null);
@@ -82,6 +86,9 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
   const [tomas, setTomas] = useState<Toma[]>([]);
   const enEspera = useRef(new Map<string, { toma: Toma; reloj: ReturnType<typeof setTimeout> }>());
   const pacienteActual = useRef(inicial?.id ?? 0);
+  const conocidas = useRef(new Set((datosIniciales?.fotos ?? []).map((f) => f.id)));
+  const [celular, setCelular] = useState(false);
+  const [llegada, setLlegada] = useState<FotoClinica | null>(null);
 
   /* ───────────── Subida ───────────── */
 
@@ -101,14 +108,16 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
       fd.set("foto", t.foto, "foto.jpg");
       fd.set("miniatura", t.miniatura, "mini.jpg");
       try {
-        const r = await fetch("/api/fotos", { method: "POST", body: fd });
+        const r = await fetch(api, { method: "POST", body: fd });
         const j = (await r.json().catch(() => ({}))) as { ok?: boolean; id?: number; error?: string };
+        if (r.ok && j.id) conocidas.current.add(j.id);
         cambiar(t.clave, r.ok && j.ok ? { estado: "lista", id: j.id } : { estado: "error", error: j.error ?? "No se pudo subir la foto." });
+        if (practica && r.ok) router.refresh(); // actualiza el álbum
       } catch {
         cambiar(t.clave, { estado: "error", sinRed: true, error: "Sin internet. Sube sola cuando vuelva la conexión." });
       }
     },
-    [cambiar],
+    [cambiar, api, practica, router],
   );
 
   const agregar = (imagen: { foto: Blob; miniatura: Blob; url: string }) => {
@@ -151,6 +160,37 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
       window.removeEventListener("online", conRed);
     };
   }, [tomas, subir]);
+
+  // Con «Usar mi celular» abierto, el computador pregunta cada tres segundos si llegó una foto nueva.
+  const idPaciente = paciente?.id;
+  useEffect(() => {
+    if (!celular || !idPaciente) return;
+    let vigente = true;
+    const mirar = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await fetch(practica ? api : `${api}?paciente=${idPaciente}`, { cache: "no-store" });
+        if (!r.ok) return;
+        const d = (await r.json()) as DatosFotos;
+        if (!vigente) return;
+        const nueva = d.fotos.find((f) => !conocidas.current.has(f.id));
+        d.fotos.forEach((f) => conocidas.current.add(f.id));
+        setDatos(d);
+        if (nueva) {
+          setLlegada(nueva);
+          if (practica) router.refresh();
+        }
+      } catch {
+        /* sin red: se intenta en la próxima vuelta */
+      }
+    };
+    void mirar();
+    const reloj = setInterval(() => void mirar(), 3_000);
+    return () => {
+      vigente = false;
+      clearInterval(reloj);
+    };
+  }, [celular, idPaciente, api, practica, router]);
 
   /* ───────────── Cámara ───────────── */
 
@@ -205,12 +245,16 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
     // Si ya hay un «antes» de esa zona, lo que sigue es el «después».
     setTipo(z && fotoGuia(fotos, z) ? "despues" : "antes");
     if (z && camara === "apagada") void encender(frontal);
+    // En el celular la cámara queda debajo de las zonas: se lleva a la vista.
+    if (z && window.innerWidth < 1024) requestAnimationFrame(() => visor.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
   };
 
   const elegirPaciente = async (p: PacienteEncontrado) => {
     pacienteActual.current = p.id;
     setPaciente(p);
     setDatos(null);
+    setLlegada(null);
+    setCelular(false);
     setOpciones([]);
     setTexto("");
     setZona("");
@@ -218,7 +262,9 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
     setAviso(null);
     try {
       const d = await datosFotos(p.id);
-      if (pacienteActual.current === p.id) setDatos(d);
+      if (pacienteActual.current !== p.id) return;
+      conocidas.current = new Set(d.fotos.map((f) => f.id));
+      setDatos(d);
     } catch {
       if (pacienteActual.current !== p.id) return;
       setPaciente(null);
@@ -256,6 +302,7 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
   const listo = !!paciente && !!datos?.autorizado && !!zona.trim();
   const recien = suyas.find((t) => t.tipo === "despues" && fotoGuia(fotos, t.zona));
   const guiaReciente = recien && fotoGuia(fotos, recien.zona);
+  const guiaLlegada = llegada?.tipo === "despues" ? fotoGuia(fotos, llegada.zona ?? "") : null;
 
   /* ───────────── Paso 1: el paciente ───────────── */
 
@@ -299,17 +346,56 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
           </span>
         </p>
         <div className="flex flex-wrap gap-2">
-          {!!(datos?.fotos.length || suyas.length) && (
+          {datos?.autorizado && (
+            <button type="button" onClick={() => setCelular(!celular)} aria-expanded={celular} className="btn-ghost hidden lg:inline-flex">
+              <Camera size={16} /> Usar mi celular
+            </button>
+          )}
+          {!practica && !!(datos?.fotos.length || suyas.length) && (
             <Link href={`/pacientes/${paciente.id}/fotos`} className="btn-ghost">
               Ver sus fotos
             </Link>
           )}
-          <button type="button" onClick={soltarPaciente} className="btn-ghost">
-            <X size={16} /> Otro paciente
-          </button>
+          {!practica && (
+            <button type="button" onClick={soltarPaciente} className="btn-ghost">
+              <X size={16} /> Otro paciente
+            </button>
+          )}
         </div>
       </div>
       <Tira tomas={deOtros} conPaciente onDeshacer={deshacer} onReintentar={subir} />
+      {celular && (
+        <section className="card grid items-center gap-6 p-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+          <CodigoCelular ruta={practica ? "/fotos/practica" : `/fotos?paciente=${paciente.id}`} />
+          <div className="space-y-3" role="status">
+            {llegada ? (
+              <>
+                <h2 className="section-title">
+                  Llegó desde el celular: {llegada.zona}, {nombreTipo(llegada.tipo as Tipo).toLowerCase()}
+                </h2>
+                {guiaLlegada ? (
+                  <ComparadorFotos key={llegada.id} zona={llegada.zona ?? ""} antes={[{ src: `${api}/${guiaLlegada.id}`, etiqueta: guiaLlegada.fecha }]} despues={[{ src: `${api}/${llegada.id}`, etiqueta: "Ahora" }]} />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- foto protegida por sesión
+                  <img src={`${api}/${llegada.id}`} alt={`${llegada.zona ?? "Foto"}, recién tomada`} className="max-h-[60dvh] rounded-xl object-contain" />
+                )}
+              </>
+            ) : (
+              <>
+                <h2 className="section-title">Toma la foto con tu celular y mírala aquí</h2>
+                <ol className="list-decimal space-y-1.5 pl-5">
+                  <li>Abre la cámara del celular y apunta al código.</li>
+                  <li>Entra con tu usuario, si te lo pide.</li>
+                  <li>Toca la zona y toma la foto. Aparece sola en esta pantalla.</li>
+                </ol>
+                <p className="flex items-center gap-2 text-sm text-muted">
+                  <LoaderCircle size={16} className="animate-spin" /> Esperando la foto…
+                </p>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       {!datos ? (
         <p className="flex items-center gap-2 text-muted">
@@ -367,11 +453,11 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
           </section>
 
           <section className="space-y-3">
-            <div ref={visor} className="relative aspect-[3/4] max-h-[70dvh] w-full overflow-hidden rounded-2xl bg-ink sm:aspect-[4/3]">
+            <div ref={visor} className="relative aspect-[3/4] max-h-[62dvh] w-full scroll-mt-4 lg:max-h-[70dvh] overflow-hidden rounded-2xl bg-ink sm:aspect-[4/3]">
               <video ref={video} playsInline muted className={`size-full object-cover ${frontal ? "-scale-x-100" : ""} ${camara === "lista" ? "" : "invisible"}`} />
               {guia && conGuia && camara === "lista" && (
                 // eslint-disable-next-line @next/next/no-img-element -- foto protegida por sesión
-                <img src={`/api/fotos/${guia.id}`} alt="Guía: foto de antes" className={`pointer-events-none absolute inset-0 size-full object-cover opacity-35 ${frontal ? "-scale-x-100" : ""}`} />
+                <img src={`${api}/${guia.id}`} alt="Guía: foto de antes" className={`pointer-events-none absolute inset-0 size-full object-cover opacity-35 ${frontal ? "-scale-x-100" : ""}`} />
               )}
               {disparos > 0 && <span key={disparos} aria-hidden className="destello pointer-events-none absolute inset-0 bg-white" />}
               {camara !== "lista" && (
@@ -431,11 +517,32 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: Pacie
                 <h2 className="section-title">Así cambió: {recien.zona}</h2>
                 <p className="text-sm text-muted">Arrastra la línea para mostrárselo al paciente.</p>
               </div>
-              <ComparadorFotos key={recien.clave} zona={recien.zona} antes={[{ src: `/api/fotos/${guiaReciente.id}`, etiqueta: guiaReciente.fecha }]} despues={[{ src: recien.url, etiqueta: "Ahora" }]} />
+              <ComparadorFotos key={recien.clave} zona={recien.zona} antes={[{ src: `${api}/${guiaReciente.id}`, etiqueta: guiaReciente.fecha }]} despues={[{ src: recien.url, etiqueta: "Ahora" }]} />
             </section>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Código QR con la dirección de esta misma pantalla. No lleva claves: el celular entra con su propio usuario. */
+function CodigoCelular({ ruta }: { ruta: string }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    let vigente = true;
+    void import("qrcode").then(async (q) => {
+      const u = await q.toDataURL(new URL(ruta, window.location.origin).href, { width: 440, margin: 1, color: { dark: "#0F172A" } });
+      if (vigente) setSrc(u);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [ruta]);
+  return (
+    <div className="size-55 rounded-xl border border-line bg-white p-2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- generado en el navegador */}
+      {src && <img src={src} alt="Código QR para abrir la cámara en el celular" className="size-full" />}
     </div>
   );
 }

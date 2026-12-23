@@ -225,6 +225,13 @@
       "when": 1798039772492,
       "tag": "0031_soporte",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798043178097,
+      "tag": "0032_fotos_practica",
+      "breakpoints": true
     }
   ]
 }

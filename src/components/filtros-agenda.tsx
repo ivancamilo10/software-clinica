@@ -18,7 +18,7 @@ export const qsFiltros = (f: Filtro) => `${f.profesionalId ? `&profesional=${f.p
 export async function FiltrosAgenda({ base, oculto, sedeId, filtro }: { base: string; oculto: Record<string, string>; sedeId: number; filtro: Filtro }) {
   const [pros, servicios, salas] = await Promise.all([listProfesionales({ soloActivos: true, sedeId }), serviciosConSalas(), listSalas(sedeId)]);
   return (
-    <form action={base} className="mb-5 flex flex-wrap items-center gap-2" aria-label="Filtros">
+    <form action={base} className="mb-5 flex items-center gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap" aria-label="Filtros">
       {Object.entries(oculto).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}

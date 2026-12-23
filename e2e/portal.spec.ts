@@ -43,6 +43,6 @@ test.describe("portal de reservas (público)", () => {
 
   test("un código de cita inventado no muestra datos", async ({ page }) => {
     await page.goto(`/reservar/turno/${"0".repeat(32)}`);
-    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No encontramos esa página" })).toBeVisible();
   });
 });

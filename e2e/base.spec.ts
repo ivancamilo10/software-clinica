@@ -106,7 +106,7 @@ test("una factura aceptada no cambia y una cita no se factura dos veces", async 
   await expect(q("delete from facturas_electronicas where id = $1", [f.id])).rejects.toThrow(/no se borra/);
 });
 
-test("las tablas nuevas no quedan abiertas en la API de Supabase", async () => {
-  const abiertas = await q("select tablename from pg_tables where schemaname = 'public' and not rowsecurity and tablename in ('documentos', 'borradores_ia', 'facturas_electronicas', 'solicitudes_consentimiento', 'configuracion', 'wa_eventos', 'anamnesis_previas')");
+test("ninguna tabla queda abierta en la API de Supabase", async () => {
+  const abiertas = await q("select tablename from pg_tables where schemaname = 'public' and not rowsecurity");
   expect(abiertas).toEqual([]);
 });

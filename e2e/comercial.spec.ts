@@ -57,7 +57,7 @@ test.describe("presupuestos, inventario y encuestas", () => {
   });
   test("encuesta: un enlace inventado no existe y los reportes exigen sesión", async ({ page, request }) => {
     await page.goto("/encuesta/00000000000000000000000000000000");
-    await expect(page.getByText(/could not be found|no se encontr/i).first()).toBeVisible();
+    await expect(page.getByText(/No encontramos esa página/).first()).toBeVisible();
     expect((await request.get("/exportar/presupuestos", { maxRedirects: 0 })).status()).toBeGreaterThanOrEqual(300);
   });
 

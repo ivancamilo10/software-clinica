@@ -183,6 +183,13 @@
       "when": 1797992111551,
       "tag": "0025_plataforma_integral",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798032945483,
+      "tag": "0026_seguridad_base",
+      "breakpoints": true
     }
   ]
 }

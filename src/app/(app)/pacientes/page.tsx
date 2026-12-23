@@ -46,8 +46,8 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
         </div>
         {lista.length === 0 && <Empty>No se encontraron pacientes{q && ` para "${q}"`}.</Empty>}
         {lista.map((p) => (
-          <div key={p.id} className="fila xl:grid-cols-[2fr_1fr_0.6fr_1fr_1fr_auto]">
-            <Link href={`/pacientes/${p.id}`} className="flex min-w-0 items-center gap-3 hover:text-brand">
+          <div key={p.id} className="fila max-xl:flex max-xl:flex-wrap max-xl:items-center max-xl:gap-x-4 max-xl:gap-y-1.5 xl:grid-cols-[2fr_1fr_0.6fr_1fr_1fr_auto]">
+            <Link href={`/pacientes/${p.id}`} className="flex min-w-0 items-center gap-3 hover:text-brand max-xl:w-full">
               <Avatar name={p.nombre} size="sm" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{p.nombre}</span>
@@ -60,7 +60,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
             <span className="text-sm">{edad(p.fechaNacimiento) ?? "—"} años</span>
             <span className="text-sm">{p.cobertura ?? "Particular"}</span>
             <span className="text-sm text-muted">{p.ultimaVisita ? fmtFecha(new Date(p.ultimaVisita)) : "Sin visitas"}</span>
-            <span className="flex w-[190px] items-center justify-end gap-2">
+            <span className="flex items-center gap-2 max-xl:w-full xl:w-[190px] xl:justify-end">
               {edita && (
                 <>
                   <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">

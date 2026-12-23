@@ -47,7 +47,7 @@ test.describe("pacientes", () => {
     await page.getByRole("button", { name: "Eliminar" }).click();
     await expect(page).toHaveURL(/\/pacientes$/);
     await page.goto(`/pacientes/${libre}`);
-    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No encontramos esa página" })).toBeVisible();
 
     // Con un turno: se bloquea
     const conTurno = await registrarPaciente(page, { nombres: "Protegido", apellidos: "Con Turno", documento: documentoUnico() });

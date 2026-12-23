@@ -4,7 +4,7 @@
 export function SelectAuto({ name, etiqueta, valor, opciones }: { name: string; etiqueta: string; valor: string; opciones: [string, string][] }) {
   return (
     <>
-      <select key={valor} name={name} aria-label={etiqueta} defaultValue={valor} onChange={(e) => e.currentTarget.form?.requestSubmit()} className="input h-10 w-auto max-w-64">
+      <select key={valor} name={name} aria-label={etiqueta} defaultValue={valor} onChange={(e) => e.currentTarget.form?.requestSubmit()} className="input h-10 w-auto max-w-64 shrink-0">
         {opciones.map(([v, l]) => (
           <option key={v} value={v}>
             {l}

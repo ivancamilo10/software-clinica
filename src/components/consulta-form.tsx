@@ -410,7 +410,7 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           </label>
         )}
 
-        <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-lg bg-card p-3 shadow-[var(--shadow-float)] sm:bottom-4">
+        <div className="sticky bottom-[84px] z-20 flex items-center justify-between gap-3 rounded-lg bg-card p-3 shadow-[var(--shadow-float)] sm:bottom-4">
           <p className="hidden items-center gap-2 pl-2 text-xs font-medium text-muted md:flex">
             <ClipboardCheck size={15} className="shrink-0 text-brand" />
             <span>

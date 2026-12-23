@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, History, Landmark, Lock, LockOpen, ShieldCheck, TrendingDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, History, Landmark, Lock, LockOpen, ShieldCheck, TrendingDown } from "@/components/iconos";
 import { getCajaAbierta, getEgresosMes, resumenCaja } from "@/lib/caja";
 import { abrirCaja, anularEgreso, registrarEgreso } from "@/lib/caja-actions";
 import { CATEGORIAS_EGRESO } from "@/lib/arqueo";
@@ -65,11 +65,11 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
           action={
             <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
               <Link href={`/caja?mes=${mover(mes, -1)}`} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Mes anterior">
-                <ArrowLeft size={15} strokeWidth={1.6} />
+                <ArrowLeft size={15} />
               </Link>
               <span className="min-w-36 text-center text-sm font-medium first-letter:uppercase">{nombreMes}</span>
               <Link href={`/caja?mes=${mover(mes, 1)}`} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Mes siguiente">
-                <ArrowRight size={15} strokeWidth={1.6} />
+                <ArrowRight size={15} />
               </Link>
             </div>
           }
@@ -210,7 +210,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
               return (
                 <div key={m.id} className="fila grid-cols-[auto_1fr_auto] md:grid-cols-[auto_1.5fr_1fr_auto_auto]">
                   <span className="icon-tile size-9">
-                    <Icon size={16} strokeWidth={1.6} />
+                    <Icon size={16} />
                   </span>
                   <span className="min-w-0">
                     <Link href={`/pacientes/${m.pacienteId}`} className="block truncate text-sm font-semibold hover:text-brand">
@@ -251,7 +251,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
             {gastos.lista.map(({ e, cajaCerrada }) => (
               <div key={e.id} className={`fila grid-cols-[auto_1fr_auto] md:grid-cols-[auto_1.5fr_1fr_auto_auto] ${e.anulado ? "opacity-50" : ""}`}>
                 <span className="icon-tile size-9">
-                  <TrendingDown size={16} strokeWidth={1.6} />
+                  <TrendingDown size={16} />
                 </span>
                 <span className="min-w-0">
                   <span className={`block truncate text-sm font-semibold ${e.anulado ? "line-through" : ""}`}>{e.concepto}</span>

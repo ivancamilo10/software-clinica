@@ -1,4 +1,4 @@
-import { AlertTriangle, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ShieldCheck } from "@/components/iconos";
 import { fmtFechaHora } from "@/lib/fechas";
 import { CAUSAS_EXTERNAS, etiqueta, FINALIDADES, imc, TIPOS_DIAGNOSTICO } from "@/lib/hc-plantilla";
 import type { getHistoria } from "@/lib/hc";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Eraser } from "lucide-react";
+import { Eraser } from "@/components/iconos";
 
 /**
  * Cuadro para firmar con el dedo, el lápiz táctil o el ratón. Guarda la firma como imagen PNG

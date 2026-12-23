@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Stethoscope } from "lucide-react";
+import { Stethoscope } from "@/components/iconos";
 import { cambiarEstadoTurno } from "@/lib/actions";
 import type { EstadoTurno } from "@/db/schema";
 

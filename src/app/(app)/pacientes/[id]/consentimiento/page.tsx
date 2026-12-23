@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { FileSignature } from "lucide-react";
+import { FileSignature } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { getPaciente, getTurno } from "@/lib/queries";
 import { serviciosConSalas } from "@/lib/salas";

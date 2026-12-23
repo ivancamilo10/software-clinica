@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { forbidden, notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { accesoHC, auditar, auditarLecturaDiferida } from "@/lib/hc";
 import { getPaciente } from "@/lib/queries";

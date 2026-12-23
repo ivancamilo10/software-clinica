@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { AUDITORIA_POR_PAGINA, getAuditoria } from "@/lib/hc";
 import { schema } from "@/db";

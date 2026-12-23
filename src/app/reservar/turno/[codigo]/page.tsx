@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { CalendarCheck2, CalendarX2, MapPin, Stethoscope } from "lucide-react";
+import { CalendarCheck2, CalendarX2, MapPin, Stethoscope } from "@/components/iconos";
 import { getTurnoPorCodigo, HORAS_MINIMAS } from "@/lib/portal";
 import { cancelarReserva, confirmarReserva } from "@/lib/portal-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";

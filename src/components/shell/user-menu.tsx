@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, UserRound } from "@/components/iconos";
 import { cerrarSesion } from "@/lib/auth-actions";
 import { ROL_LABEL, type Rol } from "@/lib/permisos";
 
@@ -27,11 +27,11 @@ export function UserMenu({ nombre, rol }: { nombre: string; rol: Rol }) {
           {nombre} · {ROL_LABEL[rol]}
         </p>
         <Link href="/cuenta" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink/80 transition hover:bg-well hover:text-brand">
-          <UserRound size={15} strokeWidth={1.6} /> Editar perfil
+          <UserRound size={15} /> Editar perfil
         </Link>
         <form action={cerrarSesion}>
           <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink/80 transition hover:bg-rose-50 hover:text-danger">
-            <LogOut size={15} strokeWidth={1.6} /> Cerrar sesión
+            <LogOut size={15} /> Cerrar sesión
           </button>
         </form>
       </div>

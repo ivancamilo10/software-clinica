@@ -1,4 +1,4 @@
-import { Bot, FileText, UserRound } from "lucide-react";
+import { Bot, FileText, UserRound } from "@/components/iconos";
 import type { getConversacion } from "@/lib/whatsapp";
 import { fmtFechaHora } from "@/lib/fechas";
 

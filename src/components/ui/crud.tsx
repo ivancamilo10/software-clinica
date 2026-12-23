@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "@/components/iconos";
 import type { ActionState } from "@/lib/action-state";
 
 /**
@@ -12,7 +12,7 @@ export function Editar({ children, titulo, ancho = "w-80", etiqueta = "Editar" }
   return (
     <details className="relative">
       <summary className="btn-accion list-none [&::-webkit-details-marker]:hidden" title={titulo}>
-        <Pencil size={13} strokeWidth={1.8} /> {etiqueta}
+        <Pencil size={13} /> {etiqueta}
       </summary>
       <div className={`absolute right-0 z-30 mt-2 ${ancho} max-w-[calc(100vw-2rem)] rounded-xl bg-card p-4 text-left shadow-[var(--shadow-float)]`}>
         <p className="mb-3 text-sm font-semibold">{titulo}</p>
@@ -51,7 +51,7 @@ export function Eliminar({
     >
       <input type="hidden" name="id" value={id} />
       <button className="btn-accion hover:!text-danger" disabled={pending} title={`Eliminar ${nombre}`}>
-        <Trash2 size={13} strokeWidth={1.8} /> {pending ? "Eliminando…" : "Eliminar"}
+        <Trash2 size={13} /> {pending ? "Eliminando…" : "Eliminar"}
       </button>
       {state.error && (
         <p role="alert" className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-danger shadow-[var(--shadow-soft)]">

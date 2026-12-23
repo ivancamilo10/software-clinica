@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, ChevronDown } from "lucide-react";
+import { Building2, ChevronDown } from "@/components/iconos";
 import { cambiarSede } from "@/lib/org-actions";
 
 type Sede = { id: number; nombre: string };
@@ -14,7 +14,7 @@ export function SedeSelector({ sedes, actual }: { sedes: Sede[]; actual: Sede })
   const base = "flex h-10 items-center gap-2 rounded-xl bg-card pl-2 pr-3 text-sm font-semibold  shadow-[var(--shadow-soft)] transition hover:shadow-[var(--shadow-hover)]";
   const icono = (
     <span className="grid size-7 place-items-center rounded-md bg-brand-50 text-brand ">
-      <Building2 size={14} strokeWidth={1.8} />
+      <Building2 size={14} />
     </span>
   );
 

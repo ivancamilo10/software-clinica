@@ -2,7 +2,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/iconos";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, DoorOpen, UserPlus, CalendarPlus } from "lucide-react";
+import { Check, DoorOpen, UserPlus, CalendarPlus } from "@/components/iconos";
 import { getPanel } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
@@ -39,12 +39,12 @@ export default async function PanelPage() {
         <div className="flex flex-wrap gap-2">
           {puede(u.rol, "editarPaciente") && (
             <Link href="/pacientes/nuevo" className="btn-ghost">
-              <UserPlus size={15} strokeWidth={1.7} /> Nuevo paciente
+              <UserPlus size={15} /> Nuevo paciente
             </Link>
           )}
           {puede(u.rol, "agendar") && (
             <Link href="/agenda/nuevo" className="btn-primary">
-              <CalendarPlus size={16} strokeWidth={1.7} /> Nuevo turno
+              <CalendarPlus size={16} /> Nuevo turno
             </Link>
           )}
         </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { CalendarOff, DoorClosed, Clock, PartyPopper, Plane, Trash2, Warehouse } from "lucide-react";
+import { CalendarOff, DoorClosed, Clock, PartyPopper, Plane, Trash2, Warehouse } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { listSalas } from "@/lib/salas";
@@ -154,7 +154,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
             </article>
           ))}
           <p className="text-xs text-muted">
-            Azul: horario en esta sede. Blanco: en otra sede. Clic en un bloque para quitarlo. Un horario nuevo reemplaza al que se cruce; si hay citas agendadas, no se puede cambiar.
+            Ciruela: horario en esta sede. Blanco: en otra sede. Clic en un bloque para quitarlo. Un horario nuevo reemplaza al que se cruce; si hay citas agendadas, no se puede cambiar.
           </p>
         </section>
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, Search, Send, X } from "lucide-react";
+import { Camera, CheckCircle2, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, Search, Send, X } from "@/components/iconos";
 import { buscarPacientes, type PacienteEncontrado } from "@/lib/buscar-actions";
 
 type Tipo = "antes" | "despues" | "otra";

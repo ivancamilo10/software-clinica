@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, FileSignature, MessageCircle, NotebookPen, Receipt, Stethoscope } from "lucide-react";
+import { CalendarDays, FileSignature, MessageCircle, NotebookPen, Receipt, Stethoscope } from "@/components/iconos";
 import { fmtFechaHora } from "@/lib/fechas";
 import type { Suceso } from "@/lib/linea-tiempo";
 
@@ -14,7 +14,7 @@ export function LineaTiempo({ sucesos }: { sucesos: Suceso[] }) {
         return (
           <li key={i} className="relative flex gap-3">
             <span className="z-10 grid size-8 shrink-0 place-items-center rounded-full bg-brand-50 text-brand">
-              <Icono size={15} strokeWidth={1.8} />
+              <Icono size={15} />
             </span>
             <div className="min-w-0 pt-0.5">
               <p className="text-sm font-semibold">{s.href ? <Link href={s.href} className="hover:text-brand hover:underline">{s.titulo}</Link> : s.titulo}</p>

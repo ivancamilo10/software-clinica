@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/iconos";
 import type { EstadoTurno } from "@/db/schema";
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
@@ -118,7 +118,7 @@ export function CornerLink({ href, label }: { href: string; label: string }) {
       aria-label={label}
       className="grid size-7 place-items-center rounded-lg bg-brand text-white  transition hover:bg-brand-600 active:scale-95"
     >
-      <ArrowUpRight size={14} strokeWidth={2} />
+      <ArrowUpRight size={14} />
     </Link>
   );
 }

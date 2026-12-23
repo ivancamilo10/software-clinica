@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, CalendarOff, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarOff, Search } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { getTurno, listProfesionales } from "@/lib/queries";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, Mic, Square, Trash2, Upload } from "lucide-react";
+import { ClipboardList, Mic, Square, Trash2, Upload } from "@/components/iconos";
 
 export type EstadoIA = "sin_plan" | "lista" | "sin_clave" | "sin_autorizacion";
 

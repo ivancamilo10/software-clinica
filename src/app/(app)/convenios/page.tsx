@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { CalendarClock, Percent, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock, Percent, ShieldCheck, Users } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { listEspecialidades } from "@/lib/queries";
 import { getConvenios, getTarifario, repartir } from "@/lib/tarifas";

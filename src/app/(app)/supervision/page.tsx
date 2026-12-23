@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
 import { getSupervision } from "@/lib/calidad";

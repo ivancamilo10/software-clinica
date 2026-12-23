@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { getHonorariosMes, mesAnterior, rangoMes } from "@/lib/facturacion";
 import { actualizarPorcentaje, liquidarHonorario, pagarHonorario, reabrirHonorario } from "@/lib/facturacion-actions";
@@ -29,7 +29,7 @@ export default async function HonorariosPage({ searchParams }: PageProps<"/honor
         subtitle="Cada profesional cobra un porcentaje de lo facturado por sus atenciones (lo que pagó el paciente más lo que paga la EPS)."
         action={
           <a href={`/exportar/honorarios?mes=${mes}`} className="btn-primary">
-            Exportar (Excel) <Download size={16} strokeWidth={1.8} />
+            Exportar (Excel) <Download size={16} />
           </a>
         }
       />

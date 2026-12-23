@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { puede, ROL_LABEL, type Rol } from "@/lib/permisos";
 import { puestaEnMarcha } from "@/lib/puesta-en-marcha";

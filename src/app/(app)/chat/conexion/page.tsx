@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { conectarWhatsapp, desconectarWhatsapp, probarWhatsapp } from "@/lib/chat-actions";
 import { modo, proveedorWhatsapp, variablesFaltantes } from "@/lib/modos";

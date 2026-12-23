@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, CalendarClock, Check, DoorOpen, FileSignature, MessageCircle, Play, UserX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Check, DoorOpen, FileSignature, MessageCircle, Play, UserX, X } from "@/components/iconos";
 import { getAgenda, listProfesionales } from "@/lib/queries";
 import { AccionTurno, AtenderBtn, EstadoBtn } from "@/components/turno-botones";
 import { Avatar, Empty, ESTADOS, EstadoBadge, Fichas, LinkButton, PageHeader } from "@/components/ui";

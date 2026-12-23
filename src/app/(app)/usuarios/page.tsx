@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Building2, KeyRound } from "lucide-react";
+import { Building2, KeyRound } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { listProfesionales, listSedes, listUsuarios } from "@/lib/queries";
 import { actualizarSedesUsuario, alternarUsuario, crearUsuario, restablecerPassword } from "@/lib/usuarios-actions";
@@ -55,7 +55,7 @@ export default async function UsuariosPage() {
               {!veTodasLasSedes(u.rol) && (
                 <details className="relative">
                   <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-lg hover:bg-well [&::-webkit-details-marker]:hidden" title="Sedes">
-                    <Building2 size={15} strokeWidth={1.6} />
+                    <Building2 size={15} />
                   </summary>
                   <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl bg-card p-4 shadow-[var(--shadow-float)]">
                     <ActionForm action={actualizarSedesUsuario} className="space-y-3">
@@ -70,7 +70,7 @@ export default async function UsuariosPage() {
 
               <details className="relative">
                 <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-lg hover:bg-well [&::-webkit-details-marker]:hidden" title="Restablecer contraseña">
-                  <KeyRound size={15} strokeWidth={1.6} />
+                  <KeyRound size={15} />
                 </summary>
                 <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl bg-card p-4 shadow-[var(--shadow-float)]">
                   <ActionForm action={restablecerPassword} className="space-y-3">

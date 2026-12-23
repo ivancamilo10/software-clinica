@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { desc } from "drizzle-orm";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/iconos";
 import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
 import { getConfig } from "@/lib/configuracion";

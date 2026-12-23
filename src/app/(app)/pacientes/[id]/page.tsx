@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAlert, Stethoscope } from "lucide-react";
+import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAlert, Stethoscope } from "@/components/iconos";
 import { getPaciente, getPagosPaciente, getTurnosPaciente } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
@@ -115,12 +115,12 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           <div className="flex flex-wrap items-center gap-2">
             {puede(u.rol, "consultar") && verHistoria && (
               <Link href={`/pacientes/${p.id}/consulta`} className="btn-primary">
-                <Stethoscope size={16} strokeWidth={1.8} /> Nueva consulta
+                <Stethoscope size={16} /> Nueva consulta
               </Link>
             )}
             {verHistoria && (
               <Link href={`/pacientes/${p.id}/historia`} className="btn-accion" title="Documento completo de la historia clínica, listo para imprimir o guardar en PDF">
-                <Printer size={13} strokeWidth={1.8} /> Imprimir historia
+                <Printer size={13} /> Imprimir historia
               </Link>
             )}
             {verHistoria && (
@@ -131,7 +131,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             {puede(u.rol, "editarPaciente") && (
               <>
                 <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
-                  <Pencil size={13} strokeWidth={1.8} /> Editar
+                  <Pencil size={13} /> Editar
                 </Link>
                 <Eliminar action={eliminarPaciente} id={p.id} nombre={`${p.nombres} ${p.apellidos}`} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
               </>
@@ -400,7 +400,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             ))}
             {puede(u.rol, "agendar") && (
               <Link href={`/agenda/nuevo?paciente=${p.id}`} className="btn-primary mt-2 w-full">
-                Agendar turno <CalendarPlus size={16} strokeWidth={1.8} />
+                Agendar turno <CalendarPlus size={16} />
               </Link>
             )}
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { LoaderCircle, Search, UserRound, X } from "lucide-react";
+import { LoaderCircle, Search, UserRound, X } from "@/components/iconos";
 import { buscarPacientes, type PacienteEncontrado } from "@/lib/buscar-actions";
 
 /**
@@ -80,7 +80,7 @@ export function BuscadorPaciente({
       <div className="flex h-10 items-center gap-3 rounded-[10px] bg-brand-50 pl-2 pr-1 shadow-[inset_0_0_0_1px_rgb(11_99_246/0.25)]">
         <input type="hidden" name={name} value={elegido.id} />
         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-brand shadow-[var(--shadow-soft)]">
-          <UserRound size={14} strokeWidth={1.8} />
+          <UserRound size={14} />
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-sm font-semibold">{elegido.nombre}</span>
@@ -89,7 +89,7 @@ export function BuscadorPaciente({
           </span>
         </span>
         <button type="button" onClick={cambiar} className="btn-accion h-8 shrink-0" aria-label="Cambiar paciente">
-          <X size={13} strokeWidth={1.8} /> Cambiar
+          <X size={13} /> Cambiar
         </button>
       </div>
     );
@@ -100,7 +100,7 @@ export function BuscadorPaciente({
 
   return (
     <div ref={caja} className="relative">
-      <Search size={16} strokeWidth={1.8} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
+      <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
       <input
         ref={entrada}
         type="search"

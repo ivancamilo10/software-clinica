@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
+import { Download } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { edadCartera, getPorFacturar, listFacturas, numeroFactura } from "@/lib/facturacion";
 import { emitirFactura } from "@/lib/facturacion-actions";
@@ -26,7 +26,7 @@ export default async function FacturacionPage() {
         subtitle="Lo que deben las aseguradoras se agrupa en facturas, se radica en la EPS y se cobra. Cada atención se factura una sola vez."
         action={
           <a href={`/exportar/facturas?mes=${mes}`} className="btn-primary">
-            Facturas del mes (Excel) <Download size={16} strokeWidth={1.8} />
+            Facturas del mes (Excel) <Download size={16} />
           </a>
         }
       />

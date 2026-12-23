@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Check, Minus } from "lucide-react";
+import { Check, Minus } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { incluye, MODULOS, planActivo, PLANES, type Modulo, type Plan } from "@/lib/plan";
 import { fmtMoneda } from "@/lib/fechas";

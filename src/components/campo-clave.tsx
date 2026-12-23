@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "@/components/iconos";
 
 /** Campo de contraseña con botón para mostrarla u ocultarla. */
 export function CampoClave({ name = "password", autoComplete = "current-password" }: { name?: string; autoComplete?: string }) {
@@ -16,7 +16,7 @@ export function CampoClave({ name = "password", autoComplete = "current-password
         aria-pressed={visible}
         className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-xl text-muted transition hover:text-brand"
       >
-        {visible ? <EyeOff size={20} strokeWidth={1.6} /> : <Eye size={20} strokeWidth={1.6} />}
+        {visible ? <EyeOff size={20} /> : <Eye size={20} />}
       </button>
     </div>
   );

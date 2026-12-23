@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { portalAbierto } from "@/lib/portal";
 import type { Metadata } from "next";
-import { ExternalLink, Mail, MessageCircle, Send } from "lucide-react";
+import { ExternalLink, Mail, MessageCircle, Send } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { getPanelRecordatorios } from "@/lib/recordatorios";
 import { enviarPendientesAhora } from "@/lib/recordatorios-actions";
@@ -37,7 +37,7 @@ export default async function RecordatoriosPage() {
         action={
           <form action={enviarPendientesAhora}>
             <button className="btn-primary">
-              Enviar pendientes ahora <Send size={16} strokeWidth={1.8} />
+              Enviar pendientes ahora <Send size={16} />
             </button>
           </form>
         }
@@ -59,7 +59,7 @@ export default async function RecordatoriosPage() {
           <p className="text-sm text-muted">Compártelo en tu web, redes y WhatsApp Business. Las reservas llegan a la agenda marcadas como «Web».</p>
         </div>
         <Link href="/reservar" target="_blank" className="btn-primary">
-          Abrir portal <ExternalLink size={16} strokeWidth={1.8} />
+          Abrir portal <ExternalLink size={16} />
         </Link>
       </div>
       )}
@@ -124,7 +124,7 @@ export default async function RecordatoriosPage() {
               <details key={r.id} className="fila block">
                 <summary className="grid cursor-pointer list-none items-center gap-3 md:grid-cols-[auto_1.3fr_1fr_1fr_auto]">
                   <span className="icon-tile size-9">
-                    <Icon size={16} strokeWidth={1.6} />
+                    <Icon size={16} />
                   </span>
                   <span className="min-w-0">
                     <Link href={`/pacientes/${pacienteId}`} className="block truncate text-sm font-semibold hover:text-brand">

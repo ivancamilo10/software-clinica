@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "@/components/iconos";
 import { getSolicitudPorToken } from "@/lib/solicitudes";
 import { getNombreClinica } from "@/lib/consentimientos";
 import { ConsentimientoForm } from "@/components/consentimiento-form";

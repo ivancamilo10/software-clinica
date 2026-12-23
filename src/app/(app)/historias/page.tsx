@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { pacienteAccesible } from "@/lib/hc";
 import { schema } from "@/db";
-import { Search } from "lucide-react";
+import { Search } from "@/components/iconos";
 import { listConsultasRecientes } from "@/lib/queries";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { fmtFechaHora } from "@/lib/fechas";
@@ -22,7 +22,7 @@ export default async function HistoriasPage({ searchParams }: PageProps<"/histor
       <form className="mb-6 flex max-w-md items-center gap-2" role="search">
         <input name="q" defaultValue={q} placeholder="Ej. hipertensión, I10, García…" className="input" aria-label="Buscar en historias" />
         <button className="btn-circle" aria-label="Buscar">
-          <Search size={16} strokeWidth={1.6} />
+          <Search size={16} />
         </button>
       </form>
 

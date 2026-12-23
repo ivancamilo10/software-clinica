@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Search } from "lucide-react";
+import { LoaderCircle, Search } from "@/components/iconos";
 import { buscarPacientes, type PacienteEncontrado } from "@/lib/buscar-actions";
 
 /**
@@ -68,7 +68,7 @@ export function BusquedaRapida() {
   return (
     <div ref={caja} className="relative w-full max-w-md" role="search">
       <label className="flex h-10 items-center gap-2 rounded-xl bg-card pl-3.5 pr-3 shadow-[var(--shadow-soft)] transition focus-within:shadow-[var(--shadow-focus),var(--shadow-soft)]">
-        <Search size={15} strokeWidth={1.8} className="shrink-0 text-faint" aria-hidden />
+        <Search size={15} className="shrink-0 text-faint" aria-hidden />
         <span className="sr-only">Buscar paciente</span>
         <input
           ref={entrada}

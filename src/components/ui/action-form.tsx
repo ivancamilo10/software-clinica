@@ -2,7 +2,7 @@
 
 import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/components/iconos";
 import type { ActionState } from "@/lib/action-state";
 
 const Pendiente = createContext(false);

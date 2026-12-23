@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/components/iconos";
 import { Field } from "@/components/ui";
 import { fmtMoneda } from "@/lib/fechas";
 import { calcularFactura, digitoVerificacion, type LineaFactura } from "@/lib/fe-calculo";

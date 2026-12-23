@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { LoaderCircle, Send } from "lucide-react";
+import { LoaderCircle, Send } from "@/components/iconos";
 import { responderChat } from "@/lib/chat-actions";
 
 /** Caja de respuesta del chat: se vacía al enviar bien y conserva el texto si falla. Ctrl+Enter envía. */

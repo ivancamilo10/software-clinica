@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/iconos";
 import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";

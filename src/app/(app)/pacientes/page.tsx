@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
-import { Pencil, Search } from "lucide-react";
+import { Pencil, Search } from "@/components/iconos";
 import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
 import { puede } from "@/lib/permisos";
@@ -31,7 +31,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
       <form className="mb-6 flex max-w-md items-center gap-2" role="search">
         <input name="q" defaultValue={q} placeholder="Nombre, documento o celular…" className="input" aria-label="Buscar paciente" />
         <button className="btn-circle" aria-label="Buscar">
-          <Search size={16} strokeWidth={1.6} />
+          <Search size={16} />
         </button>
       </form>
 
@@ -64,7 +64,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
               {edita && (
                 <>
                   <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
-                    <Pencil size={13} strokeWidth={1.8} /> Editar
+                    <Pencil size={13} /> Editar
                   </Link>
                   <Eliminar action={eliminarPaciente} id={p.id} nombre={p.nombre} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
                 </>

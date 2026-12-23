@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { LoaderCircle, Send } from "lucide-react";
+import { LoaderCircle, Send } from "@/components/iconos";
 import { simularMensaje } from "@/lib/chat-actions";
 
 const EJEMPLOS = ["Hola", "Quiero agendar una cita", "¿Dónde están ubicados?", "¿Qué crema me aplico para esta mancha?", "Llevo horas esperando, pésima atención", "Se me hinchó la cara y no puedo respirar", "Quiero hablar con una asesora"];

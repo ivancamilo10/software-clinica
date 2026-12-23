@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { AlertTriangle, Sparkles } from "@/components/iconos";
 import type { ResumenHistorial } from "@/lib/resumen";
 import { fmtFecha } from "@/lib/fechas";
 import { Fototipo } from "@/components/fototipo";

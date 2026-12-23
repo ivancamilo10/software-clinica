@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { BookOpen, X } from "lucide-react";
+import { BookOpen, X } from "@/components/iconos";
 import { guiaDe } from "@/lib/guias";
 
 const CLAVE = "guias-vistas";
@@ -55,7 +55,7 @@ export function GuiaPantalla() {
   return (
     <div ref={caja} className="relative">
       <button type="button" onClick={alternar} aria-expanded={ver} className="relative inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-card px-3 text-sm font-semibold shadow-[var(--shadow-soft)] transition-colors hover:text-brand">
-        <BookOpen size={17} strokeWidth={1.7} />
+        <BookOpen size={17} />
         <span className="hidden lg:inline">Guía</span>
         <span className="sr-only lg:hidden">Guía de esta pantalla</span>
         {nueva && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-oro-claro ring-2 ring-canvas" title="Aún no has leído esta guía" />}

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/iconos";
 
 /** Formulario guardado tras un botón: la pantalla muestra primero lo que ya existe. */
 export function Desplegable({ titulo, children }: { titulo: string; children: React.ReactNode }) {

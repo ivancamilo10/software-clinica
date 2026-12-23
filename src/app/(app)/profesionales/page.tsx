@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
-import { Building2, CalendarDays } from "lucide-react";
+import { Building2, CalendarDays } from "@/components/iconos";
 import { listEspecialidades, listProfesionales, listSedes } from "@/lib/queries";
 import { actualizarSedesProfesional, alternarProfesional, crearProfesional } from "@/lib/actions";
 import { Avatar, Field, PageHeader } from "@/components/ui";

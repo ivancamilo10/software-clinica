@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { Banknote, CreditCard, Landmark, Minus, Package, Plus, Search } from "lucide-react";
+import { Banknote, CreditCard, Landmark, Minus, Package, Plus, Search } from "@/components/iconos";
 import { venderProductos } from "@/lib/inventario-actions";
 import { fmtMoneda } from "@/lib/fechas";
 

@@ -3,7 +3,7 @@ import { forbidden, notFound } from "next/navigation";
 import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
 import { modoIA } from "@/lib/ia";
 import type { Metadata } from "next";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/iconos";
 import { accesoHC, auditar, auditarLecturaDiferida } from "@/lib/hc";
 import { borradoresSinRevisar } from "@/lib/borradores";
 import { resumenHistorial } from "@/lib/resumen";

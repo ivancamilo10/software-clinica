@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, FileJson } from "lucide-react";
+import { ArrowLeft, FileJson } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { edadCartera, getFactura, numeroFactura } from "@/lib/facturacion";
 import { anularFactura, pagarFactura, radicarFactura } from "@/lib/facturacion-actions";
@@ -85,7 +85,7 @@ export default async function FacturaPage({ params }: PageProps<"/facturacion/[i
               enviarlo.
             </p>
             <a href={`/facturacion/${f.id}/rips`} className="btn-primary w-full">
-              Descargar RIPS (JSON) <FileJson size={16} strokeWidth={1.8} />
+              Descargar RIPS (JSON) <FileJson size={16} />
             </a>
           </div>
         </section>

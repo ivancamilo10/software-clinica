@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Power } from "lucide-react";
+import { Power } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { listPlantillas } from "@/lib/consentimientos";
 import { TIPOS_CONSENTIMIENTO, nombreTipo } from "@/lib/consentimiento-texto";

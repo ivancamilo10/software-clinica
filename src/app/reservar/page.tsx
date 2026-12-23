@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, CheckCircle2, ShieldCheck, Stethoscope } from "lucide-react";
+import { Building2, CheckCircle2, ShieldCheck, Stethoscope } from "@/components/iconos";
 import { getPortal } from "@/lib/portal";
 import { reservarOnline } from "@/lib/portal-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -22,7 +22,7 @@ export default async function ReservarPage({ searchParams }: PageProps<"/reserva
               href={`/reservar?sede=${s.id}`}
               className={`flex items-center gap-3 rounded-xl p-4 transition ${s.id === sede?.id ? "bg-brand text-white" : "bg-white shadow-[var(--shadow-soft)] hover:text-brand"}`}
             >
-              <Building2 size={20} strokeWidth={1.6} />
+              <Building2 size={20} />
               <span className="min-w-0">
                 <span className="block font-semibold">{s.nombre}</span>
                 <span className={`block truncate text-xs ${s.id === sede?.id ? "text-white/80" : "text-muted"}`}>{s.direccion ?? ""}</span>

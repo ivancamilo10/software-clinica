@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { getSemana } from "@/lib/disponibilidad";
@@ -77,16 +77,16 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
         <VistaToggle actual="semana" fecha={lunes >= hoy || sumarDias(lunes, 6) < hoy ? lunes : hoy} qs={qsFiltros(filtro)} />
         <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
           <Link href={q(sumarDias(lunes, -7))} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Semana anterior">
-            <ArrowLeft size={15} strokeWidth={1.6} />
+            <ArrowLeft size={15} />
           </Link>
           <span className="min-w-48 px-2 text-center text-sm font-medium">{rango}</span>
           <Link href={q(sumarDias(lunes, 7))} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Semana siguiente">
-            <ArrowRight size={15} strokeWidth={1.6} />
+            <ArrowRight size={15} />
           </Link>
         </div>
         {lunes !== lunesDe(hoy) && (
           <Link href={q(hoy)} className="btn-ghost">
-            <CalendarDays size={15} strokeWidth={1.6} /> Esta semana
+            <CalendarDays size={15} /> Esta semana
           </Link>
         )}
       </div>

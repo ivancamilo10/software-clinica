@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@phosphor-icons/react";
+import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@/components/iconos";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -87,7 +87,7 @@ export function Sidebar({ rol, variant, ocultos = [], esperan = 0 }: { rol: Rol;
             aria-current={isActive(href) ? "page" : undefined}
             className="flex w-[68px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold text-muted transition active:scale-95 data-[active=true]:bg-brand data-[active=true]:text-white"
           >
-            <Icon size={22} weight="duotone" />
+            <Icon size={22} />
             <span className="w-full truncate text-center">{label.length <= 11 ? label : label.split(" ")[0]}</span>
           </Link>
         ))}
@@ -115,7 +115,7 @@ function NavLateral({ grupos, isActive, esperan }: { grupos: GrupoVisible[]; isA
             className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:text-ink"
           >
             {g.titulo}
-            <CaretDown size={13} weight="bold" className={`transition ${abierto(g) ? "" : "-rotate-90"}`} />
+            <CaretDown size={13} className={`transition ${abierto(g) ? "" : "-rotate-90"}`} />
           </button>
           {abierto(g) && (
             <ul className="mb-2 space-y-0.5">

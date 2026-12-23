@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Printer } from "lucide-react";
+import { Printer } from "@/components/iconos";
 import { registrarImpresionHC } from "@/lib/hc-actions";
 
 /** Imprimir la historia deja rastro en la auditoría antes de abrir el diálogo de impresión. */
@@ -29,7 +29,7 @@ export function BotonImprimirHistoria({ pacienteId }: { pacienteId: number }) {
           })
         }
       >
-        <Printer size={16} strokeWidth={1.8} /> Imprimir o guardar PDF
+        <Printer size={16} /> Imprimir o guardar PDF
       </button>
       <a href={`/pacientes/${pacienteId}/historia/pdf?para=${encodeURIComponent(destinatario)}`} className="btn-ghost">
         Descargar PDF

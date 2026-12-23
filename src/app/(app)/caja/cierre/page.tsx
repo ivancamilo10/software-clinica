@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { ArrowLeft, EyeOff } from "lucide-react";
+import { ArrowLeft, EyeOff } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { getCajaAbierta, resumenCaja } from "@/lib/caja";

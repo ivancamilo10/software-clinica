@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import QRCode from "qrcode";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
 import { ESTADOS_FE, getFacturaElectronica } from "@/lib/fe";

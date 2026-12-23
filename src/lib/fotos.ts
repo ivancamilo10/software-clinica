@@ -18,7 +18,10 @@ export const nombreTipoFoto = (v: string) => TIPOS_FOTO.find((t) => t.v === v)?.
 export { huellaFoto } from "./huellas";
 
 /** Último consentimiento fotográfico del paciente: sólo si fue aceptado (y no revocado después) se pueden tomar fotos. */
-export async function consentimientoFotos(pacienteId: number) {
+export const consentimientoFotos = (pacienteId: number) => consentimientoVigente(pacienteId, "imagenes");
+
+/** Lo último que firmó de ese tipo, si lo aceptó y no lo ha revocado. */
+export async function consentimientoVigente(pacienteId: number, tipo: "imagenes" | "difusion") {
   await connection();
   const filas = await db
     .select({ id: consentimientosFirmados.id, decision: consentimientosFirmados.decision, tipo: consentimientosFirmados.tipo, revocado: consentimientoRevocatorias.id })
@@ -26,7 +29,7 @@ export async function consentimientoFotos(pacienteId: number) {
     .leftJoin(consentimientoRevocatorias, eq(consentimientoRevocatorias.consentimientoId, consentimientosFirmados.id))
     .where(eq(consentimientosFirmados.pacienteId, pacienteId))
     .orderBy(desc(consentimientosFirmados.fecha), desc(consentimientosFirmados.id));
-  const ultimo = filas.find((f) => f.tipo === "imagenes");
+  const ultimo = filas.find((f) => f.tipo === tipo);
   return ultimo && ultimo.decision === "acepta" && !ultimo.revocado ? { id: ultimo.id } : null;
 }
 
@@ -58,18 +61,18 @@ export async function pacientesDeHoy(sedeId: number, profesionalId: number | nul
 
 type Par = { zona: string; antes: { id: number; fecha: Date } | null; despues: { id: number; fecha: Date } | null };
 
-/** Escribe los pares antes/después en un PDF, con fecha y huella de cada foto para poder comprobarlas. */
+/** Escribe los pares antes/después en un PDF, con la fecha de cada foto. */
 export async function agregarFotosPdf(d: Documento, pares: Par[]) {
   const ids = pares.flatMap((p) => [p.antes?.id, p.despues?.id]).filter((x): x is number => x != null);
   if (!ids.length) return;
   const f = fotosPaciente;
-  const datos = new Map((await db.select({ id: f.id, datos: f.datos, huella: f.huella }).from(f).where(inArray(f.id, ids))).map((x) => [x.id, x]));
+  const datos = new Map((await db.select({ id: f.id, datos: f.datos }).from(f).where(inArray(f.id, ids))).map((x) => [x.id, x]));
   for (const p of pares) {
     d.escribir(p.zona, { tam: 11, fuerte: true });
     await d.pareja([
       { rotulo: p.antes ? `Antes, ${fmtFecha(p.antes.fecha)}` : "Antes", jpeg: p.antes && (datos.get(p.antes.id)?.datos ?? null), vacio: "Sin foto de antes" },
       { rotulo: p.despues ? `Después, ${fmtFecha(p.despues.fecha)}` : "Después", jpeg: p.despues && (datos.get(p.despues.id)?.datos ?? null), vacio: "Pendiente: se toma en el control" },
     ]);
-    d.nota([p.antes, p.despues].filter((x) => x != null).map((x) => `Foto n.º ${x.id}, tomada el ${fmtFechaHora(x.fecha)}. Huella SHA-256: ${datos.get(x.id)?.huella}`).join("\n"));
+    d.nota([p.antes, p.despues].filter((x) => x != null).map((x) => `Foto n.º ${x.id}, tomada el ${fmtFechaHora(x.fecha)}.`).join("\n"));
   }
 }

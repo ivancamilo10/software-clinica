@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { forbidden, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { AplicacionVista } from "@/components/aplicacion-vista";
-import { PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente, PestanasPaciente } from "@/components/ficha-paciente";
+import { HistoriaReservada } from "@/components/historia-reservada";
 import { AlertTriangle } from "@/components/iconos";
 import { MapaFacial } from "@/components/mapa-facial";
 import { Field, PageHeader } from "@/components/ui";
@@ -29,7 +30,12 @@ export default async function MapaPacientePage({ params, searchParams }: PagePro
   if (!data) notFound();
   if (!acceso.ok) {
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó abrir el mapa facial sin ser tratante" });
-    forbidden();
+    return (
+      <div className="space-y-6">
+        <CabeceraPaciente id={pacienteId} u={u} activa="mapa-facial" />
+        {acceso.puedeSolicitar && <HistoriaReservada pacienteId={pacienteId} rol={u.rol} seccion="mapa-facial" />}
+      </div>
+    );
   }
   await auditarLecturaDiferida(u, pacienteId, acceso.via);
   const p = data.paciente;
@@ -52,7 +58,7 @@ export default async function MapaPacientePage({ params, searchParams }: PagePro
   return (
     <div className="space-y-8">
       <div className="space-y-4">
-        <PestanasPaciente id={p.id} rol={u.rol} historia activa="mapa-facial" />
+        <PestanasPaciente id={p.id} rol={u.rol} activa="mapa-facial" />
         <PageHeader title={`Mapa facial de ${p.nombres} ${p.apellidos}`} subtitle="Marca dónde, cuánto y de qué lote. El sistema suma; la dosis la decides tú." />
         {firmada && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">Aplicación firmada y guardada en la historia clínica.</p>}
         {p.alergias && !sinAlergias(p.alergias) && (

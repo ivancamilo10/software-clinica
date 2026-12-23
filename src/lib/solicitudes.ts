@@ -122,10 +122,8 @@ export async function pdfConsentimiento(id: number, creadoPor: number | null) {
   await d.imagen(c.firma, 80);
   d.escribir(`${c.firmanteNombre} · documento ${c.firmanteDocumento}`, { fuerte: true });
   d.nota(c.firmanteRelacion === "paciente" ? "Firma el paciente" : `Firma como representante (${c.parentesco})`);
-  d.seccion("Trazabilidad").nota(
-    [`Firmado ${c.medio === "enlace" ? "por enlace personal desde el dispositivo del firmante" : "en pantalla, en la consulta"} el ${fmtFechaHora(c.fecha)}.`, c.ip && `IP: ${c.ip}`, c.agente && `Navegador: ${c.agente}`, `Huella SHA-256 del contenido: ${c.huella}`].filter(Boolean).join("\n"),
-  );
-  const datos = await d.terminar(`Consentimiento n.º ${c.id} · Huella ${c.huella.slice(0, 24)}`);
+  // La huella, la IP y el equipo no van en el papel: quedan guardados y se ven en la pantalla del consentimiento.
+  const datos = await d.terminar(`Consentimiento n.º ${c.id}`);
   return guardarDocumento({ tipo: "consentimiento", pacienteId: c.pacienteId, referenciaId: c.id, nombre: `consentimiento-${c.id}.pdf`, mime: "application/pdf", datos, creadoPor });
 }
 

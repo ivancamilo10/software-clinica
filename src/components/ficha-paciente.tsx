@@ -1,32 +1,32 @@
 import Link from "next/link";
+import { esDePrueba } from "@/lib/prueba";
 import { notFound } from "next/navigation";
 import { AlertTriangle } from "@/components/iconos";
 import { PestanasDeslizables } from "@/components/pestanas-deslizables";
 import { Avatar } from "@/components/ui";
 import { getNotas } from "@/lib/cuenta";
 import { edad } from "@/lib/fechas";
-import { accesoHC } from "@/lib/hc";
 import { sinAlergias } from "@/lib/hc-legal";
 import { puede, type Permiso, type Rol } from "@/lib/permisos";
 import { getPaciente } from "@/lib/queries";
 import type { requerir } from "@/lib/auth";
 
-const PESTANAS: { k: string; l: string; permiso: Permiso; historia?: boolean }[] = [
+const PESTANAS: { k: string; l: string; permiso: Permiso }[] = [
   { k: "", l: "Resumen", permiso: "pacientes" },
   { k: "citas", l: "Citas", permiso: "pacientes" },
   { k: "cuenta", l: "Resumen financiero", permiso: "caja" },
   { k: "planes", l: "Planes y presupuestos", permiso: "presupuestos" },
   { k: "fotos", l: "Galería", permiso: "fotos" },
-  { k: "mapa-facial", l: "Mapa facial", permiso: "historia", historia: true },
-  { k: "dermatologia", l: "Ficha dermatológica", permiso: "historia", historia: true },
+  { k: "mapa-facial", l: "Mapa facial", permiso: "historia" },
+  { k: "dermatologia", l: "Ficha dermatológica", permiso: "historia" },
   { k: "pendientes", l: "Tareas y alertas", permiso: "tareas" },
 ];
 
 /** Todo lo de una persona, a un toque. Sólo salen las que el rol puede abrir. */
-export function PestanasPaciente({ id, rol, historia, activa = "" }: { id: number; rol: Rol; historia: boolean; activa?: string }) {
+export function PestanasPaciente({ id, rol, activa = "" }: { id: number; rol: Rol; activa?: string }) {
   return (
     <PestanasDeslizables>
-      {PESTANAS.filter((x) => puede(rol, x.permiso) && (!x.historia || historia)).map((x) => (
+      {PESTANAS.filter((x) => puede(rol, x.permiso)).map((x) => (
         <Link
           key={x.k}
           href={`/pacientes/${id}${x.k && `/${x.k}`}`}
@@ -41,10 +41,15 @@ export function PestanasPaciente({ id, rol, historia, activa = "" }: { id: numbe
 }
 
 export async function AlertasPaciente({ id }: { id: number }) {
-  const { alertas } = await getNotas(id);
-  if (!alertas.length) return null;
+  const [{ alertas }, prueba] = await Promise.all([getNotas(id), esDePrueba(id)]);
+  if (!alertas.length && !prueba) return null;
   return (
     <ul className="space-y-2" aria-label="Alertas del paciente">
+      {prueba && (
+        <li className="rounded-xl bg-oro-50 px-4 py-3 text-sm">
+          <b>Historia de prueba, sin validez clínica.</b> Puedes editarla y borrarla. En las historias reales, lo firmado no se cambia: la ley lo exige.
+        </li>
+      )}
       {alertas.map(({ n }) => (
         <li key={n.id} className="flex items-start gap-2 rounded-xl bg-oro-50 px-4 py-3 text-sm font-semibold">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" /> {n.texto}
@@ -56,7 +61,7 @@ export async function AlertasPaciente({ id }: { id: number }) {
 
 /** Encabezado común de las secciones: quién es, qué hay que saber y adónde ir. */
 export async function CabeceraPaciente({ id, u, activa }: { id: number; u: Awaited<ReturnType<typeof requerir>>; activa: string }) {
-  const [data, acceso] = await Promise.all([getPaciente(id), accesoHC(u, id)]);
+  const data = await getPaciente(id);
   if (!data) notFound();
   const p = data.paciente;
   const nombre = `${p.nombres} ${p.apellidos}`;
@@ -73,7 +78,7 @@ export async function CabeceraPaciente({ id, u, activa }: { id: number; u: Await
           </p>
         </div>
       </div>
-      <PestanasPaciente id={id} rol={u.rol} historia={acceso.ok} activa={activa} />
+      <PestanasPaciente id={id} rol={u.rol} activa={activa} />
       <AlertasPaciente id={id} />
       {p.alergias && !sinAlergias(p.alergias) && (
         <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger print:hidden">

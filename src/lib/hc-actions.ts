@@ -27,7 +27,8 @@ export async function accesoEmergencia(_: ActionState, fd: FormData): Promise<Ac
   await db.insert(accesosEmergencia).values({ ...d, usuarioId: u.id, hasta });
   await auditar(u, "acceso_emergencia", { pacienteId: d.pacienteId, detalle: `${d.tipo}: ${d.motivo}` });
   revalidatePath(`/pacientes/${d.pacienteId}`);
-  redirect(`/pacientes/${d.pacienteId}`);
+  const seccion = z.enum(["mapa-facial", "dermatologia"]).safeParse(fd.get("seccion"));
+  redirect(`/pacientes/${d.pacienteId}${seccion.success ? `/${seccion.data}` : ""}`);
 }
 
 const EnmiendaSchema = z.object({

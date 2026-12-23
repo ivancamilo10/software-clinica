@@ -110,3 +110,21 @@ test("ninguna tabla queda abierta en la API de Supabase", async () => {
   const abiertas = await q("select tablename from pg_tables where schemaname = 'public' and not rowsecurity");
   expect(abiertas).toEqual([]);
 });
+
+test("sólo una historia nacida como de prueba se edita y se borra; una real no puede volverse de prueba", async () => {
+  await expect(q("update pacientes set es_prueba = true where id = 1")).rejects.toThrow(/sólo agregar/);
+  const [p] = await q<{ id: number }>("insert into pacientes (nombres, apellidos, documento, es_prueba) values ('Eva', 'Práctica', '9001', true) returning id");
+  const [c] = await q<{ id: number }>("insert into consultas (paciente_id, profesional_id, motivo) values ($1, 1, 'Práctica') returning id", [p.id]);
+  await q("insert into enmiendas (consulta_id, profesional_id, motivo, texto) values ($1, 1, 'Dosis', 'Nota de práctica')", [c.id]);
+  await q("insert into movimientos_saldo (paciente_id, monto, concepto) values ($1, 10, 'x')", [p.id]);
+
+  await q("update consultas set diagnostico = 'Corregido' where id = $1", [c.id]);
+  expect((await q("select huella = huella_consulta(c) as integra from consultas c where id = $1", [c.id]))[0].integra).toBe(true);
+  // No sirve para llevarse una consulta de una historia a otra
+  await expect(q("update consultas set paciente_id = 1 where id = $1", [c.id])).rejects.toThrow(/firmada/);
+  await expect(q("update consultas set paciente_id = $1 where id = 1", [p.id])).rejects.toThrow(/firmada/);
+  await expect(q("update pacientes set es_prueba = false where id = $1", [p.id])).rejects.toThrow(/sólo agregar/);
+
+  for (const t of ["enmiendas where consulta_id = " + c.id, "consultas where id = " + c.id, "movimientos_saldo where paciente_id = " + p.id, "pacientes where id = " + p.id]) await q(`delete from ${t}`);
+  await expect(q("delete from consultas where id = 1")).rejects.toThrow(/sólo agregar/);
+});

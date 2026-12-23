@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { documentoUnico, ingresar } from "./ayudas";
+import { documentoUnico, ingresar, registrarPaciente } from "./ayudas";
 import { hoyISO, horaHHMM, sumarDias } from "../src/lib/fechas";
 
 test.use({ launchOptions: { ...(process.env.PW_CHROMIUM && { executablePath: process.env.PW_CHROMIUM }), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } });
@@ -99,4 +99,17 @@ test.describe("mapa facial", () => {
     await ingresar(page, "recepcion", "/mapa-facial");
     await expect(page.getByRole("heading", { name: "Sin permiso" })).toBeVisible();
   });
+});
+
+test("un paciente nuevo, sin citas, muestra el mapa facial y cómo abrirlo", async ({ page }) => {
+  await ingresar(page, "admin");
+  await registrarPaciente(page, { nombres: "Nueva", apellidos: "Sin Citas", documento: documentoUnico() });
+  await page.getByRole("navigation", { name: "Secciones del paciente" }).getByRole("link", { name: "Mapa facial" }).click();
+  await expect(page).toHaveURL(/\/mapa-facial$/);
+  await expect(page.getByRole("heading", { name: "Historia clínica reservada" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "agéndale una" })).toBeVisible();
+  await page.locator('main select[name="tipo"]:visible').selectOption({ index: 1 });
+  await page.locator('main input[name="motivo"]:visible').fill("Atención inmediata del paciente en consultorio");
+  await page.getByRole("button", { name: "Abrir con acceso de emergencia" }).click();
+  await expect(page.getByRole("heading", { name: /^Mapa facial de/ })).toBeVisible();
 });

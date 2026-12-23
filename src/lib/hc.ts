@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, ne, notInArray, sql, type AnyColumn, type SQL }
 import { db, schema } from "@/db";
 import { puede, type Rol } from "./permisos";
 
-const { auditoria, accesosEmergencia, consultas, enmiendas, profesionales, especialidades, turnos } = schema;
+const { auditoria, accesosEmergencia, consultas, enmiendas, profesionales, especialidades, turnos, pacientes } = schema;
 
 type Quien = { id: number; nombre: string; usuario?: string; rol: Rol; profesionalId: number | null };
 type Accion = (typeof schema.accionAuditoria.enumValues)[number];
@@ -54,7 +54,7 @@ export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true
   if (!puede(u.rol, "historia")) return { ok: false, puedeSolicitar: false };
   // Las tres comprobaciones van en paralelo: una sola espera de red en lugar de dos seguidas.
   const profesionalId = u.profesionalId;
-  const [turno, consulta, [acc]] = await Promise.all([
+  const [turno, consulta, [acc], [prueba]] = await Promise.all([
     profesionalId
       ? db
           .select({ id: turnos.id })
@@ -75,15 +75,17 @@ export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true
       .where(and(eq(accesosEmergencia.usuarioId, u.id), eq(accesosEmergencia.pacienteId, pacienteId), gt(accesosEmergencia.hasta, new Date())))
       .orderBy(desc(accesosEmergencia.hasta))
       .limit(1),
+    db.select({ id: pacientes.id }).from(pacientes).where(and(eq(pacientes.id, pacienteId), eq(pacientes.esPrueba, true))),
   ]);
-  if (turno.length || consulta.length) return { ok: true, via: "tratante" };
+  // La de práctica no es de nadie: quien puede ver historias la abre.
+  if (turno.length || consulta.length || prueba) return { ok: true, via: "tratante" };
   if (acc) return { ok: true, via: "emergencia", hasta: acc.hasta };
   return { ok: false, puedeSolicitar: true };
 }
 
 /** Condición SQL "este paciente es accesible para el usuario" (para listados). */
 export function pacienteAccesible(u: Quien, pacienteIdCol: AnyColumn | SQL): SQL {
-  const emergencia = sql`exists(select 1 from ${accesosEmergencia} ae where ae.usuario_id = ${u.id} and ae.paciente_id = ${pacienteIdCol} and ae.hasta > now())`;
+  const emergencia = sql`(exists(select 1 from ${pacientes} pp where pp.id = ${pacienteIdCol} and pp.es_prueba) or exists(select 1 from ${accesosEmergencia} ae where ae.usuario_id = ${u.id} and ae.paciente_id = ${pacienteIdCol} and ae.hasta > now()))`;
   if (!u.profesionalId) return emergencia;
   return sql`(exists(select 1 from ${turnos} t where t.paciente_id = ${pacienteIdCol} and t.profesional_id = ${u.profesionalId} and t.estado not in ('cancelado', 'reprogramado'))
     or exists(select 1 from ${consultas} c2 where c2.paciente_id = ${pacienteIdCol} and c2.profesional_id = ${u.profesionalId})

@@ -240,7 +240,7 @@ export async function elegirZonasConsentimiento(fd: FormData) {
 
 const PlantillaSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
-  tipo: z.enum(["datos", "atencion", "procedimiento", "imagenes", "retiro"], "elige el tipo"),
+  tipo: z.enum(["datos", "atencion", "procedimiento", "imagenes", "difusion", "retiro"], "elige el tipo"),
   nombre: z.string().min(4, "nombre muy corto").max(120),
   texto: z.string().min(40, "el texto es muy corto").max(12000),
 });

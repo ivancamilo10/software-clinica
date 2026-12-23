@@ -30,6 +30,8 @@ export function IaConsulta({
   const [aviso, setAviso] = useState<{ error?: boolean; texto: string }>();
   const [transcripcion, setTranscripcion] = useState<string>();
   const grabadora = useRef<MediaRecorder | null>(null);
+  const [pausado, setPausado] = useState(false);
+  const nivel = useRef<HTMLSpanElement>(null);
   const reloj = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   useEffect(
@@ -98,25 +100,40 @@ export function IaConsulta({
     }
     const g = new MediaRecorder(stream, { audioBitsPerSecond: 32_000 });
     const trozos: Blob[] = [];
-    const inicio = Date.now();
+    let grabados = 0;
+    // Medidor del micrófono: se ve de una vez si está oyendo.
+    const sonido = new AudioContext();
+    const medidor = sonido.createAnalyser();
+    medidor.fftSize = 256;
+    sonido.createMediaStreamSource(stream).connect(medidor);
+    const onda = new Uint8Array(medidor.fftSize);
     g.ondataavailable = (e) => trozos.push(e.data);
     g.onstop = async () => {
       clearInterval(reloj.current);
       stream.getTracks().forEach((t) => t.stop());
+      void sonido.close();
       setFase("procesando");
       const tipo = g.mimeType.split(";")[0] || "audio/webm";
-      await enviarAudio(new File(trozos, `dictado.${tipo.includes("mp4") ? "mp4" : "webm"}`, { type: tipo }), Math.round((Date.now() - inicio) / 1000));
+      await enviarAudio(new File(trozos, `dictado.${tipo.includes("mp4") ? "mp4" : "webm"}`, { type: tipo }), Math.round(grabados / 1000));
       setFase("libre");
     };
     grabadora.current = g;
     g.start();
     setSegundos(0);
+    setPausado(false);
     setFase("grabando");
+    let antes = Date.now();
     reloj.current = setInterval(() => {
-      const s = Math.round((Date.now() - inicio) / 1000);
+      const ahora = Date.now();
+      if (g.state === "recording") grabados += ahora - antes;
+      antes = ahora;
+      medidor.getByteTimeDomainData(onda);
+      const fuerza = g.state === "recording" ? Math.min(1, onda.reduce((m, v) => Math.max(m, Math.abs(v - 128)), 0) / 70) : 0;
+      if (nivel.current) nivel.current.style.transform = `scaleX(${fuerza})`;
+      const s = Math.round(grabados / 1000);
       setSegundos(s);
       if (s >= MAX_SEGUNDOS && g.state === "recording") g.stop();
-    }, 500);
+    }, 100);
   };
 
   if (estado !== "lista")
@@ -130,9 +147,32 @@ export function IaConsulta({
     <section className="card mb-4 space-y-3 p-4 sm:px-6" aria-label="Asistente de la consulta">
       <div className="flex flex-wrap items-center gap-2">
         {fase === "grabando" ? (
-          <button type="button" className="btn-primary" onClick={() => grabadora.current?.stop()}>
-            <Square size={14} /> Terminar dictado · {Math.floor(segundos / 60)}:{String(segundos % 60).padStart(2, "0")}
-          </button>
+          <>
+            <button type="button" className="btn-primary" onClick={() => grabadora.current?.stop()}>
+              <Square size={14} /> Terminar dictado
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                const g = grabadora.current;
+                if (pausado) g?.resume();
+                else g?.pause();
+                setPausado(!pausado);
+              }}
+            >
+              {pausado ? "Seguir dictando" : "Pausar"}
+            </button>
+            <span className="flex items-center gap-3 px-2">
+              <span aria-hidden className="h-2 w-28 overflow-hidden rounded-full bg-well">
+                <span ref={nivel} className="block h-full origin-left scale-x-0 rounded-full bg-acento transition-transform" />
+              </span>
+              <span className="text-sm font-semibold tabular-nums">
+                {pausado ? "En pausa, " : ""}
+                {Math.floor(segundos / 60)}:{String(segundos % 60).padStart(2, "0")}
+              </span>
+            </span>
+          </>
         ) : (
           <button type="button" className="btn-primary" onClick={grabar} disabled={fase !== "libre"}>
             <Mic size={15} /> {fase === "procesando" ? "Transcribiendo…" : "Dictar consulta"}

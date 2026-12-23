@@ -9,10 +9,15 @@ import { borradoresSinRevisar } from "@/lib/borradores";
 import { resumenHistorial } from "@/lib/resumen";
 import { moduloActivo } from "@/lib/plan";
 import { PanelResumen } from "@/components/panel-resumen";
+import { and, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
 import { getPaciente, getTurno } from "@/lib/queries";
 import { ConsultaForm } from "@/components/consulta-form";
 import { edad } from "@/lib/fechas";
+
+/** Lo que no está en el formulario. */
+const FIJOS = ["id", "pacienteId", "profesionalId", "turnoId", "fecha", "iaAsistida", "autorNombre", "autorRegistro", "autorFirma", "autorUsuarioId", "firmadaEn", "huella"];
 
 export const metadata: Metadata = { title: "Nueva consulta" };
 
@@ -36,6 +41,9 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó registrar una consulta sin ser tratante" });
     forbidden();
   }
+  const editar = Number(sp.editar) || 0;
+  const [previa] = editar ? await db.select().from(schema.consultas).where(and(eq(schema.consultas.id, editar), eq(schema.consultas.pacienteId, pacienteId))) : [];
+  if (editar && (!previa || !data.paciente.esPrueba)) notFound(); // lo firmado de verdad no se edita
   await auditarLecturaDiferida(u, pacienteId, acceso.via, "Resumen del historial al abrir la consulta");
   const p = data.paciente;
   const resumen = await resumenHistorial(p);
@@ -48,7 +56,7 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
       <div className="mb-6 space-y-3">
         <div>
           <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">
-            <span className="sr-only">Nueva consulta de </span>
+            <span className="sr-only">{previa ? "Editar consulta de " : "Nueva consulta de "}</span>
             {p.nombres} {p.apellidos}
           </h1>
           <p className="mt-1 text-sm font-medium text-muted">
@@ -65,7 +73,7 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
         )}
       </div>
 
-      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} ia={ia} borradorPendiente={borradores.length > 0} hayCuestionario={!!resumen.cuestionario} />
+      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} ia={ia} borradorPendiente={borradores.length > 0} hayCuestionario={!!resumen.cuestionario} edicion={previa && { id: previa.id, valores: Object.fromEntries(Object.entries(previa).filter(([k]) => !FIJOS.includes(k)).map(([k, v]) => [k, v === null ? "" : String(v)])) }} />
       </div>
       <PanelResumen pacienteId={p.id} r={resumen} iaLista={ia === "lista"} />
     </div>

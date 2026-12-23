@@ -117,7 +117,9 @@ export async function listPacientes(q?: string, pagina = 1, archivados = false) 
       telefono: pacientes.telefono,
       cobertura,
       archivadoEn: pacientes.archivadoEn,
-      ultimaVisita: sql<Date | null>`(select max(${consultas.fecha}) from ${consultas} where ${consultas.pacienteId} = ${pacientes.id})`,
+      esPrueba: pacientes.esPrueba,
+      // La última atención puede venir de la importación, sin consulta en este software.
+      ultimaVisita: sql<Date | null>`coalesce((select max(${consultas.fecha}) from ${consultas} where ${consultas.pacienteId} = ${pacientes.id}), ${pacientes.ultimaAtencion}::timestamp at time zone 'America/Bogota')`,
     })
     .from(pacientes)
     .leftJoin(planes, eq(pacientes.planId, planes.id))
@@ -279,7 +281,7 @@ export async function listConsultasRecientes(q: string | undefined, accesibles: 
     .where(
       and(
         accesibles,
-        q ? or(ilike(consultas.diagnostico, `%${q}%`), ilike(consultas.codigoCie10, `%${q}%`), ilike(nombrePaciente, `%${q}%`)) : undefined,
+        q ? or(ilike(pacientes.documento, `${q}%`), ilike(consultas.diagnostico, `%${q}%`), ilike(consultas.codigoCie10, `%${q}%`), ilike(nombrePaciente, `%${q}%`)) : undefined,
       ),
     )
     .orderBy(desc(consultas.fecha))

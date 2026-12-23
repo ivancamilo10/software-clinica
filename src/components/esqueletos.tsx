@@ -197,6 +197,19 @@ export const EsqueletoChat = () => (
   </Pagina>
 );
 
+export const EsqueletoVitrina = () => (
+  <Pagina>
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      {varios(6).map((i) => (
+        <div key={i} className="space-y-3">
+          <B c="aspect-[4/3] w-full" />
+          <B c="h-5 w-40" />
+        </div>
+      ))}
+    </div>
+  </Pagina>
+);
+
 export const EsqueletoFotos = () => (
   <Pagina>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

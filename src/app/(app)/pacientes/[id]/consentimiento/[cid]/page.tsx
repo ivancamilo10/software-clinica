@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, ArrowLeft, ShieldCheck } from "@/components/iconos";
+import { AlertTriangle, ArrowLeft, ShieldCheck, Printer } from "@/components/iconos";
 import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
 import { getConsentimiento } from "@/lib/consentimientos";
@@ -39,6 +39,11 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
               Tomar las fotos
             </Link>
           )}
+          {c.tipo === "difusion" && c.decision === "acepta" && puede(u.rol, "fotos") && (
+            <Link href={`/pacientes/${c.pacienteId}/fotos`} className="btn-primary">
+              Ir a sus fotos
+            </Link>
+          )}
           {pdfId && (
             <a href={`/documentos/${pdfId}?descargar`} className="btn-ghost">
               {fotos?.grupos.length ? "PDF firmado" : "Descargar PDF"}
@@ -50,7 +55,14 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
             </a>
           )}
           {firma && <EnviarConsentimiento id={c.id} />}
-          <BotonImprimir />
+          {pdfId && !c.revocatoria ? (
+            // El PDF, y no la pantalla: al imprimir una página, el navegador le agrega su dirección web al pie.
+            <a href={fotos?.grupos.length ? `/pacientes/${c.pacienteId}/consentimiento/${c.id}/con-fotos?ver` : `/documentos/${pdfId}`} target="_blank" rel="noreferrer" className="btn-primary">
+              <Printer size={16} /> Imprimir
+            </a>
+          ) : (
+            <BotonImprimir />
+          )}
         </div>
       </div>
 
@@ -110,7 +122,7 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
         </details>
       )}
 
-      <footer className="space-y-1 border-t border-line pt-3 text-[11px] text-muted">
+      <footer className={`${c.integro ? "print:hidden" : ""} space-y-1 border-t border-line pt-3 text-[11px] text-muted`}>
         <p className={`flex items-center gap-1.5 font-semibold ${c.integro ? "text-emerald-700" : "text-danger"}`}>
           {c.integro ? <ShieldCheck size={12} /> : <AlertTriangle size={12} />}
           {c.integro ? "Documento íntegro: la huella coincide con su contenido." : "¡Alterado! La huella no coincide con el contenido del documento."}

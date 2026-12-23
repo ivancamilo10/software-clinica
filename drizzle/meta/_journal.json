@@ -246,6 +246,20 @@
       "when": 1798050848656,
       "tag": "0034_cuenta_paciente",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798054047715,
+      "tag": "0035_vitrina_recuperar",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798054416150,
+      "tag": "0036_historia_prueba",
+      "breakpoints": true
     }
   ]
 }

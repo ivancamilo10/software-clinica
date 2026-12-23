@@ -4,6 +4,9 @@ import { requerir } from "@/lib/auth";
 import { Pencil, Search } from "@/components/iconos";
 import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { hayEjemplo } from "@/lib/ejemplo";
+import { crearHistoriaEjemplo } from "@/lib/prueba-actions";
 import { puede } from "@/lib/permisos";
 import { listPacientes, PACIENTES_POR_PAGINA } from "@/lib/queries";
 import { Avatar, Empty, LinkButton, PageHeader, Paginas } from "@/components/ui";
@@ -19,13 +22,26 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
   const archivados = sp.archivados === "1";
   const { lista, total } = await listPacientes(q || undefined, pagina, archivados);
   const edita = puede(u.rol, "editarPaciente");
+  const admin = puede(u.rol, "configuracion");
+  const ofrecerEjemplo = admin && !q && !archivados && !(await hayEjemplo());
 
   return (
     <div>
       <PageHeader
         title="Pacientes"
         subtitle={`${total} ${q ? "resultados" : archivados ? "historias en archivo" : "pacientes registrados"}`}
-        action={edita && <LinkButton href="/pacientes/nuevo">Nuevo paciente</LinkButton>}
+        action={
+          edita && (
+            <div className="flex flex-wrap gap-2">
+              {admin && (
+                <LinkButton href="/pacientes/importar" variant="ghost">
+                  Importar de Excel
+                </LinkButton>
+              )}
+              <LinkButton href="/pacientes/nuevo">Nuevo paciente</LinkButton>
+            </div>
+          )
+        }
       />
 
       <form className="mb-6 flex max-w-md items-center gap-2" role="search">
@@ -50,7 +66,10 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
             <Link href={`/pacientes/${p.id}`} className="flex min-w-0 items-center gap-3 hover:text-brand max-xl:w-full">
               <Avatar name={p.nombre} size="sm" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{p.nombre}</span>
+                <span className="block truncate text-sm font-semibold">
+                  {p.nombre}
+                  {p.esPrueba && <span className="pill ml-2 bg-oro-50 text-ink">Prueba</span>}
+                </span>
                 <span className="block truncate text-xs text-muted">{p.telefono}</span>
               </span>
             </Link>
@@ -66,7 +85,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
                   <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
                     <Pencil size={13} /> Editar
                   </Link>
-                  <Eliminar action={eliminarPaciente} id={p.id} nombre={p.nombre} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
+                  <Eliminar action={eliminarPaciente} id={p.id} nombre={p.nombre} aviso={p.esPrueba ? "Se borra completa: consultas, fotos, consentimientos y cobros de práctica." : "Solo se puede si no tiene turnos, consultas ni pagos."} />
                 </>
               )}
             </span>
@@ -79,6 +98,14 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
           {archivados ? "Volver a los pacientes activos" : "Ver historias en archivo pasivo"}
         </Link>
       </p>
+      {ofrecerEjemplo && (
+        <ActionForm action={crearHistoriaEjemplo} className="card mt-6 flex flex-wrap items-center justify-between gap-4 p-5">
+          <p className="max-w-[60ch]">
+            <b>¿Quieres practicar?</b> Crea una paciente inventada con su historia completa. La puedes editar y borrar cuando quieras.
+          </p>
+          <SubmitButton>Crear historia de ejemplo</SubmitButton>
+        </ActionForm>
+      )}
     </div>
   );
 }

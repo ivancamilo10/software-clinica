@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ClipboardCheck, Plus } from "@/components/iconos";
-import { crearConsulta } from "@/lib/actions";
+import { crearConsulta, editarConsultaPrueba } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { IaConsulta, type EstadoIA } from "@/components/ia-consulta";
 import { codigoCie10De, nombreCie10 } from "@/lib/cie10";
@@ -20,6 +20,8 @@ type Props = {
   /** Hay borradores de IA de este médico para este paciente que aún no ha revisado. */
   borradorPendiente: boolean;
   hayCuestionario: boolean;
+  /** Consulta de una historia de prueba que se está corrigiendo. */
+  edicion?: { id: number; valores: Record<string, string> };
 };
 
 const CLAVE = (id: number) => `hc-borrador-${id}`;
@@ -64,7 +66,7 @@ function Seccion({ n, titulo, sub, children, abierta = true }: { n: number; titu
   );
 }
 
-export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, profesional, ia, borradorPendiente, hayCuestionario }: Props) {
+export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, profesional, ia, borradorPendiente, hayCuestionario, edicion }: Props) {
   const formRef = useRef<HTMLDivElement>(null);
   const [pesoTalla, setPesoTalla] = useState<{ peso?: number; talla?: number }>({});
   const [recuperado, setRecuperado] = useState(false);
@@ -99,7 +101,7 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
   /* Borrador local: si se cierra el navegador o se cae la conexión a mitad de consulta, no se pierde lo escrito. */
   const guardarBorrador = () => {
     const f = form();
-    if (!f) return;
+    if (!f || edicion) return;
     const datos: Record<string, string> = {};
     for (const [k, v] of new FormData(f).entries()) if (typeof v === "string" && v.trim() && !["pacienteId", "turnoId"].includes(k)) datos[k] = v;
     if (Object.keys(datos).length) localStorage.setItem(CLAVE(pacienteId), JSON.stringify({ en: Date.now(), datos }));
@@ -108,6 +110,10 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
   useEffect(() => {
     // El borrador vive en el navegador, así que se lee después de montar (fuera del render del servidor).
     const restaurar = setTimeout(() => {
+      if (edicion) {
+        for (const [k, v] of Object.entries(edicion.valores)) poner(k, v);
+        return;
+      }
       try {
         const crudo = localStorage.getItem(CLAVE(pacienteId));
         if (!crudo) return;
@@ -143,6 +149,7 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
   const alEnviar = () => {
     // Se borra el borrador al enviar; si el servidor devuelve un error (el formulario sigue abierto) se vuelve a guardar.
     clearTimeout(guardando.current);
+    if (edicion) return;
     localStorage.removeItem(CLAVE(pacienteId));
     temporizador.current = setTimeout(guardarBorrador, 4000);
   };
@@ -191,14 +198,15 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
         </p>
       )}
 
-      <IaConsulta pacienteId={pacienteId} turnoId={turnoId} estado={ia} alDictar={alDictar} hayCuestionario={hayCuestionario} alDescartar={() => setConIA(false)} conBorrador={conIA} />
+      {!edicion && <IaConsulta pacienteId={pacienteId} turnoId={turnoId} estado={ia} alDictar={alDictar} hayCuestionario={hayCuestionario} alDescartar={() => setConIA(false)} conBorrador={conIA} />}
 
-      <ActionForm action={crearConsulta} className="space-y-4" >
+      <ActionForm action={edicion ? editarConsultaPrueba : crearConsulta} className="space-y-4">
         <FormEvents onSubmit={alEnviar} />
         <input type="hidden" name="pacienteId" value={pacienteId} />
+        {edicion && <input type="hidden" name="consultaId" value={edicion.id} />}
         {turnoId && <input type="hidden" name="turnoId" value={turnoId} />}
 
-        <Seccion n={1} titulo="Motivo de consulta y enfermedad actual" sub={`Atiende ${profesional} · queda firmada al guardar`}>
+        <Seccion n={1} titulo="Motivo de consulta y enfermedad actual" sub={edicion ? "Historia de prueba" : `Atiende ${profesional} · queda firmada al guardar`}>
           <Campo titulo="Motivo de consulta *" ayuda="Con las palabras del paciente.">
             <input name="motivo" className="input" defaultValue={motivoInicial ?? ""} required maxLength={200} autoFocus />
           </Campo>
@@ -417,11 +425,11 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           <p className="hidden items-center gap-2 pl-2 text-xs font-medium text-muted md:flex">
             <ClipboardCheck size={15} className="shrink-0 text-brand" />
             <span>
-              Al guardar queda firmada: ya no se edita, sólo se aclara con una nota. <kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Ctrl</kbd>+<kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Enter</kbd> guarda.
+              {edicion ? "Es una historia de prueba: puedes cambiar lo que quieras." : "Al guardar queda firmada: ya no se edita, sólo se aclara con una nota."} <kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Ctrl</kbd>+<kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Enter</kbd> guarda.
             </span>
           </p>
           <div className="ml-auto">
-            <SubmitButton>Guardar consulta</SubmitButton>
+            <SubmitButton>{edicion ? "Guardar cambios" : "Guardar consulta"}</SubmitButton>
           </div>
         </div>
       </ActionForm>

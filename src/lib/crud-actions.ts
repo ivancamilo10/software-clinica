@@ -16,6 +16,8 @@ import { db, schema } from "@/db";
 import { requerir } from "./auth";
 import { formToObject, primerError, type ActionState } from "./action-state";
 import { errorFicha } from "./ficha";
+import { auditar } from "./hc";
+import { borrarHistoriaPrueba, esDePrueba } from "./prueba";
 import { puede, ROLES } from "./permisos";
 
 const { pacientes, profesionales, usuarios, sedes, especialidades, aseguradoras, planes, servicios, packs } = schema;
@@ -50,8 +52,16 @@ const usos = async (consulta: ReturnType<typeof sql>) => {
 /* ───────────── Pacientes ───────────── */
 
 export async function eliminarPaciente(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("editarPaciente");
+  const u = await requerir("editarPaciente");
   const id = idDe(fd);
+  if (await esDePrueba(id)) {
+    const r = await borrarHistoriaPrueba(id);
+    if (r.error) return r;
+    await auditar(u, "configuracion", { pacienteId: id, detalle: "Borró una historia de prueba completa" });
+    revalidatePath("/pacientes");
+    revalidatePath("/vitrina");
+    redirect("/pacientes");
+  }
   const historia = await usos(sql`select (
       (select count(*) from turnos where paciente_id = ${id}) + (select count(*) from consultas where paciente_id = ${id}) +
       (select count(*) from pagos where paciente_id = ${id}) + (select count(*) from packs_vendidos where paciente_id = ${id}) +

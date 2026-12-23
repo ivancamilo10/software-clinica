@@ -110,8 +110,14 @@ test("un celular para dos pacientes: el aviso se responde en el chat y se elige 
     await page.getByRole("button", { name: "Reservar cita" }).click();
     await expect(page).toHaveURL(/\?nuevo=1/);
   }
+  // Con festivos y fin de semana la primera cita puede quedar a más de 48 horas: se amplía la ventana del cuestionario.
+  await ingresar(page, "admin", "/recordatorios");
+  const horas = page.locator('input[name="anamnesisHoras"]');
+  await horas.fill("168");
+  await page.locator("form", { has: horas }).getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Guardado", { exact: false }).first()).toBeVisible();
   await request.get("/api/recordatorios", { headers: { authorization: "Bearer cron-e2e" } });
-  await ingresar(page, "admin", `/chat/simulador?telefono=${cel}`);
+  await page.goto(`/chat/simulador?telefono=${cel}`);
   await expect(page.getByLabel("Mensajes")).toContainText("Responde *confirmo* si asistes");
   await expect(page.getByLabel("Mensajes")).not.toContainText("/reservar/");
   await decir(page, "reprogramar", /¿Cuál cita quieres reprogramar/);

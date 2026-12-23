@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HistoriaReservada } from "@/components/historia-reservada";
 import { notFound } from "next/navigation";
 import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAlert, Stethoscope } from "@/components/iconos";
 import { getPaciente, getTurnosPaciente } from "@/lib/queries";
@@ -7,8 +8,8 @@ import { ESTADOS_CIVILES, REGIMENES, sinAlergias } from "@/lib/hc-legal";
 import { atiende, puede } from "@/lib/permisos";
 import { Avatar, Empty, EstadoBadge } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { accesoHC, auditarLecturaDiferida, getHistoria, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "@/lib/hc";
-import { accesoEmergencia, crearEnmienda } from "@/lib/hc-actions";
+import { accesoHC, auditarLecturaDiferida, getHistoria } from "@/lib/hc";
+import { crearEnmienda } from "@/lib/hc-actions";
 import { packsDePaciente, packsParaVender } from "@/lib/packs";
 import { getCuenta } from "@/lib/cuenta";
 import { PaquetesPaciente } from "@/components/paquetes-paciente";
@@ -16,6 +17,7 @@ import { AlertasPaciente, PestanasPaciente } from "@/components/ficha-paciente";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
+import { borrarConsultaPrueba } from "@/lib/prueba-actions";
 import { imc } from "@/lib/hc-plantilla";
 import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
 import { consentimientoFotos, getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
@@ -129,13 +131,13 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
                 <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
                   <Pencil size={13} /> Editar
                 </Link>
-                <Eliminar action={eliminarPaciente} id={p.id} nombre={`${p.nombres} ${p.apellidos}`} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
+                <Eliminar action={eliminarPaciente} id={p.id} nombre={`${p.nombres} ${p.apellidos}`} aviso={p.esPrueba ? "Se borra completa: consultas, fotos, consentimientos y cobros de práctica." : "Solo se puede si no tiene turnos, consultas ni pagos."} />
               </>
             )}
           </div>
         </div>
 
-        <PestanasPaciente id={p.id} rol={u.rol} historia={verHistoria} />
+        <PestanasPaciente id={p.id} rol={u.rol} />
         <AlertasPaciente id={p.id} />
 
         {p.alergias && sinAlergias(p.alergias) && <p className="text-sm text-muted">Alergias: {p.alergias}</p>}
@@ -199,7 +201,16 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
               <ol className="space-y-4">
                 {historia.map((fila, i) => {
                   const { c, profesional } = fila;
-                  const enmienda = atiende(u) && u.profesionalId === c.profesionalId && (
+                  const enmienda = p.esPrueba && puede(u.rol, "consultar") ? (
+                    <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+                      {atiende(u) && (
+                        <Link href={`/pacientes/${p.id}/consulta?editar=${c.id}`} className="btn-accion">
+                          <Pencil size={13} /> Editar consulta
+                        </Link>
+                      )}
+                      <Eliminar action={borrarConsultaPrueba} id={c.id} nombre="esta consulta" aviso="Es una historia de prueba." />
+                    </div>
+                  ) : atiende(u) && u.profesionalId === c.profesionalId && (
                     <details className="mt-4 print:hidden">
                       <summary className="cursor-pointer text-xs font-semibold text-brand">Agregar nota aclaratoria</summary>
                       <ActionForm action={crearEnmienda} className="mt-3 space-y-3">
@@ -239,36 +250,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             <Lock size={16} /> La historia clínica y los signos vitales sólo son visibles para el personal médico.
           </p>
         )}
-        {!acceso.ok && acceso.puedeSolicitar && (
-          <section className="card space-y-4 p-6">
-            <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-50 text-amber-700">
-                <Lock size={18} />
-              </span>
-              <div>
-                <h2 className="font-semibold">Historia clínica reservada</h2>
-                <p className="text-sm text-muted">
-                  No eres profesional tratante de este paciente. Si lo necesitas, declara un acceso de emergencia: dura {HORAS_EMERGENCIA} horas y queda registrado con tu nombre y el motivo para revisión.
-                </p>
-              </div>
-            </div>
-            <ActionForm action={accesoEmergencia} className="grid gap-3 sm:grid-cols-[220px_1fr]">
-              <input type="hidden" name="pacienteId" value={p.id} />
-              <select name="tipo" className="input" required defaultValue="">
-                <option value="" disabled>
-                  Tipo de acceso…
-                </option>
-                {TIPOS_EMERGENCIA.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-              <input name="motivo" className="input" placeholder="Motivo concreto (mín. 20 letras)" required minLength={20} />
-              <div className="sm:col-span-2">
-                <SubmitButton>Abrir con acceso de emergencia</SubmitButton>
-              </div>
-            </ActionForm>
-          </section>
-        )}
+        {!acceso.ok && acceso.puedeSolicitar && <HistoriaReservada pacienteId={p.id} rol={u.rol} />}
 
         <section className="space-y-4">
           <h2 className="section-title">Todo lo que ha pasado</h2>

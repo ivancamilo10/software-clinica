@@ -238,6 +238,8 @@ export const pacientes = pgTable(
     ultimaAtencion: date("ultima_atencion"),
     fechaRetencionMinima: date("fecha_retencion_minima"),
     archivadoEn: timestamp("archivado_en", { withTimezone: true }), // archivo pasivo: no se borra nada
+    // Historia de práctica: se puede editar y borrar completa. Se decide al crearla; la base no deja cambiarlo después.
+    esPrueba: boolean("es_prueba").notNull().default(false),
     creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("pacientes_apellidos_idx").on(t.apellidos)],
@@ -1711,4 +1713,43 @@ export const notasPaciente = pgTable(
     cerradaPor: integer("cerrada_por").references(() => usuarios.id),
   },
   (t) => [index("notas_paciente_idx").on(t.pacienteId, t.cerradaEn)],
+);
+
+/* ───────────── Vitrina de resultados y pacientes por recuperar ───────────── */
+
+/** Antes y después que la clínica muestra. Sólo se ve mientras la autorización de difusión del paciente siga vigente. */
+export const casosVitrina = pgTable(
+  "casos_vitrina",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    antesId: integer("antes_id")
+      .notNull()
+      .references(() => fotosPaciente.id),
+    despuesId: integer("despues_id")
+      .notNull()
+      .references(() => fotosPaciente.id),
+    titulo: varchar("titulo", { length: 80 }).notNull(), // tratamiento o zona; nunca el nombre del paciente
+    creadoPor: integer("creado_por").references(() => usuarios.id),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+    retiradoEn: timestamp("retirado_en", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("casos_vitrina_par").on(t.antesId, t.despuesId)],
+);
+
+/** A quién se le escribió para que vuelva y quién pidió que no le escriban. Manda la última marca de cada tipo. */
+export const contactosRecuperacion = pgTable(
+  "contactos_recuperacion",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    tipo: varchar("tipo", { length: 12 }).notNull(), // escrito | no_escribir | incluir
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contactos_recuperacion_idx").on(t.pacienteId, t.fecha)],
 );

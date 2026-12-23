@@ -16,4 +16,6 @@ correr("npx next build");
 if (produccion) {
   correr("npx tsx scripts/migrate.ts");
   if (process.env.SEED_PASSWORD) correr("npx tsx scripts/init-produccion.ts");
+  // Una sola vez: si la doctora la borra, no vuelve a aparecer con la siguiente publicación.
+  correr("npx tsx scripts/ejemplo.ts --si --una-vez");
 }

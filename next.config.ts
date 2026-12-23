@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true, // habilita forbidden() → página 403 por rol
   },
+  // Fotos ilustradas de la historia de ejemplo, que se puede crear desde «Pacientes».
+  outputFileTracingIncludes: { "/pacientes": ["./scripts/ejemplo/*.jpg"] },
   poweredByHeader: false,
   // El indicador de desarrollo de Next.js va a la derecha para no tapar el menú lateral.
   devIndicators: { position: "bottom-right" },

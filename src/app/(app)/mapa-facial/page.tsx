@@ -22,7 +22,7 @@ export default async function MapaFacialPage() {
         <h2 className="section-title">Tus pacientes de hoy</h2>
         {deHoy.length === 0 ? (
           <p className="text-muted">
-            Hoy no tienes citas en esta sede. Para registrar a alguien, <Link href="/pacientes" className="font-semibold text-brand hover:underline">busca al paciente</Link> y abre «Mapa facial» en su ficha.
+            Hoy no tienes citas en esta sede. Para registrar a alguien, <Link href="/pacientes" className="font-semibold text-brand hover:underline">busca al paciente</Link> y, en su ficha, toca la pestaña «Mapa facial».
           </p>
         ) : (
           <ul className="flex flex-wrap gap-2">

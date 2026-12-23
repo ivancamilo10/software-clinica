@@ -70,6 +70,6 @@ export async function pdfConsentimientoConFotos(c: Consentimiento & { titulo: st
     encabezado: [org?.nombre, org?.nit && `NIT ${org.nit}`, org?.direccion, org?.telefono],
   });
   await agregarFotosPdf(d, paresAntesDespues(fotos.grupos.flatMap((g) => [...g.despues, ...g.antes.toReversed()])));
-  d.separador().nota(`Anexo generado el ${fmtFechaHora(new Date())} por ${usuario.nombre}. No modifica el documento firmado, cuya huella SHA-256 es ${c.huella}.`);
+  d.separador().nota(`Anexo generado el ${fmtFechaHora(new Date())} por ${usuario.nombre}. No modifica el documento firmado.`);
   return unirPdf(doc.datos, await d.terminar(`Anexo del consentimiento n.º ${c.id}. Documento reservado (Ley 1581 de 2012).`));
 }

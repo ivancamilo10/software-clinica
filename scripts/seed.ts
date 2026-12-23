@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { sembrarEjemplo } from "./ejemplo";
+import { sembrarEjemplo } from "../src/lib/ejemplo";
 import { and, asc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { db, schema } from "../src/db";
 import { TZ_OFFSET, hoyISO, rangoDia } from "../src/lib/fechas";
@@ -555,6 +555,19 @@ async function sembrarHistorico() {
   console.log("✔ Histórico de seis meses para los gráficos.");
 }
 
+/** Pacientes que dejaron de venir, para «Pacientes por recuperar». */
+async function sembrarPorRecuperar() {
+  const hace = (meses: number) => new Date(Date.now() - meses * 30.5 * 86_400_000).toISOString().slice(0, 10);
+  await db
+    .insert(pacientes)
+    .values([
+      { nombres: "Beatriz", apellidos: "Olarte Ficticia", documento: "90000001", telefono: "300 000 0011", canalRecordatorio: "whatsapp", ultimaAtencion: hace(4) },
+      { nombres: "Camilo", apellidos: "Rueda Ficticio", documento: "90000002", telefono: "300 000 0012", canalRecordatorio: "whatsapp", ultimaAtencion: hace(8) },
+      { nombres: "Dora", apellidos: "Lemus Ficticia", documento: "90000003", telefono: "300 000 0013", ultimaAtencion: hace(14) },
+    ])
+    .onConflictDoNothing();
+}
+
 async function main() {
   // Los datos de demostración (pacientes ficticios) nunca deben ir a la base real por accidente.
   // Para una base de pruebas en Neon (p. ej. una rama "demo") hay que pedirlo explícitamente.
@@ -571,6 +584,7 @@ async function main() {
     await sembrarPacks();
     await sembrarPlataforma();
     await sembrarHistorico();
+    await sembrarPorRecuperar();
     await sembrarEjemplo();
     return;
   }
@@ -778,6 +792,7 @@ async function main() {
   await sembrarPacks();
   await sembrarPlataforma();
   await sembrarHistorico();
+  await sembrarPorRecuperar();
   await sembrarEjemplo();
 }
 

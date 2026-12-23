@@ -18,7 +18,7 @@ export default async function HistoriasPage({ searchParams }: PageProps<"/histor
 
   return (
     <div>
-      <PageHeader title="Historias clínicas" subtitle="Evoluciones de tus pacientes (los que atiendes o tienes con acceso de emergencia). Busca por paciente, diagnóstico o CIE-10." />
+      <PageHeader title="Historias clínicas" subtitle="Evoluciones de tus pacientes (los que atiendes o tienes con acceso de emergencia). Busca por paciente, documento, diagnóstico o CIE-10." />
       <form className="mb-6 flex max-w-md items-center gap-2" role="search">
         <input name="q" defaultValue={q} placeholder="Ej. hipertensión, I10, García…" className="input" aria-label="Buscar en historias" />
         <button className="btn-circle" aria-label="Buscar">
@@ -27,7 +27,14 @@ export default async function HistoriasPage({ searchParams }: PageProps<"/histor
       </form>
 
       <div className="card p-2">
-        {lista.length === 0 && <Empty>Sin resultados.</Empty>}
+        {lista.length === 0 && (
+          <Empty>
+            {q ? "Ninguna consulta coincide. Si es un paciente nuevo, todavía no tiene consultas. " : "Todavía no hay consultas. "}
+            <Link href={q ? `/pacientes?q=${encodeURIComponent(q)}` : "/pacientes"} className="font-semibold text-brand hover:underline">
+              Buscar en Pacientes
+            </Link>
+          </Empty>
+        )}
         {lista.map((c) => (
           <Link key={c.id} href={`/pacientes/${c.pacienteId}`} className="fila md:grid-cols-[1.4fr_1.6fr_1fr_0.9fr]">
             <span className="flex min-w-0 items-center gap-3">

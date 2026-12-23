@@ -55,6 +55,6 @@ export async function pdfPractica(u: { id: number; nombre: string }) {
       { rotulo: p.despues ? `Después, ${p.despues.fecha}` : "Después", jpeg: p.despues && (datos.get(p.despues.id) ?? null), vacio: "Pendiente: se toma en el control" },
     ]);
   }
-  d.nota(`Generado el ${fmtFechaHora(new Date())} por ${u.nombre}. En un paciente real, cada foto lleva además su fecha, hora y huella de seguridad.`);
+  d.nota(`Generado el ${fmtFechaHora(new Date())} por ${u.nombre}. En un paciente real, cada foto lleva además su fecha y hora.`);
   return d.terminar("PRÁCTICA. Este documento no pertenece a ningún paciente.");
 }

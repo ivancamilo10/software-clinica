@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { accesoHC } from "@/lib/hc";
 import { PestanasPaciente } from "@/components/ficha-paciente";
 import { Camera } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { fmtFecha } from "@/lib/fechas";
-import { getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
+import { getVitrina } from "@/lib/vitrina";
+import { consentimientoVigente, getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
 import { getPaciente } from "@/lib/queries";
 import { porZona } from "@/lib/zonas-foto";
 import { ComparadorFotos } from "@/components/comparador-fotos";
+import { Eliminar } from "@/components/ui/crud";
+import { borrarFotoPrueba } from "@/lib/prueba-actions";
 import { Empty, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Antes y después" };
@@ -17,12 +19,13 @@ export const metadata: Metadata = { title: "Antes y después" };
 export default async function FotosPacientePage({ params }: PageProps<"/pacientes/[id]/fotos">) {
   const u = await requerir("fotos");
   const id = Number((await params).id);
-  const [data, fotos, acceso] = await Promise.all([getPaciente(id), getFotosPaciente(id), accesoHC(u, id)]);
+  const [data, fotos, difusion, vitrina] = await Promise.all([getPaciente(id), getFotosPaciente(id), consentimientoVigente(id, "difusion"), getVitrina(id)]);
+  const compartir = { pacienteId: id, autorizado: !!difusion, enVitrina: vitrina.map((v) => `${v.antesId}-${v.despuesId}`) };
   if (!data) notFound();
   const p = data.paciente;
   return (
     <div className="max-w-5xl space-y-6">
-      <PestanasPaciente id={id} rol={u.rol} historia={acceso.ok} activa="fotos" />
+      <PestanasPaciente id={id} rol={u.rol} activa="fotos" />
       <PageHeader
         title="Antes y después"
         subtitle={`${p.nombres} ${p.apellidos}`}
@@ -34,13 +37,13 @@ export default async function FotosPacientePage({ params }: PageProps<"/paciente
       />
       {!fotos.length && <Empty>Aún no tiene fotos.</Empty>}
       {porZona(fotos).map((g) => {
-        const lados = (tipo: string) => g.fotos.filter((f) => f.tipo === tipo).map((f) => ({ src: `/api/fotos/${f.id}`, etiqueta: `${fmtFecha(f.fecha)}${f.nota ? `, ${f.nota.slice(0, 40)}` : ""}` }));
+        const lados = (tipo: string) => g.fotos.filter((f) => f.tipo === tipo).map((f) => ({ id: f.id, fecha: f.fecha.toISOString(), src: `/api/fotos/${f.id}`, etiqueta: `${fmtFecha(f.fecha)}${f.nota ? `, ${f.nota.slice(0, 40)}` : ""}` }));
         const antes = lados("antes").reverse(); // la primera: muestra todo el cambio
         const despues = lados("despues");
         return (
           <section key={g.zona} className="card space-y-4 p-5">
             <h2 className="section-title">{g.zona}</h2>
-            {antes.length && despues.length ? <ComparadorFotos zona={g.zona} antes={antes} despues={despues} /> : <p className="text-sm text-muted">{antes.length ? "Cuando tomes la foto de después, aquí podrás compararlas." : "Falta una foto de antes para comparar."}</p>}
+            {antes.length && despues.length ? <ComparadorFotos zona={g.zona} antes={antes} despues={despues} compartir={compartir} /> : <p className="text-sm text-muted">{antes.length ? "Cuando tomes la foto de después, aquí podrás compararlas." : "Falta una foto de antes para comparar."}</p>}
             <ul className="flex gap-2 overflow-x-auto">
               {g.fotos.map((f) => (
                 <li key={f.id} className="w-28 shrink-0">
@@ -51,6 +54,7 @@ export default async function FotosPacientePage({ params }: PageProps<"/paciente
                       {nombreTipoFoto(f.tipo)}, {fmtFecha(f.fecha)}
                     </span>
                   </a>
+                  {p.esPrueba && <Eliminar action={borrarFotoPrueba} id={f.id} nombre="esta foto" aviso="Es una historia de prueba." />}
                 </li>
               ))}
             </ul>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen, ScanFace } from "@/components/iconos";
+import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen, ScanFace } from "@/components/iconos";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -24,9 +24,11 @@ const grupos = [
       { href: "/pacientes", label: "Pacientes", icon: UserFocus, permiso: "pacientes" },
       { href: "/historias", label: "Historias clínicas", icon: ClipboardText, permiso: "historia" },
       { href: "/fotos", label: "Fotos", icon: Camera, permiso: "fotos" },
+      { href: "/vitrina", label: "Vitrina de resultados", icon: Sparkles, permiso: "fotos" },
       { href: "/mapa-facial", label: "Mapa facial", icon: ScanFace, permiso: "consultar" },
       { href: "/presupuestos", label: "Presupuestos", icon: FileText, permiso: "presupuestos" },
       { href: "/packs", label: "Paquetes", icon: Diamond, permiso: "packs" },
+      { href: "/recuperar", label: "Por recuperar", icon: UserPlus, permiso: "tareas" },
     ],
   },
   {

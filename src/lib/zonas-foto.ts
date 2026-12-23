@@ -16,6 +16,13 @@ export function porZona<T extends { zona: string | null }>(fotos: T[]) {
   return [...grupos.values()];
 }
 
+/** Cuánto tiempo hay entre las dos fotos, como se dice hablando. */
+export function tiempoEntre(antes: string | Date, despues: string | Date) {
+  const dias = Math.max(0, Math.round((new Date(despues).getTime() - new Date(antes).getTime()) / 86_400_000));
+  const [n, uno, varios] = dias < 14 ? [dias, "día", "días"] : dias < 60 ? [Math.round(dias / 7), "semana", "semanas"] : dias < 700 ? [Math.round(dias / 30.4), "mes", "meses"] : [Math.round(dias / 365), "año", "años"];
+  return dias === 0 ? "El mismo día" : `${n} ${n === 1 ? uno : varios}`;
+}
+
 /** Por cada zona: la primera «antes» y la última «después», que es donde se ve todo el cambio. Entra de la más nueva a la más vieja. */
 export function paresAntesDespues<T extends { tipo: string; zona: string | null }>(fotos: T[]) {
   return porZona(fotos)

@@ -6,6 +6,8 @@ import { sumarDias, rangoDia, edad, aMinutos, deMinutos, lunesDe, diaSemana } fr
 import { totalConteo } from "../src/lib/arqueo";
 import { hashPassword, verificarPassword } from "../src/lib/password";
 import { enVistas, fmtCantidad, nombreZonaFacial, totales, zonaCercana, ZONAS_FACIALES } from "../src/lib/mapa-facial";
+import { detectar, filaTitulos, leerCSV, leerDinero, leerFecha, revisar } from "../src/lib/importar-pacientes";
+import { tiempoEntre } from "../src/lib/zonas-foto";
 import { rutaInternaSegura } from "../src/lib/rutas";
 
 test.describe("redirecciones tras ingresar", () => {
@@ -142,4 +144,36 @@ test.describe("mapa facial", () => {
     for (const v of vistas) for (const q of v.puntos) for (const c of [q.u, q.v]) expect(c > 0.02 && c < 0.98).toBe(true);
     expect(vistas.find((v) => v.puntos.some((q) => q.q.x === -0.36))!.k).toBe("derecha");
   });
+});
+
+test.describe("importar pacientes", () => {
+  const HOY = "2026-12-23";
+  test("reconoce columnas con tildes y encabezados previos, y no adivina «Saldo»", () => {
+    expect(detectar(["Nombre del paciente", "N° Identificación", "Teléfono Celular", "Saldo", "Saldo a favor", "Por cobrar"])).toEqual(["nombreCompleto", "documento", "telefono", "", "saldo", "deuda"]);
+    expect(filaTitulos([["Reporte de pacientes"], ["23/12/2026"], ["Nombres", "Apellidos", "Cédula"]])).toBe(2);
+  });
+  test("lee el dinero como se escribe en Colombia y como lo guarda Excel", () => {
+    for (const [t, n] of [["$ 1.250.000", 1250000], ["1,250,000", 1250000], ["1250000", 1250000], ["1.250.000,50", 1250000.5], ["1250.5", 1250.5], ["350.000", 350000], ["", 0], ["-", 0], ["-5000", -5000]] as const) expect(leerDinero(t), t).toBe(n);
+    expect(leerDinero("doscientos")).toBeNull();
+  });
+  test("lee fechas día/mes/año, ISO y el número de Excel; rechaza las que no existen", () => {
+    expect(leerFecha("17/04/1988")).toBe("1988-04-17");
+    expect(leerFecha("1988-04-17")).toBe("1988-04-17");
+    expect(leerFecha("32250")).toBe("1988-04-17");
+    expect(leerFecha("31/02/2000")).toBeNull();
+  });
+  test("separa nombres, limpia documentos y explica cada error", () => {
+    const a = revisar({ nombreCompleto: "Ana María Pérez Gómez", documento: "C.C 1.045.678.901".replace("C.C", "CC"), saldo: "$ 200.000" }, HOY);
+    expect(a.errores).toEqual({});
+    expect(a.datos).toMatchObject({ nombres: "Ana María", apellidos: "Pérez Gómez", tipoDocumento: "CC", documento: "1045678901", saldo: 200000, deuda: 0 });
+    expect(revisar({ nombreCompleto: "Pérez Gómez, Ana", documento: "12345" }, HOY).datos).toMatchObject({ nombres: "Ana", apellidos: "Pérez Gómez" });
+    expect(Object.keys(revisar({ nombres: "Ana", email: "ana@", fechaNacimiento: "01/01/2030", deuda: "-5" }, HOY).errores).sort()).toEqual(["apellidos", "deuda", "documento", "email", "fechaNacimiento"]);
+  });
+  test("CSV con punto y coma, comillas y saltos de línea adentro", () => {
+    expect(leerCSV('\ufeffNombre;Nota\r\n"Pérez; Ana";"dijo ""hola""\nadiós"\r\n\r\n')).toEqual([["Nombre", "Nota"], ["Pérez; Ana", 'dijo "hola"\nadiós']]);
+  });
+});
+
+test("tiempo entre fotos, dicho en palabras", () => {
+  for (const [b, t] of [["2026-01-01", "El mismo día"], ["2026-01-02", "1 día"], ["2026-02-12", "6 semanas"], ["2026-04-01", "3 meses"], ["2028-01-05", "2 años"]]) expect(tiempoEntre("2026-01-01", b)).toBe(t);
 });

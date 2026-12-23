@@ -5,6 +5,7 @@ export const TIPOS_CONSENTIMIENTO = [
   { v: "atencion", l: "Atención en salud" },
   { v: "procedimiento", l: "Procedimiento" },
   { v: "imagenes", l: "Registro fotográfico" },
+  { v: "difusion", l: "Mostrar y publicar resultados" },
   { v: "retiro", l: "Retiro voluntario" },
 ] as const;
 

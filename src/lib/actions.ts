@@ -13,6 +13,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { desdeInputLocal, hoyISO } from "./fechas";
 import { formToObject, idsDe, primerError, type ActionState } from "./action-state";
+import { esDePrueba } from "./prueba";
 import { gastarSaldo } from "./saldo";
 import { requerir } from "./auth";
 import { puedeOperarEnSede, requerirSede } from "./sede";
@@ -316,6 +317,24 @@ export async function crearConsulta(_: ActionState, fd: FormData): Promise<Actio
   revalidatePath(`/pacientes/${d.pacienteId}`);
   revalidatePath("/historias");
   redirect(`/pacientes/${d.pacienteId}`);
+}
+
+/** Reescribe una consulta ya guardada. Sólo en historias de prueba: la base rechaza el cambio en cualquier otra. */
+export async function editarConsultaPrueba(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requerir("consultar");
+  const id = z.coerce.number().int().positive().parse(fd.get("consultaId"));
+  const parsed = ConsultaSchema.safeParse(formToObject(fd));
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const [c] = await db.select({ pacienteId: consultas.pacienteId }).from(consultas).where(eq(consultas.id, id));
+  if (!c || c.pacienteId !== parsed.data.pacienteId || !(await esDePrueba(c.pacienteId))) return { error: "Sólo se pueden editar las consultas de una historia de prueba." };
+  // Lo que se dejó vacío queda vacío.
+  const vacios = Object.fromEntries(Object.keys(ConsultaSchema.shape).filter((k) => !["pacienteId", "turnoId", "motivo", "iaRevisada"].includes(k)).map((k) => [k, null]));
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- no se guardan
+  const { pacienteId, turnoId, iaRevisada, temperatura, peso, ...d } = parsed.data;
+  await db.update(consultas).set({ ...vacios, ...d, temperatura: temperatura?.toString() ?? null, peso: peso?.toString() ?? null }).where(eq(consultas.id, id));
+  await auditar(u, "configuracion", { pacienteId, consultaId: id, detalle: "Editó una consulta de la historia de prueba" });
+  revalidatePath(`/pacientes/${pacienteId}`);
+  redirect(`/pacientes/${pacienteId}#consulta-${id}`);
 }
 
 /* ───────────── Caja ───────────── */

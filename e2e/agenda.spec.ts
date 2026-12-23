@@ -19,7 +19,7 @@ test.describe("agenda", () => {
     // Elegirlo sin sobreturno: el servidor lo rechaza
     await mismo.click();
     await page.getByRole("button", { name: "Reservar turno" }).click();
-    await expect(page.locator("form").getByText(/ya tiene un turno|ocupad|superpone/i)).toBeVisible();
+    await expect(page.locator("form").getByText(/ya tiene un turno|ocupad|superpone/i).first()).toBeVisible();
 
     // Como sobreturno sí se puede
     await abrirNuevoTurno(page, hazem, dia, otro);

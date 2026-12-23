@@ -144,3 +144,18 @@ test.describe("planes, perfiles y utilidades", () => {
     expect(csv([["=1+1", "a;b", -5]])).toBe("\uFEFF'=1+1;\"a;b\";-5\r\n");
   });
 });
+
+test("las imágenes entran al PDF aunque Node comparta memoria entre buffers (Node 26, el de producción)", async () => {
+  const { PDFDocument } = await import("pdf-lib");
+  const { bytesDeBase64 } = await import("../src/lib/bytes");
+  const { ROSTRO_PDF } = await import("../src/lib/rostro-pdf");
+  const antes = Buffer.poolSize;
+  try {
+    Buffer.poolSize = 1 << 20;
+    Buffer.from("x".repeat(9000)); // ocupa el comienzo del espacio compartido
+    const pdf = await PDFDocument.create();
+    for (const jpeg of Object.values(ROSTRO_PDF)) expect((await pdf.embedJpg(bytesDeBase64(jpeg))).width).toBeGreaterThan(0);
+  } finally {
+    Buffer.poolSize = antes;
+  }
+});

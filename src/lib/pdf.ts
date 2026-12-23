@@ -1,5 +1,6 @@
 import "server-only";
 import { LOGO_PDF } from "./logo-pdf";
+import { bytesDeBase64 } from "./bytes";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 
 const A4 = { w: 595.28, h: 841.89 };
@@ -40,7 +41,7 @@ export class Documento {
     pdf.setTitle(limpiar(o.titulo));
     pdf.setLanguage("es-CO");
     pdf.setCreator("Software de la consulta");
-    const d = new Documento(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold), o.encabezado.filter((x): x is string => !!x).map(limpiar), o.logo ? await pdf.embedPng(Buffer.from(LOGO_PDF, "base64")) : null, (o.identidad ?? []).map(limpiar));
+    const d = new Documento(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold), o.encabezado.filter((x): x is string => !!x).map(limpiar), o.logo ? await pdf.embedPng(bytesDeBase64(LOGO_PDF)) : null, (o.identidad ?? []).map(limpiar));
     d.nuevaPagina();
     d.y -= 8;
     d.escribir(o.titulo, { tam: 17, fuerte: true });
@@ -226,7 +227,7 @@ export class Documento {
     if (!m) return this;
     let img: PDFImage;
     try {
-      img = await this.pdf.embedPng(Buffer.from(m[1], "base64"));
+      img = await this.pdf.embedPng(bytesDeBase64(m[1]));
     } catch {
       return this.nota("(imagen no legible)");
     }
@@ -250,7 +251,7 @@ export class Documento {
       const caja = arriba - 16 - alto;
       let img: PDFImage | null = null;
       try {
-        img = f.jpeg ? await this.pdf.embedJpg(Buffer.from(f.jpeg, "base64")) : null;
+        img = f.jpeg ? await this.pdf.embedJpg(bytesDeBase64(f.jpeg)) : null;
       } catch {
         /* foto dañada: se deja el recuadro */
       }
@@ -275,7 +276,7 @@ export class Documento {
     for (const [i, v] of vistas.entries()) {
       const x = M + i * (ancho + 12);
       this.pagina.drawText(limpiar(v.rotulo), { x, y: this.y - 10, size: 8.5, font: this.fuerte, color: GRIS });
-      this.pagina.drawImage(await this.pdf.embedJpg(Buffer.from(v.jpeg, "base64")), { x, y: arriba - alto, width: ancho, height: alto });
+      this.pagina.drawImage(await this.pdf.embedJpg(bytesDeBase64(v.jpeg)), { x, y: arriba - alto, width: ancho, height: alto });
       for (const p of v.puntos) {
         const [r, g, b] = [1, 3, 5].map((n) => parseInt(p.color.slice(n, n + 2), 16) / 255);
         const cx = x + p.u * ancho;

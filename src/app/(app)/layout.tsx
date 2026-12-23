@@ -8,6 +8,7 @@ import { getUsuarioActual } from "@/lib/auth";
 import { getSedeActual, getSedesPermitidas } from "@/lib/sede";
 import { SedeSelector } from "@/components/shell/sede-selector";
 import { BusquedaRapida } from "@/components/shell/busqueda-rapida";
+import { Ayudante } from "@/components/shell/ayudante";
 import { GuiaPantalla } from "@/components/shell/guia-pantalla";
 import { MODULO_DE, nombreRol, puede } from "@/lib/permisos";
 import { moduloActivo } from "@/lib/plan";
@@ -72,6 +73,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Suspense fallback={<span className="esqueleto hidden h-11 w-40 sm:block" />}>
               <SedeSesion />
+            </Suspense>
+            <Suspense fallback={null}>
+              <Ayudante />
             </Suspense>
             <Suspense fallback={null}>
               <GuiaPantalla />

@@ -114,7 +114,7 @@ export async function reservar(r: Reserva): Promise<{ id: number; codigo: string
 export type Hueco = { profesionalId: number; profesional: string; sedeId: number; sede: string; valor: string };
 
 /** Próximos huecos reales para un servicio, repartidos: máximo `porDia` de cada día para dar opciones variadas. */
-export async function buscarHuecos(o: { servicioId?: number | null; profesionalId?: number | null; desde?: string; limite?: number; porDia?: number; horasMinimas?: number; dias?: number; excepto?: string[] }): Promise<Hueco[]> {
+export async function buscarHuecos(o: { servicioId?: number | null; profesionalId?: number | null; sedeId?: number; desde?: string; limite?: number; porDia?: number; horasMinimas?: number; dias?: number; excepto?: string[] }): Promise<Hueco[]> {
   const { limite = 6, porDia = 3, horasMinimas = 2, dias = 30 } = o;
   const [servicio] = o.servicioId ? await db.select().from(servicios).where(eq(servicios.id, o.servicioId)) : [];
   const pros = await db
@@ -127,6 +127,7 @@ export async function buscarHuecos(o: { servicioId?: number | null; profesionalI
         eq(profesionales.activo, true),
         eq(sedes.activa, true),
         o.profesionalId ? eq(profesionales.id, o.profesionalId) : undefined,
+        o.sedeId ? eq(sedes.id, o.sedeId) : undefined,
         servicio?.especialidadId ? eq(profesionales.especialidadId, servicio.especialidadId) : undefined,
         sql`exists (select 1 from horarios h where h.profesional_id = ${profesionales.id} and h.sede_id = ${sedes.id})`,
       ),

@@ -1,0 +1,121 @@
+import { expect, test, type Page } from "@playwright/test";
+import { documentoUnico, FESTIVOS, ingresar, proximoDiaHabil, registrarPaciente } from "./ayudas";
+
+test.use({ actionTimeout: 10_000 });
+
+const abrir = async (page: Page) => {
+  await page.getByRole("button", { name: "Ayudante", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Ayudante" });
+  await expect(panel.getByText("¿Qué necesitas?")).toBeVisible();
+  return panel;
+};
+const pedir = async (panel: ReturnType<Page["getByRole"]>, texto: string) => {
+  await panel.getByLabel("Tu pedido").fill(texto);
+  await panel.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(panel.getByRole("log")).toHaveAttribute("aria-busy", "false");
+};
+
+test.describe("ayudante", () => {
+  test("da una cita conversando, sólo después de confirmarla, y luego marca y cancela", async ({ page }) => {
+    await ingresar(page, "recepcion");
+    const documento = documentoUnico();
+    await registrarPaciente(page, { nombres: "Violeta", apellidos: "Zuñiga Ayudante", documento });
+    const dia = proximoDiaHabil(3, FESTIVOS);
+    const [, m, d] = dia.split("-").map(Number);
+
+    const panel = await abrir(page);
+    await pedir(panel, `Agenda a violeta zuñiga el ${d}/${m}`);
+    // Falta el servicio: lo pregunta con botones
+    await expect(panel.getByText(/¿Qué servicio para Violeta/)).toBeVisible();
+    await panel.getByRole("button", { name: /medicina general/i }).first().click();
+    await expect(panel.getByText(/elige una hora/)).toBeVisible();
+    await panel.getByRole("button", { name: /\d:\d{2}/ }).first().click();
+    await expect(panel.getByText("Revisa los datos antes de guardar.")).toBeVisible();
+
+    // Todavía no existe
+    await page.goto(`/agenda?fecha=${dia}&vista=lista`);
+    await expect(page.getByText("Violeta Zuñiga Ayudante")).toHaveCount(0);
+
+    const p2 = await abrir(page);
+    await pedir(p2, `Agenda a violeta zuñiga el ${d}/${m}`);
+    await p2.getByRole("button", { name: /medicina general/i }).first().click();
+    await p2.getByRole("button", { name: /\d:\d{2}/ }).first().click();
+    await p2.getByRole("button", { name: "Dar la cita" }).click();
+    await expect(p2.getByText("Listo, la cita quedó en la agenda.")).toBeVisible();
+
+    await pedir(p2, "¿cuándo viene Violeta?");
+    await expect(p2.getByText(/tiene 1 cita próxima/)).toBeVisible();
+    await pedir(p2, "confirma la cita de Violeta");
+    await p2.getByRole("button", { name: "Confirmar la cita" }).click();
+    await expect(p2.getByText("Listo, la cita quedó confirmada.")).toBeVisible();
+    await pedir(p2, `cancela la cita de ${documento}`);
+    await p2.getByRole("button", { name: "Cancelar la cita" }).click();
+    await expect(p2.getByText("Listo, la cita quedó cancelada.")).toBeVisible();
+    await pedir(p2, "¿cuándo viene Violeta?");
+    await expect(p2.getByText(/no tiene citas próximas/)).toBeVisible();
+  });
+
+  test("crea una tarea y prepara un mensaje; pregunta lo que falta", async ({ page }) => {
+    await ingresar(page, "recepcion");
+    await registrarPaciente(page, { nombres: "Rubiela", apellidos: "Tarea Ayudante", documento: documentoUnico() });
+    const panel = await abrir(page);
+    await pedir(panel, "Crea una tarea para Rubiela");
+    await expect(panel.getByText(/¿Qué hay que hacer con Rubiela/)).toBeVisible();
+    await pedir(panel, "llamarla para saber cómo sigue");
+    await panel.getByRole("button", { name: "Crear la tarea" }).click();
+    await expect(panel.getByText("Listo, la tarea quedó creada.")).toBeVisible();
+    await panel.getByRole("link", { name: "Ver tareas" }).click();
+    await expect(page.getByText("Llamarla para saber cómo sigue").filter({ visible: true }).first()).toBeVisible();
+
+    // No autorizó mensajes: no se prepara
+    await pedir(panel, "escríbele a Rubiela que su pedido llegó");
+    await expect(panel.getByText(/no ha autorizado que le escribamos/)).toBeVisible();
+  });
+
+  test("respeta los permisos y no da consejos médicos", async ({ page }) => {
+    await ingresar(page, "recepcion");
+    let panel = await abrir(page);
+    await expect(panel.getByRole("button", { name: "Citas de mañana", exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "¿Cuánto entró este mes?" })).toHaveCount(0);
+    await pedir(panel, "¿cuánto facturamos este mes?");
+    await expect(panel.getByText("Los totales de la clínica sólo los ve la administración.")).toBeVisible();
+    await expect(panel.getByRole("log")).not.toContainText("$");
+    await pedir(panel, "¿qué crema le receto a Laura para el acné?");
+    await expect(panel.getByText(/Eso lo decide la médica/)).toBeVisible();
+    await pedir(panel, "¿cómo registro un pago?");
+    await expect(panel.getByRole("link", { name: "Ir a caja" })).toBeVisible();
+
+    await page.context().clearCookies();
+    await ingresar(page, "contador");
+    panel = await abrir(page);
+    await pedir(panel, "¿qué citas hay hoy?");
+    await expect(panel.getByText("Tu usuario no tiene permiso para eso.")).toBeVisible();
+
+    await page.context().clearCookies();
+    await ingresar(page, "admin");
+    panel = await abrir(page);
+    await panel.getByRole("button", { name: "¿Cuánto entró este mes?" }).click();
+    await expect(panel.getByText(/entraron \$/)).toBeVisible();
+  });
+
+  test("en el celular ocupa la pantalla y todos los pedidos del comienzo responden", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await ingresar(page, "admin");
+    const panel = await abrir(page);
+    const caja = await panel.boundingBox();
+    expect(caja).toMatchObject({ x: 0, y: 0, width: 390 });
+    const nombres = await panel.getByRole("log").getByRole("button").allTextContents();
+    expect(nombres.length).toBeGreaterThan(6);
+    for (const n of nombres) {
+      await panel.getByRole("button", { name: n, exact: true }).click();
+      await expect(panel.getByRole("log")).toHaveAttribute("aria-busy", "false");
+      await expect(panel.getByRole("alert"), n).toHaveCount(0);
+      await expect(panel.getByRole("log").locator("li p").nth(1), n).toHaveText(/\S/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await panel.getByRole("button", { name: "Empezar de nuevo" }).click();
+    }
+    await panel.getByRole("button", { name: "Cerrar ayudante" }).click();
+    await expect(panel).toHaveCount(0);
+  });
+});

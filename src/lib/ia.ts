@@ -28,7 +28,7 @@ export async function exigirCupo() {
 }
 
 type Quien = { usuarioId?: number | null; pacienteId?: number | null; conversacionId?: number | null };
-type Origen = { modulo: "historia" | "whatsapp" | "supervision"; operacion: string };
+type Origen = { modulo: "historia" | "whatsapp" | "supervision" | "ayudante"; operacion: string };
 
 async function llamar(ruta: string, init: RequestInit) {
   let r: Response;

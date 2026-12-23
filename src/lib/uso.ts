@@ -9,7 +9,7 @@ const { usoServiciosTerceros: uso } = schema;
 
 type Registro = Consumo & {
   servicio: "llm" | "stt" | "whatsapp" | "factus";
-  modulo: "historia" | "whatsapp" | "supervision" | "facturacion" | "consentimientos" | "recordatorios";
+  modulo: "historia" | "whatsapp" | "supervision" | "facturacion" | "consentimientos" | "recordatorios" | "ayudante";
   operacion: string;
   modelo?: string;
   simulado: boolean;

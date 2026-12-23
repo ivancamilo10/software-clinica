@@ -196,3 +196,18 @@ test("práctica: la foto del celular aparece sola en el computador, se compara, 
   expect((await contexto.request.get(src!)).status()).toBe(404);
   for (const c of [contexto, otro, ajeno]) await c.close();
 });
+
+test("en el celular, tomar varias fotos no ensancha la pantalla", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await ingresar(page, "recepcion");
+  await page.goto("/pacientes?q=000000");
+  const id = (await page.getByRole("link", { name: /Paciente de Prueba/ }).first().getAttribute("href"))!.match(/\d+/)![0];
+  await page.goto(`/fotos?paciente=${id}`);
+  await page.getByRole("button", { name: "Cuello", exact: true }).click();
+  const jpg = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#cc9977" } }).jpeg().toBuffer();
+  await page.locator("input[data-galeria]").setInputFiles(Array.from({ length: 6 }, (_, i) => ({ name: `f${i}.jpg`, mimeType: "image/jpeg", buffer: jpg })));
+  await expect(page.getByRole("img", { name: "Antes, Cuello" })).toHaveCount(6);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(page.getByText("6 fotos guardadas en la ficha")).toBeVisible({ timeout: 15_000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

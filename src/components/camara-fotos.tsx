@@ -410,7 +410,7 @@ export function CamaraFotos({ inicial, datosIniciales, deHoy, practica = false }
           </Link>
         </section>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
           <section className="space-y-5">
             <div className="card space-y-3 p-5">
               <h2 className="section-title">¿Qué zona?</h2>
@@ -577,9 +577,9 @@ function Tira({ tomas, conPaciente = false, onDeshacer, onReintentar }: { tomas:
       <p role="status" className="text-sm font-semibold text-success">
         {guardadas > 0 && (guardadas === 1 ? "1 foto guardada en la ficha" : `${guardadas} fotos guardadas en la ficha`)}
       </p>
-      <ul className="flex gap-3 overflow-x-auto pb-2">
+      <ul className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2">
         {tomas.map((t) => (
-          <li key={t.clave} className="card w-36 shrink-0 overflow-hidden">
+          <li key={t.clave} className="card w-28 shrink-0 sm:w-36 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local */}
             <img src={t.url} alt={`${nombreTipo(t.tipo)}, ${t.zona}`} className="aspect-square w-full object-cover" />
             <div className="space-y-1 p-2 text-xs">

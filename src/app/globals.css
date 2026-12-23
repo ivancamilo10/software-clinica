@@ -320,3 +320,10 @@ input::-webkit-date-and-time-value {
     background: white;
   }
 }
+
+/* Una columna sin medida crece con lo que tenga adentro (p. ej. una tira de fotos) y ensancha la página en el celular. */
+@layer base {
+  .grid {
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}

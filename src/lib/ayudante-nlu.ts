@@ -9,6 +9,7 @@ export const HERRAMIENTAS = [
   "agenda", // citas de un día
   "huecos", // horas libres
   "agendar",
+  "reprogramar",
   "llego",
   "confirmar",
   "cancelar",
@@ -23,6 +24,9 @@ export const HERRAMIENTAS = [
   "resumen", // cómo va el día
   "tarea",
   "mensaje",
+  "sala", // quién está esperando y quién falta por llegar
+  "fotos",
+  "abrir", // ir a una pantalla
   "ayuda",
 ] as const;
 export type Herramienta = (typeof HERRAMIENTAS)[number];
@@ -45,14 +49,18 @@ export type Orden = {
 
 /** Lo que el ayudante le devuelve a la pantalla. */
 export type Accion =
-  | { tipo: "cita"; pacienteId: number; servicioId: number; profesionalId: number; inicio: string }
+  | { tipo: "cita"; pacienteId: number; servicioId?: number; profesionalId: number; inicio: string; reprogramar?: number }
   | { tipo: "estado"; turnoId: number; estado: "en_sala" | "confirmado" | "cancelado" }
   | { tipo: "tarea"; pacienteId: number; texto: string; para?: string };
 export type Fila = { titulo: string; detalle?: string; valor?: string; href?: string; whatsapp?: string };
 export type Espera = { campo: "paciente" | "servicio" | "texto" | "cuando"; orden: Orden };
+/** De qué se venía hablando: permite seguir con «¿y el jueves?» o «escríbele que…» sin repetir el nombre. */
+export type Memoria = { pacienteId?: number; herramienta?: Herramienta };
 export type Respuesta = {
   texto: string;
+  memoria?: Memoria;
   filas?: Fila[];
+  pasos?: string[];
   opciones?: { label: string; orden: Orden }[];
   confirmar?: { titulo: string; lineas: string[]; boton: string; accion: Accion };
   mensaje?: { celular: string | null; texto: string };
@@ -63,29 +71,36 @@ export type Respuesta = {
 
 /** Pedidos de criterio clínico: el ayudante no los contesta ni los manda al modelo. */
 export const pideCriterioMedico = (texto: string) =>
-  /\b(que|cual|cuant[oa]s?|cada cuanto) .*\b(recet\w*|formul(o|ar|arle)|dosis|medicamento|crema|tratamiento (le|es|para)|diagnostico|unidades (le|de|se))\b|\b(diagnostica(r|me)?|que (enfermedad )?tiene (el|la|este|esta) paciente|es (maligno|cancer|melanoma)|receta(le|r|me))\b/.test(normalizar(texto));
+  /^\W*(y |dime |sabes )?(que|cual|cuant[oa]s?|cada cuanto) .*\b(recet\w*|formul(o|ar|arle)|dosis|medicamento|crema|tratamiento (le|es|para)|diagnostico|unidades (le|de|se))\b|\b(diagnostica(r|me)?|que (enfermedad )?tiene (el|la|este|esta) paciente|es (maligno|cancer|melanoma)|receta(le|r|me))\b/.test(normalizar(texto));
 
 const REGLAS: [Herramienta, RegExp][] = [
   ["ayuda", /^(ayuda|menu|hola|buen[oa]s( dias| tardes| noches)?|que (puedes|sabes) hacer.*)[\s!.?]*$/],
   ["ayuda", /^(como (se |puedo |hago (para )?|registro|creo|cambio|agrego|tomo|envio|cobro|doy|importo|descargo|imprimo)|por que|donde (veo|esta|encuentro|anoto|practico))/],
+  ["ayuda", /^(muchas )?gracias\b/],
   ["tarea", /\b(recuerdame|recordarme|(crea|anota|agrega|pon|deja)(r|me)? (una |la )?(tarea|nota|pendiente)|anota(r|me)? que)\b/],
   ["sin_confirmar", /\b(sin confirmar|por confirmar|no han? confirmado|falta(n)? (por )?confirmar|recorda(r|torios?)|recuerda(les|le)? )/],
   ["mensaje", /\b(escrib(e|ir)(le|les)?|manda(r)?(le|les)?|envia(r)?(le|les)?|redacta(r|me)?|dile)\b/],
   ["recuperar", /\b(recuperar|dejaron de venir|no (han )?(vuelto|volvieron|vuelven)|hace (tiempo|meses) que no vien(e|en)|inactivos)\b/],
+  ["reprogramar", /\b(reprograma(r|le|la)?|reagenda(r|le|la)?|muev(e|ele|ela)(la|le)?|mover(le|la)?|corre(r|le|la)? (la )?cita|cambia(r|le)? (la |de )?(cita|hora|fecha|dia)|cambiala|pasa(r|le)? (la )?cita|pasala|aplaza(r|la)?)\b/],
+  ["sala", /\b(quien(es)? (ya )?(llego|llegaron|esta(n)?|hay|sigue(n)?|espera(n)?)|falta(n)? por (llegar|atender|venir)|sala de espera|esperando|que (pacientes )?(estan|hay) en (la )?sala|no han? llegado)\b/],
   ["llego", /\b(ya )?(llego|esta en (la )?sala|esta aqui)\b/],
-  ["cancelar", /\b(cancela(r|le)?|anula(r|le)?)\b/],
-  ["agendar", /\b(agenda(r|le|me|lo|la)? (a |una |la |cita )|(da(r|le)?|crea(r|le)?|aparta(r|le)?|reserva(r|le)?|program(a|ar)(le)?|pon(er|le)?|saca(r|le)?) (una |la |un )?(cita|turno|espacio))/],
+  ["cancelar", /\b(cancela(r|le)?|anula(r|le)?|(quita|borra|elimina)(r|le)? (la |esa )?cita|no (viene|vendra|va a venir|puede (venir|asistir|ir)|podra (venir|asistir)|asiste|asistira))\b/],
+  ["agendar", /\b(agenda(r|le|me|lo|la)? (a |una |la |cita )|(da(r|le)?|crea(r|le)?|aparta(r|le)?|reserva(r|le)?|program(a|ar)(le)?|pon(er|le)?|saca(r|le)?|haz(le)?|hacer(le)?|quiero|necesito|quiere|necesita|separa(r|le)?) (una |la |un )?(cita|turno|espacio)|(una |nueva )cita (para|a) (?!hoy|manana|el |la |esta))/],
   ["huecos", /\b(huecos?|hora(s)? libres?|espacios?( libres?)?|disponib(le|les|ilidad)|cupos?)\b/],
   ["confirmar", /\bconfirma(r|le)?\b/],
   ["proxima_cita", /\b(cuando (viene|vuelve|tiene|es)|a que hora (viene|tiene|es)|proxima cita)\b/],
   ["cumpleanos", /\b(cumple(n|anos)?|cumpleaneros)\b/],
-  ["deudas", /\b(debe(n)?|deuda(s)?|deudores|moros[oa]s?|saldos? pendientes?|por cobrar)\b/],
-  ["ingresos", /\b(ingres(os|o|amos)|factur(amos|ado)|vend(imos|ido|io)|gan(amos|ado|ancias?)|recaud(amos|o|ado)|gastos|gastamos|utilidad|cuanto (se )?(genero|hizo|entro)|como va el mes)\b/],
-  ["inventario", /\b(inventario|existencias|stock|se (esta )?acab(a|ando|an)|agotad[oa]s?|por vencer|vencid[oa]s?|que (hay que|debo|falta) (comprar|pedir)|que comprar)\b/],
+  ["deudas", /\b(debe(n)?|deuda(s)?|deudores|moros[oa]s?|saldos? pendientes?|por cobrar|cobra(r|rle|le)|(un |el )?pago de|pagarle|paz y salvo)\b/],
+  ["ingresos", /\b(ingres(os|o|amos)|factur(amos|ado)|vend(imos|ido|io)|gan(amos|ado|ancias?)|recaud(amos|o|ado)|gastos|gastamos|utilidad|cuanto (se |hemos |ha |hay )?(genero|hizo|hicimos|hice|hecho|entro|entrado|plata|dinero)|como va el mes)\b/],
+  ["inventario", /\b(inventario|existencias|stock|acab(a|an|ando|aron|o)|poc[oa]s? unidades|se vence(n)?|agotad[oa]s?|por vencer|vencid[oa]s?|que (hay que|debo|falta) (comprar|pedir)|que comprar)\b/],
   ["resumen", /\b(resumen|como va(mos)? (el dia|hoy)|que (hay|tengo) (pendiente|para hoy|hoy)|pendientes|tareas|que me falta)\b/],
   ["agenda", /\b(agenda|citas?|turnos?|pacientes (de|del|para) (hoy|manana|el|la)|quien(es)? vien(e|en)|a quien(es)? atiendo)\b/],
+  ["fotos", /\bfotos?\b/],
+  ["abrir", /^(quiero ver|ver|abre|abrir|llevame|ve|ir|vamos|muestrame|crear?|registrar?|agregar?|nuev[oa]|importar?)\b/],
   ["paciente", /\b(busca(r|me)?|abr(e|ir)|ficha|telefono|celular|datos|historia) (a |de |del |la |al )*/],
 ];
+
+export const CUMPLE = "De parte del equipo de la Dra. Angélica Gnecco te deseamos un feliz cumpleaños";
 
 /** La orden que mejor describe lo escrito, o null si las reglas no la reconocen. */
 export function leerOrden(texto: string, hoy: string): Orden | null {
@@ -93,17 +108,33 @@ export function leerOrden(texto: string, hoy: string): Orden | null {
   const herramienta = REGLAS.find(([, re]) => re.test(t))?.[0];
   if (!herramienta) return null;
   const o: Orden = { herramienta };
-  const fecha = leerDia(t, hoy);
+  // «Mueve la cita del viernes para el lunes»: vale el último día, que es el destino.
+  const destino = herramienta === "reprogramar" ? /^.*\b(?:para|al)\b(.+)$/.exec(t)?.[1] : undefined;
+  const fecha = (destino && leerDia(destino, hoy)) || leerDia(t, hoy);
   if (fecha) o.fecha = fecha;
-  if (["agendar", "huecos"].includes(herramienta)) {
+  if (herramienta === "mensaje" && /\b(cumpleanos|feliz cumple)\b/.test(t)) o.texto = CUMPLE;
+  if (["agendar", "huecos", "reprogramar"].includes(herramienta)) {
     const h = leerHora(t);
     if (h) o.hora = h;
     else if (/\b(por|en|de) la manana\b/.test(t)) o.franja = "manana";
     else if (/\b(por|en|de) la tarde\b/.test(t)) o.franja = "tarde";
   }
-  if (herramienta === "ingresos") o.mes = leerMes(t, hoy);
-  if (herramienta === "tarea" || herramienta === "mensaje") o.texto = leerTexto(texto, herramienta);
+  if (herramienta === "ingresos" && !(fecha && fecha <= hoy && !/\bmes\b/.test(t))) {
+    o.mes = leerMes(t, hoy);
+    delete o.fecha;
+  }
+  if (herramienta === "tarea" || (herramienta === "mensaje" && !o.texto)) o.texto = leerTexto(texto, herramienta);
   return o;
+}
+
+/** «¿Y el jueves?», «¿y el mes pasado?»: la misma consulta de antes con otra fecha. */
+export function leerContinuacion(texto: string, antes: Herramienta | undefined, hoy: string): Orden | null {
+  const t = normalizar(texto).replace(/[¿?¡!]/g, "").trim();
+  if (!antes || !/^(y|pero|ahora) /.test(t) || t.split(" ").length > 7) return null;
+  if (antes === "ingresos" && /\b(hoy|ayer)\b/.test(t)) return { herramienta: antes, fecha: leerDia(t, hoy)! };
+  if (antes === "ingresos") return new RegExp(`\\bmes\\b|${MESES.join("|")}`).test(t) ? { herramienta: antes, mes: leerMes(t, hoy) } : null;
+  const fecha = leerDia(t, hoy);
+  return fecha && ["agenda", "huecos", "sin_confirmar"].includes(antes) ? { herramienta: antes, fecha } : null;
 }
 
 const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
@@ -181,6 +212,8 @@ const COMUNES = new Set(
   dame dale dar crea crear pon poner aparta reserva programa saca busca buscar abre abrir ficha historia telefono celular datos paciente pacientes doctora doctor dra dr senora senor dona don
   llego confirma confirmar cancela cancelar anula cuando viene vuelve tiene cuanto cuantos debe deben deuda deudas saldo pendiente pendientes tarea nota recuerdame anota llamar llamarla llamarlo llama
   escribe escribele manda mandale envia enviale mensaje mensajes whatsapp dile diciendo redacta pedido producto favor quiero necesito puedes nuevo nueva primera vez control consulta valoracion facial laser
+  ella ellos ellas eso mismo misma algo nada mueve mover muevele cambia cambiar cambiale pasa pasala reprograma reagenda corre aplaza todavia tambien gracias
+  hazle haz quita quitar borra borrar elimina venir viniendo cobrale cobrar cobra pago pagos foto fotos tomarle tomar tomale cumpleanos feliz necesita quiere separa separale
   esta aqui sala es son fue ser como donde pasar quedo listo lista llegaron mandar enviar pagar cobrar resultado resultados
   lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre`.split(/\s+/),
 );

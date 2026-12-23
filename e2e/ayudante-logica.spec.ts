@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { leerDia, leerHora, leerMes, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
+import { leerContinuacion, leerDia, leerHora, leerMes, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
 
 const HOY = "2026-12-23"; // miércoles
 
@@ -18,6 +18,9 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
       ["ya llegó don Carlos", "llego"],
       ["confirma la cita de Laura", "confirmar"],
       ["cancela la cita de Laura del viernes", "cancelar"],
+      ["mueve la cita de Laura para el lunes a las 10", "reprogramar"],
+      ["pásala para el jueves", "reprogramar"],
+      ["cámbiale la hora a Laura", "reprogramar"],
       ["¿quién está sin confirmar mañana?", "sin_confirmar"],
       ["recuérdales la cita a los de mañana", "sin_confirmar"],
       ["¿cuándo viene Laura?", "proxima_cita"],
@@ -38,6 +41,22 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
       ["escríbele a Laura que su pedido llegó", "mensaje"],
       ["mándale un mensaje a Laura", "mensaje"],
       ["¿cómo registro un pago?", "ayuda"],
+      ["hazle una cita a Mateo para el martes a las 3 pm", "agendar"],
+      ["quiero una cita para Mateo", "agendar"],
+      ["Mateo no viene mañana", "cancelar"],
+      ["no puede venir Mateo", "cancelar"],
+      ["quita la cita de Mateo", "cancelar"],
+      ["¿quién falta por llegar?", "sala"],
+      ["¿quién está en sala?", "sala"],
+      ["cóbrale a Laura", "deudas"],
+      ["registrar un pago de Laura", "deudas"],
+      ["¿cuánto hicimos este mes?", "ingresos"],
+      ["¿qué productos se están acabando?", "inventario"],
+      ["¿qué se vence pronto?", "inventario"],
+      ["tomarle foto a Laura", "fotos"],
+      ["llévame a caja", "abrir"],
+      ["crear un paciente", "abrir"],
+      ["gracias", "ayuda"],
       ["hola", "ayuda"],
     ];
     for (const [frase, h] of casos) expect(leerOrden(frase, HOY)?.herramienta, frase).toBe(h);
@@ -77,6 +96,13 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
     for (const [t, h] of casos) expect(leerHora(t), t).toBe(h);
   });
 
+  test("sigue la conversación con otra fecha", () => {
+    expect(leerContinuacion("¿y el jueves?", "agenda", HOY)).toEqual({ herramienta: "agenda", fecha: "2026-12-24" });
+    expect(leerContinuacion("¿y el mes pasado?", "ingresos", HOY)).toEqual({ herramienta: "ingresos", mes: "2026-11" });
+    expect(leerContinuacion("¿y el jueves?", "deudas", HOY)).toBeNull();
+    expect(leerOrden("mueve la cita del viernes de Laura para el lunes a las 10", HOY)).toMatchObject({ fecha: "2026-12-28", hora: "10:00" });
+  });
+
   test("meses", () => {
     expect(leerMes("este mes", HOY)).toBe("2026-12");
     expect(leerMes("mes pasado", HOY)).toBe("2026-11");
@@ -92,7 +118,7 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
 
   test("lo clínico no se contesta", () => {
     for (const t of ["¿Qué crema le receto a Laura para el acné?", "¿cuántas unidades de botox le pongo en la frente? dime cuántas unidades le aplico", "¿es maligno este lunar?", "¿qué tiene la paciente?", "diagnostica esta mancha"]) expect(pideCriterioMedico(t), t).toBe(true);
-    for (const t of ["¿Qué citas hay mañana?", "¿cuánto debe Laura?", "agenda a Laura para tratamiento facial", "¿qué hay que comprar?", "cancela la cita"]) expect(pideCriterioMedico(t), t).toBe(false);
+    for (const t of ["¿Qué citas hay mañana?", "¿cuánto debe Laura?", "escríbele que su crema ya llegó", "agenda a Laura para tratamiento facial", "¿qué hay que comprar?", "cancela la cita"]) expect(pideCriterioMedico(t), t).toBe(false);
   });
 
   test("servicio por parecido; si empatan, los devuelve todos", () => {

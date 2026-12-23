@@ -7,7 +7,7 @@ import { db, schema } from "@/db";
 import { cambiarEstadoTurno } from "./actions";
 import { ejecutar, nombresEnBase, permitido, sugerencias } from "./ayudante";
 import { interpretar, modeloDelAyudante } from "./ayudante-modelo";
-import { HERRAMIENTAS, leerDia, leerHora, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, restaurarPersonas, type Accion, type Orden, type Respuesta } from "./ayudante-nlu";
+import { HERRAMIENTAS, leerContinuacion, leerDia, leerHora, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, restaurarPersonas, type Accion, type Orden, type Respuesta } from "./ayudante-nlu";
 import { getUsuarioActual, requerir } from "./auth";
 import { DIAS, desdeInputLocal, diaSemana, hoyISO } from "./fechas";
 import { pareceConsejoMedico } from "./ia-guardrail";
@@ -32,9 +32,10 @@ const OrdenSchema = z.object({
   texto: z.string().max(1500).optional(),
   mes: z.string().regex(/^\d{4}-\d{2}$/).optional(),
 });
+const memoria = z.object({ pacienteId: id.optional(), herramienta: z.enum(HERRAMIENTAS).optional() }).optional();
 const Pedido = z.union([
-  z.object({ orden: OrdenSchema }),
-  z.object({ frase: z.string().trim().min(1).max(500), espera: z.object({ campo: z.enum(["paciente", "servicio", "texto", "cuando"]), orden: OrdenSchema }).optional() }),
+  z.object({ orden: OrdenSchema, memoria }),
+  z.object({ memoria, frase: z.string().trim().min(1).max(500), espera: z.object({ campo: z.enum(["paciente", "servicio", "texto", "cuando"]), orden: OrdenSchema }).optional() }),
 ]);
 export type PedidoAyudante = z.input<typeof Pedido>;
 
@@ -51,13 +52,13 @@ export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta>
   const d = Pedido.safeParse(entrada);
   if (!d.success) return { texto: "Escribe un pedido de hasta 500 letras.", error: true };
   try {
-    if ("orden" in d.data) return (await ejecutar({ u, sede, frase: "" }, d.data.orden)) ?? { texto: "No pude con eso.", error: true };
+    if ("orden" in d.data) return (await ejecutar({ u, sede, frase: "", memoria: d.data.memoria }, d.data.orden)) ?? { texto: "No pude con eso.", error: true };
 
     const { frase, espera } = d.data;
-    const c = { u, sede, frase };
+    const c = { u, sede, frase, memoria: d.data.memoria };
     const hoy = hoyISO();
     if (pideCriterioMedico(frase)) return NO_CLINICO;
-    const propia = leerOrden(frase, hoy);
+    const propia = leerOrden(frase, hoy) ?? (espera ? null : leerContinuacion(frase, d.data.memoria?.herramienta, hoy));
     // Lo que se le estaba preguntando, salvo que la persona cambie de tema.
     const dia = leerDia(frase, hoy);
     const hora = leerHora(frase);
@@ -87,7 +88,7 @@ export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta>
     if (conIA) return conIA;
     return (
       (await ejecutar(c, { herramienta: "ayuda" })) ?? {
-        texto: /^\W*(hola|ayuda|menu|buen[oa]s)/i.test(frase) ? "Hola. Pídeme algo de la agenda, los pacientes, los cobros o los productos." : "No entendí. Prueba con otras palabras o elige una de estas.",
+        texto: /^\W*(hola|ayuda|menu|men[uú]|buen[oa]s|qu[eé] (puedes|sabes))/i.test(frase) ? "Hola. Pídeme algo de la agenda, los pacientes, los cobros o los productos." : "No entendí. Prueba con otras palabras o elige una de estas.",
         opciones: sugerencias(u),
       }
     );
@@ -114,7 +115,7 @@ async function preguntarAlModelo(c: Parameters<typeof ejecutar>[0], hoy: string)
 }
 
 const AccionSchema = z.discriminatedUnion("tipo", [
-  z.object({ tipo: z.literal("cita"), pacienteId: id, servicioId: id, profesionalId: id, inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/) }),
+  z.object({ tipo: z.literal("cita"), pacienteId: id, servicioId: id.optional(), profesionalId: id, inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), reprogramar: id.optional() }),
   z.object({ tipo: z.literal("estado"), turnoId: id, estado: z.enum(["en_sala", "confirmado", "cancelado"]) }),
   z.object({ tipo: z.literal("tarea"), pacienteId: id, texto: z.string().min(3).max(300), para: fecha.optional() }),
 ]);
@@ -129,11 +130,15 @@ export async function hacerConAyudante(entrada: Accion): Promise<Respuesta> {
     const sede = await requerirSede();
     const inicio = desdeInputLocal(a.inicio);
     if (inicio.getTime() < Date.now()) return { texto: "No se guardó: esa hora ya pasó.", error: true };
-    const r = await reservar({ pacienteId: a.pacienteId, servicioId: a.servicioId, profesionalId: a.profesionalId, sedeId: sede.id, inicio, origen: "recepcion" });
-    if (r.error !== undefined) return { texto: `No se guardó. ${r.error}`, error: true, opciones: [{ label: "Ver otras horas", orden: { herramienta: "agendar", pacienteId: a.pacienteId, servicioId: a.servicioId, fecha: a.inicio.slice(0, 10) } }] };
+    if (a.reprogramar) {
+      const [vieja] = await db.select({ sedeId: schema.turnos.sedeId, pacienteId: schema.turnos.pacienteId }).from(schema.turnos).where(eq(schema.turnos.id, a.reprogramar));
+      if (!vieja || vieja.pacienteId !== a.pacienteId || !(await puedeOperarEnSede(vieja.sedeId))) return { texto: "No se movió: esa cita no es de este paciente o es de otra sede.", error: true };
+    }
+    const r = await reservar({ reprogramadoDe: a.reprogramar, pacienteId: a.pacienteId, servicioId: a.servicioId, profesionalId: a.profesionalId, sedeId: sede.id, inicio, origen: "recepcion" });
+    if (r.error !== undefined) return { texto: `No se guardó. ${r.error}`, error: true, opciones: [{ label: "Ver otras horas", orden: { herramienta: a.reprogramar ? "reprogramar" : "agendar", turnoId: a.reprogramar, pacienteId: a.pacienteId, servicioId: a.servicioId, fecha: a.inicio.slice(0, 10) } }] };
     revalidatePath("/agenda");
     revalidatePath("/");
-    return { texto: "Listo, la cita quedó en la agenda.", enlace: { href: `/agenda?fecha=${a.inicio.slice(0, 10)}`, label: "Verla en la agenda" } };
+    return { texto: a.reprogramar ? "Listo, la cita quedó en la nueva hora." : "Listo, la cita quedó en la agenda.", enlace: { href: `/agenda?fecha=${a.inicio.slice(0, 10)}`, label: "Verla en la agenda" } };
   }
   const fd = new FormData();
   if (a.tipo === "tarea") {

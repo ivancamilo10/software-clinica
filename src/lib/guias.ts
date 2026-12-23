@@ -1,3 +1,5 @@
+import type { Permiso } from "./permisos";
+
 /** Ayuda de cada pantalla: para qué sirve, cómo se usa paso a paso y un consejo. Se busca por el comienzo de la ruta. */
 export type Guia = { titulo: string; para: string; pasos: string[]; consejo?: string };
 
@@ -42,3 +44,10 @@ export const GUIAS: [string, Guia][] = [
 const PANEL: Guia = { titulo: "Tu día", para: "Ver de un vistazo cómo va la consulta y a quién sigue atender.", pasos: ["La lente es un reloj: cada arco es una cita y la aguja verde azulada, la hora actual.", "En el centro está el siguiente paciente.", "Abajo está la lista: marca quién llegó y quién confirmó."], consejo: "El verde azulado siempre significa «ahora»." };
 
 export const guiaDe = (ruta: string): Guia | null => (ruta === "/" ? PANEL : (GUIAS.find(([r]) => ruta.startsWith(r))?.[1] ?? null));
+
+/** Qué permiso pide cada pantalla, para no mostrar guías de lo que la persona no usa. */
+export const PERMISO_RUTA: Record<string, Permiso> = {
+  agenda: "agenda", pacientes: "pacientes", historias: "historia", consentimientos: "plantillas", fotos: "fotos", "mapa-facial": "consultar", tarjetas: "caja", vitrina: "fotos", recuperar: "tareas", salas: "salas", ventas: "inventario", inventario: "inventario", caja: "caja", deudas: "caja",
+  "factura-electronica": "facturaElectronica", facturacion: "facturacion", chat: "chat", supervision: "supervision", indicadores: "indicadores", "informe-mensual": "verIngresos",
+  auditoria: "auditoria", disponibilidad: "disponibilidad", recordatorios: "recordatorios", profesionales: "profesionales", usuarios: "usuarios", convenios: "convenios",
+};

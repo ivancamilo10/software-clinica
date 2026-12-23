@@ -32,6 +32,9 @@ export function Ayudante() {
   const ultimo = turnos.at(-1);
   const espera: Espera | undefined = ultimo && "r" in ultimo ? ultimo.r.espera : undefined;
 
+  // Lo último de lo que se habló, aunque en medio haya habido una confirmación.
+  const memoria = turnos.findLast((t): t is { id: number; r: Respuesta } => "r" in t && !!t.r.memoria)?.r.memoria;
+
   const cerrar = () => {
     setAbierto(false);
     if (origen.current instanceof HTMLElement) origen.current.focus();
@@ -62,10 +65,10 @@ export function Ayudante() {
     const t = texto.trim();
     if (!t || pendiente) return;
     setFrase("");
-    const pedido: PedidoAyudante = { frase: t, espera };
+    const pedido: PedidoAyudante = { frase: t, espera, memoria };
     pedir(t, () => pedirAyudante(pedido));
   };
-  const elegir = (label: string, orden: Orden) => pedir(label, () => pedirAyudante({ orden }));
+  const elegir = (label: string, orden: Orden) => pedir(label, () => pedirAyudante({ orden, memoria }));
   const aceptar = (label: string, accion: Accion) => pedir(label, () => hacerConAyudante(accion));
   /** En el celular el panel tapa la pantalla: al ir a otra, se cierra. */
   const navegar = () => {
@@ -174,6 +177,13 @@ function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: R
       <p className={`max-w-prose text-[15px] leading-relaxed [overflow-wrap:anywhere] ${r.error ? "text-danger" : ""}`} role={r.error ? "alert" : undefined}>
         {r.texto}
       </p>
+      {r.pasos && (
+        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[15px]">
+          {r.pasos.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ol>
+      )}
       {r.filas && r.filas.length > 0 && (
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {r.filas.map((f, i) => (

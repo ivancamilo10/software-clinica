@@ -10,19 +10,12 @@ import { requerir } from "@/lib/auth";
 import { PREGUNTAS, TIPOS_SOPORTE } from "@/lib/ayuda";
 import { getConfig } from "@/lib/configuracion";
 import { fmtFechaHora } from "@/lib/fechas";
-import { GUIAS } from "@/lib/guias";
-import { atiende, puede, type Permiso } from "@/lib/permisos";
+import { GUIAS, PERMISO_RUTA } from "@/lib/guias";
+import { atiende, puede } from "@/lib/permisos";
 import { pedirSoporte, responderSoporte } from "@/lib/soporte-actions";
 import { numeroVisible } from "@/lib/telefono";
 
 export const metadata: Metadata = { title: "Ayuda y soporte" };
-
-/** Qué permiso pide cada pantalla, para no mostrar guías de lo que la persona no usa. */
-const PERMISO_RUTA: Record<string, Permiso> = {
-  agenda: "agenda", pacientes: "pacientes", historias: "historia", consentimientos: "plantillas", fotos: "fotos", "mapa-facial": "consultar", tarjetas: "caja", vitrina: "fotos", recuperar: "tareas", salas: "salas", ventas: "inventario", inventario: "inventario", caja: "caja", deudas: "caja",
-  "factura-electronica": "facturaElectronica", facturacion: "facturacion", chat: "chat", supervision: "supervision", indicadores: "indicadores", "informe-mensual": "verIngresos",
-  auditoria: "auditoria", disponibilidad: "disponibilidad", recordatorios: "recordatorios", profesionales: "profesionales", usuarios: "usuarios", convenios: "convenios",
-};
 
 export default async function AyudaPage() {
   const u = await requerir("guia");

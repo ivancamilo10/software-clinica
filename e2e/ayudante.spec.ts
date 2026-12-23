@@ -45,6 +45,16 @@ test.describe("ayudante", () => {
 
     await pedir(p2, "¿cuándo viene Violeta?");
     await expect(p2.getByText(/tiene 1 cita próxima/)).toBeVisible();
+    // Sigue hablando de ella sin repetir el nombre
+    await pedir(p2, "¿cuánto debe?");
+    await expect(p2.getByText(/Violeta Zuñiga Ayudante no debe nada/)).toBeVisible();
+    await pedir(p2, `muévela para el ${d}/${m}`);
+    await p2.getByRole("button", { name: /\d:\d{2}/ }).first().click();
+    await p2.getByRole("button", { name: "Mover la cita" }).click();
+    await expect(p2.getByText("Listo, la cita quedó en la nueva hora.")).toBeVisible();
+    // Un nombre desconocido no se cambia en silencio por el de ella
+    await pedir(p2, "¿cuándo viene Xiomarita?");
+    await expect(p2.getByText(/¿De qué paciente\?/)).toBeVisible();
     await pedir(p2, "confirma la cita de Violeta");
     await p2.getByRole("button", { name: "Confirmar la cita" }).click();
     await expect(p2.getByText("Listo, la cita quedó confirmada.")).toBeVisible();

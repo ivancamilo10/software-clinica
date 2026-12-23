@@ -54,12 +54,12 @@ export const DICTADO_DEMO =
   "Paciente refiere manchas en las mejillas desde hace tres meses, que aumentan con el sol. No usa protector solar. Al examen, máculas marrones simétricas en región malar, sin eritema. " +
   "Impresión de melasma. Indico protector solar cada tres horas y control en seis semanas.";
 
-export async function transcribir(audio: File, segundos: number, quien: Quien): Promise<string> {
+export async function transcribir(audio: File, segundos: number, quien: Quien, modulo: "historia" | "whatsapp" = "historia"): Promise<string> {
   const simulado = exigirServicio("ia") === "sandbox";
-  const base = { servicio: "stt" as const, modulo: "historia" as const, operacion: "dictado", segundos, simulado, ...quien };
+  const base = { servicio: "stt" as const, modulo, operacion: modulo === "whatsapp" ? "nota_voz" : "dictado", segundos, simulado, ...quien };
   if (simulado) {
     await registrarUso({ ...base, modelo: "sandbox" });
-    return DICTADO_DEMO;
+    return modulo === "whatsapp" ? "Hola, quiero agendar una cita" : DICTADO_DEMO;
   }
   const fd = new FormData();
   fd.append("model", MODELO_VOZ());

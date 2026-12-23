@@ -31,6 +31,12 @@ La base de la consulta es el proyecto **dra-angelica-gnecco** de Supabase (us-ea
 | IA | `OPENAI_API_KEY`, `IA_TOPE_USD` | basta la clave |
 | Correo | `RESEND_API_KEY`, `CORREO_REMITENTE` | bastan las dos |
 
+### Notas de voz y archivos del paciente
+
+- **Nota de voz**: se guarda en el chat, se transcribe con la IA y el asistente la atiende como un mensaje escrito. Sin IA configurada, le pide al paciente que escriba.
+- **Foto o PDF**: se guarda en el chat y pasa a una asesora. Nunca se interpreta automáticamente. Sólo lo abre quien tiene permiso de chat, y queda auditado.
+- Máximo 4 MB. Los videos no se guardan. El audio va al proveedor de IA: inclúyelo en la autorización de datos que revise el asesor jurídico.
+
 ### ¿Y n8n?
 
 El asistente de WhatsApp **vive dentro de la aplicación**: consulta la agenda real, aplica las reglas clínicas y deja auditoría sin copiar datos de salud a otro sistema. n8n es opcional para tareas de alrededor, por ejemplo llamar a `/api/recordatorios` cada 5 minutos o avisar al equipo por correo.

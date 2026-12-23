@@ -41,7 +41,7 @@ const disco: Almacen = {
   },
 };
 
-export type TipoDocumento = "consentimiento" | "factura_pdf" | "factura_xml" | "indicaciones" | "historia";
+export type TipoDocumento = "consentimiento" | "factura_pdf" | "factura_xml" | "indicaciones" | "historia" | "adjunto_chat";
 
 export async function guardarDocumento(d: { tipo: TipoDocumento; nombre: string; mime: string; datos: Uint8Array; pacienteId?: number | null; referenciaId?: number | null; creadoPor?: number | null }) {
   const { datos, ...resto } = d;

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Browser } from "@playwright/test";
 import { ingresar } from "./ayudas";
 
 const SECRETO = "secreto-e2e";
@@ -11,6 +11,11 @@ function carga(texto: string, id: string) {
     entry: [{ changes: [{ value: { contacts: [{ wa_id: telefono, profile: { name: "Marta Prueba" } }], messages: [{ id, from: telefono, type: "text", text: { body: texto } }] } }] }],
   });
 }
+const sesionDe = async (browser: Browser, usuario: Parameters<typeof ingresar>[1]) => {
+  const p = await (await browser.newContext()).newPage();
+  await ingresar(p, usuario);
+  return p.context().storageState();
+};
 const firmar = (cuerpo: string) => `sha256=${createHmac("sha256", SECRETO).update(cuerpo).digest("hex")}`;
 
 test.describe("chat de WhatsApp", () => {
@@ -48,6 +53,42 @@ test.describe("chat de WhatsApp", () => {
     await admin.goto("/chat");
     await admin.getByRole("link", { name: /Marta Prueba/ }).first().click();
     await expect(admin.getByLabel("Mensajes").getByText("Con gusto, ¿qué zona le interesa tratar?")).toBeVisible();
+  });
+
+  test("la nota de voz se transcribe y agenda; la foto pasa a una asesora y sólo se abre con permiso", async ({ page, request, playwright, baseURL, browser }) => {
+    const tel = `5731${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
+    const enviar = async (m: object, id: string) => {
+      const c = JSON.stringify({ entry: [{ changes: [{ value: { contacts: [{ wa_id: tel, profile: { name: "Lina Voz" } }], messages: [{ id: `${waId}-${id}`, from: tel, ...m }] } }] }] });
+      expect((await request.post("/api/whatsapp", { data: c, headers: { "content-type": "application/json", "x-hub-signature-256": firmar(c) } })).status()).toBe(200);
+    };
+    await enviar({ type: "audio", audio: { id: "audio-1", mime_type: "audio/ogg; codecs=opus" } }, "voz");
+    await ingresar(page, "recepcion");
+    await page.goto("/chat");
+    await page.getByRole("link", { name: /Lina Voz/ }).first().click();
+    const chat = page.getByLabel("Mensajes");
+    await expect(chat.getByText("Nota de voz: «Hola, quiero agendar una cita»")).toBeVisible();
+    await expect(chat.getByRole("link", { name: "Nota de voz.ogg" })).toBeVisible();
+    await expect(chat.getByText(/autoriz/i).first()).toBeVisible(); // el asistente empezó a agendar
+
+    await enviar({ type: "reaction", reaction: { emoji: "👍" } }, "reaccion");
+    await enviar({ type: "image", image: { id: "foto-1", caption: "mira esta mancha" } }, "foto");
+    await expect(chat.getByText("Foto: mira esta mancha")).toBeVisible({ timeout: 20_000 });
+    await expect(chat.getByText(/se lo paso a una asesora/)).toBeVisible({ timeout: 20_000 });
+    await expect(chat.getByText(/reaction/)).toHaveCount(0);
+    await expect(page.getByLabel("Resumen del caso")).toBeVisible();
+
+    const href = (await chat.getByRole("link", { name: "Foto.png" }).getAttribute("href"))!;
+    const abierta = await page.request.get(href);
+    expect(abierta.status()).toBe(200);
+    expect(abierta.headers()["content-type"]).toBe("image/png");
+    const sinSesion = await playwright.request.newContext({ baseURL });
+    const ajena = await sinSesion.get(href, { maxRedirects: 0 });
+    expect(ajena.status()).toBe(307); // sin sesión manda a ingresar
+    expect(ajena.headers().location).toContain("/login");
+    const medico = await playwright.request.newContext({ baseURL, storageState: await sesionDe(browser, "hragheb") });
+    expect((await medico.get(href)).status()).toBe(403);
+    await medico.dispose();
+    await sinSesion.dispose();
   });
 
   test("el médico no ve el chat", async ({ page }) => {

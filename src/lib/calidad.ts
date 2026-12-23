@@ -64,7 +64,7 @@ export async function analizarConversaciones(limite = 40) {
   for (const { id } of convs) {
     const [conv] = await db.select().from(waConversaciones).where(eq(waConversaciones.id, id));
     const crudos = await db.select().from(waMensajes).where(eq(waMensajes.conversacionId, id)).orderBy(asc(waMensajes.fecha), asc(waMensajes.id));
-    const mensajes = crudos.map((m) => ({ id: m.id, origen: m.origen as MensajeEval["origen"], usuarioId: m.usuarioId, texto: m.texto, fecha: m.fecha }));
+    const mensajes = crudos.map((m) => ({ id: m.id, origen: m.origen as MensajeEval["origen"], usuarioId: m.usuarioId, texto: m.transcripcion ?? m.texto, fecha: m.fecha }));
 
     for (const quien of new Set(mensajes.filter((m) => m.origen === "asesora" || m.origen === "bot").map((m) => (m.origen === "bot" ? null : m.usuarioId)))) {
       const es = (m: MensajeEval) => (quien === null ? m.origen === "bot" : m.origen === "asesora" && m.usuarioId === quien);

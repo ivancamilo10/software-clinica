@@ -21,7 +21,7 @@ export function MensajesChat({ mensajes, nombre, comoPaciente = false }: { mensa
                   {m.origen === "paciente" ? nombre : m.origen === "bot" ? "Respuesta automática" : m.origen === "sistema" ? "Aviso del sistema" : (autor ?? "Asesora")}
                 </p>
               )}
-              <p className="whitespace-pre-line break-words">{m.texto}</p>
+              <p className="whitespace-pre-line break-words">{m.texto}{m.transcripcion && `: «${m.transcripcion}»`}</p>
               {m.documentoId && (
                 <a href={`/documentos/${m.documentoId}`} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-lg bg-card px-3 py-2 text-sm font-medium text-ink">
                   <FileText size={16} className="text-brand" /> {documento}
@@ -31,6 +31,7 @@ export function MensajesChat({ mensajes, nombre, comoPaciente = false }: { mensa
                 {fmtFechaHora(m.fecha)}
                 {m.direccion === "saliente" && !comoPaciente && ENTREGA[m.estado] && `, ${ENTREGA[m.estado]}`}
               </p>
+              {m.direccion === "entrante" && m.error && <p className="mt-1 text-xs text-muted">{m.error} Pídele al paciente que lo envíe otra vez.</p>}
               {m.estado === "fallido" && <p className="mt-1 rounded-md bg-rose-50 px-2 py-1 text-xs text-danger">No salió: {m.error ?? "WhatsApp no lo aceptó"}</p>}
             </div>
           </div>

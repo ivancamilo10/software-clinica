@@ -58,7 +58,7 @@ export async function resumirCaso(conv: Conversacion, motivo: string) {
     p ? `Paciente registrado: ${p.nombres} ${p.apellidos}, ${p.tipoDocumento} ${p.documento}.` : `No está registrado como paciente${conv.nombre ? ` (en WhatsApp: ${conv.nombre})` : ""}.`,
     citas.length ? `Citas: ${citas.map((c) => `${fmtFechaHora(c.inicio)} ${c.servicio ?? "consulta"} con ${c.profesional} (${c.estado.replace("_", " ")})`).join("; ")}.` : "Sin citas registradas.",
     enCurso && `Estaba ${enCurso}.`,
-    mensajes.length && `Lo que escribió: ${mensajes.reverse().map((m) => `«${m.texto.slice(0, 140)}»`).join(" ")}`,
+    mensajes.length && `Lo que escribió: ${mensajes.reverse().map((m) => `«${(m.transcripcion ?? m.texto).slice(0, 140)}»`).join(" ")}`,
   ]
     .filter(Boolean)
     .join("\n");

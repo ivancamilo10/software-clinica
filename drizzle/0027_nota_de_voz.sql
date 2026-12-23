@@ -1,0 +1,1 @@
+ALTER TABLE "wa_mensajes" ADD COLUMN "transcripcion" text;

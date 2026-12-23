@@ -4,6 +4,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { procesarAdjunto, textoAdjunto, type Adjunto } from "@/lib/adjuntos";
 import { atender } from "@/lib/asistente";
 import { actualizarEntrega, registrarEntrante } from "@/lib/whatsapp";
 
@@ -14,8 +15,9 @@ export async function GET(req: Request) {
   return new Response("No autorizado", { status: 403 });
 }
 
+type Archivo = { id?: string; caption?: string };
 type Carga = {
-  entry?: { changes?: { value?: { contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: { id: string; from: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } } }[]; statuses?: { id: string; status: string }[] } }[] }[];
+  entry?: { changes?: { value?: { contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: { id: string; from: string; type: string; text?: { body: string }; audio?: Archivo; image?: Archivo; document?: Archivo; video?: Archivo; button?: { text: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } } }[]; statuses?: { id: string; status: string }[] } }[] }[];
 };
 
 export async function POST(req: Request) {
@@ -37,11 +39,13 @@ export async function POST(req: Request) {
       const nombres = new Map((c.value?.contacts ?? []).map((x) => [x.wa_id, x.profile?.name]));
       for (const s of c.value?.statuses ?? []) await actualizarEntrega(s.id, s.status);
       for (const m of c.value?.messages ?? []) {
-        const texto = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ??  `[${m.type}] El paciente envió un archivo; ábrelo en WhatsApp.`;
-        if (!texto) continue;
-        const conv = await registrarEntrante({ telefono: m.from, nombre: nombres.get(m.from) ?? null, texto: texto.slice(0, 4000), waId: m.id });
+        const texto = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title;
+        if (!texto && ["reaction", "sticker", "system"].includes(m.type)) continue; // un «me gusta» no pide respuesta
+        const archivo = m.audio ?? m.image ?? m.document ?? m.video;
+        const adjunto: Adjunto | null = texto ? null : { tipo: m.type, id: archivo?.id, leyenda: archivo?.caption?.slice(0, 1000) };
+        const conv = await registrarEntrante({ telefono: m.from, nombre: nombres.get(m.from) ?? null, texto: adjunto ? textoAdjunto(adjunto) : texto!.slice(0, 4000), waId: m.id });
         // Se responde a Meta de inmediato (reintenta si tarda) y el asistente contesta después.
-        if (conv) after(() => atender(conv.id, texto.slice(0, 4000)));
+        if (conv) after(() => (adjunto ? procesarAdjunto(conv.id, m.id, adjunto) : atender(conv.id, texto!.slice(0, 4000))));
       }
     }
   }

@@ -657,7 +657,7 @@ export const documentos = pgTable(
   "documentos",
   {
     id: serial("id").primaryKey(),
-    tipo: varchar("tipo", { length: 20 }).notNull(), // consentimiento | factura_pdf | factura_xml | indicaciones | historia
+    tipo: varchar("tipo", { length: 20 }).notNull(), // consentimiento | factura_pdf | factura_xml | indicaciones | historia | adjunto_chat
     pacienteId: integer("paciente_id").references(() => pacientes.id),
     referenciaId: integer("referencia_id"), // id del consentimiento, factura o consulta
     nombre: varchar("nombre", { length: 160 }).notNull(),
@@ -744,6 +744,7 @@ export const waMensajes = pgTable(
     waId: varchar("wa_id", { length: 100 }).unique(), // id del mensaje en WhatsApp (evita duplicados)
     estado: varchar("estado", { length: 12 }).notNull().default("enviado"), // recibido | simulado | enviado | entregado | leido | fallido
     documentoId: integer("documento_id").references(() => documentos.id), // PDF adjunto
+    transcripcion: text("transcripcion"), // lo que dice la nota de voz; el mensaje original no se modifica
     intencion: varchar("intencion", { length: 20 }), // lo que entendió el asistente
     error: varchar("error", { length: 300 }),
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),

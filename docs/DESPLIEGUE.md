@@ -2,6 +2,15 @@
 
 Léela completa antes de cargar datos reales de pacientes.
 
+## Publicar en Vercel
+
+Proyecto **software-clinica**, conectado a GitHub: cada cambio en `main` publica la versión de producción; las demás ramas crean vistas previas, que no tienen base de datos.
+
+1. En Vercel → *Settings → Environment Variables*, entorno **Production**: `DATABASE_URL` (Supabase → *Connect* → **Transaction pooler**, puerto 6543, que es la adecuada para Vercel) y `SEED_PASSWORD` (12 caracteres o más). `APP_URL` ya está puesta.
+2. Publica. `scripts/vercel.ts` compila, aplica las migraciones y crea el usuario `admin`. Si algo falla, sigue en línea la versión anterior.
+3. Entra, cambia la contraseña y borra `SEED_PASSWORD` de Vercel.
+4. Tarea cada 5 minutos: `GET /api/recordatorios` con `CRON_SECRET`. El plan Hobby de Vercel sólo permite tareas diarias.
+
 ## Base actual: Supabase
 
 La base de la consulta es el proyecto **dra-angelica-gnecco** de Supabase (us-east-1, PostgreSQL 17). Las secciones de Neon y Netlify que siguen describen el sitio anterior (*clinica-mas*) y se conservan como referencia.

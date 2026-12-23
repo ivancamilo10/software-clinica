@@ -16,8 +16,8 @@ function createDb() {
     return drizzlePg(pool, { schema });
   }
   // En la nube no hay disco persistente: sin DATABASE_URL los datos se perderían.
-  if (process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.AWS_EXECUTION_ENV || process.env.AMPLIFY_APP_ID)
-    throw new Error("Falta DATABASE_URL: configura la base PostgreSQL en las variables de entorno de Amplify.");
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.AWS_EXECUTION_ENV || process.env.AMPLIFY_APP_ID)
+    throw new Error("Falta DATABASE_URL: configura la base PostgreSQL en las variables de entorno del hosting.");
   // Import dinámico para que PGlite nunca se cargue en producción.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { PGlite } = require("@electric-sql/pglite");

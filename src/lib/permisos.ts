@@ -52,7 +52,6 @@ const MATRIZ = {
   indicadores: ["admin", "contador", "medico", "auditor"],
   supervision: ["admin", "auditor"], // tablero de calidad del chat
   gestionarSupervision: ["admin"], // analizar, atender alertas, generar resúmenes
-  consumo: ["admin", "contador", "auditor"], // uso y costo de servicios externos
   salas: ["admin", "recepcion"], // consultorios y catálogo de servicios
   configuracion: ["admin"], // recordatorios, asistente, presupuesto, datos fiscales
   guia: ["admin", "medico", "recepcion", "contador", "auditor"],
@@ -84,5 +83,4 @@ export const MODULO_DE: Partial<Record<Permiso, Modulo>> = {
   revisionChat: "whatsapp",
   supervision: "supervision",
   gestionarSupervision: "supervision",
-  consumo: "consumo",
 };

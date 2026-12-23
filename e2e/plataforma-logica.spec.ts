@@ -125,9 +125,9 @@ test.describe("supervisión de calidad", () => {
 });
 
 test.describe("planes, perfiles y utilidades", () => {
-  test("Avanzado por defecto con los 11 módulos; Esencial, sólo los 7 primeros", () => {
+  test("Avanzado por defecto con los 10 módulos; Esencial, sólo los 7 primeros", () => {
     const m = Object.keys(MODULOS) as (keyof typeof MODULOS)[];
-    expect(m).toHaveLength(11);
+    expect(m).toHaveLength(10);
     expect(planDe(undefined)).toBe("AVANZADO");
     expect(m.filter((x) => incluye("ESENCIAL", x))).toHaveLength(7);
     expect(m.every((x) => incluye("AVANZADO", x))).toBe(true);
@@ -135,7 +135,7 @@ test.describe("planes, perfiles y utilidades", () => {
     expect(MODULO_DE.supervision).toBe("supervision");
   });
   test("el auditor mira pero no toca", () => {
-    for (const p of ["auditoria", "pacientes", "historia", "supervision", "consumo", "facturaElectronica"] as const) expect(puede("auditor", p), p).toBe(true);
+    for (const p of ["auditoria", "pacientes", "historia", "supervision", "facturaElectronica"] as const) expect(puede("auditor", p), p).toBe(true);
     for (const p of ["editarPaciente", "operarAgenda", "agendar", "consultar", "clinico", "consentimientos", "caja", "inventario", "emitirFactura", "configuracion", "usuarios", "chat", "gestionarSupervision"] as const) expect(puede("auditor", p), p).toBe(false);
     expect(ROLES).toHaveLength(5);
   });

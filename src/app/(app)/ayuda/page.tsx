@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Ayuda y soporte" };
 /** Qué permiso pide cada pantalla, para no mostrar guías de lo que la persona no usa. */
 const PERMISO_RUTA: Record<string, Permiso> = {
   agenda: "agenda", pacientes: "pacientes", historias: "historia", consentimientos: "plantillas", fotos: "fotos", "mapa-facial": "consultar", tarjetas: "caja", vitrina: "fotos", recuperar: "tareas", salas: "salas", ventas: "inventario", inventario: "inventario", caja: "caja", deudas: "caja",
-  "factura-electronica": "facturaElectronica", facturacion: "facturacion", chat: "chat", supervision: "supervision", indicadores: "indicadores", "informe-mensual": "verIngresos", consumo: "consumo",
+  "factura-electronica": "facturaElectronica", facturacion: "facturacion", chat: "chat", supervision: "supervision", indicadores: "indicadores", "informe-mensual": "verIngresos",
   auditoria: "auditoria", disponibilidad: "disponibilidad", recordatorios: "recordatorios", profesionales: "profesionales", usuarios: "usuarios", convenios: "convenios",
 };
 

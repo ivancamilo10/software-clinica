@@ -19,12 +19,12 @@ export function modoIA(): "real" | "simulada" | "sin_clave" {
   return m === "sandbox" ? "simulada" : m === "real" ? "real" : "sin_clave";
 }
 
-/** Corta el consumo cuando el mes llega al tope (Consumo → Presupuesto, o IA_TOPE_USD). */
+/** Corta el consumo cuando el mes llega al tope (IA_TOPE_USD o el valor guardado en la configuración). */
 export async function exigirCupo() {
   if (!moduloActivo("ia")) throw new ErrorIA("La IA hace parte del plan Avanzado.");
   exigirServicio("ia");
   const [gastado, { topeIaUsd }] = await Promise.all([gastoDelMes(["llm", "stt"]), leerConfig("presupuesto")]);
-  if (gastado >= (Number(process.env.IA_TOPE_USD) || topeIaUsd)) throw new ErrorIA("Se alcanzó el tope de consumo de IA de este mes. El administrador lo cambia en Consumo.");
+  if (gastado >= (Number(process.env.IA_TOPE_USD) || topeIaUsd)) throw new ErrorIA("Se alcanzó el tope de consumo de IA de este mes. Escríbenos por Ayuda y soporte para ampliarlo.");
 }
 
 type Quien = { usuarioId?: number | null; pacienteId?: number | null; conversacionId?: number | null };

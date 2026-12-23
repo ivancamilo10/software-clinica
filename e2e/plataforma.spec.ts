@@ -153,12 +153,12 @@ test("agenda: sala asignada, vistas por sala y mes, y reprogramar", async ({ pag
   await expect(fila).toContainText("Reprogramado");
 });
 
-test("tableros: indicadores, consumo, plan y guía cargan y exportan", async ({ page }) => {
+test("tableros: indicadores, plan y guía cargan y exportan", async ({ page }) => {
   await ingresar(page, "admin", "/indicadores");
   await expect(page.getByText("Tasa de inasistencia")).toBeVisible();
   for (const [f, tipo] of [["csv", "text/csv"], ["pdf", "application/pdf"]]) expect((await page.request.get(`/indicadores/exportar?formato=${f}`)).headers()["content-type"]).toContain(tipo);
-  await page.goto("/consumo");
-  await expect(page.getByText("Presupuesto de este mes")).toBeVisible();
+  await expect(page.locator('a[href="/consumo"]')).toHaveCount(0); // módulo retirado
+  expect((await page.request.get("/consumo")).status()).toBe(404);
   await page.goto("/plan");
   await expect(page.getByText("Tu plan actual")).toBeVisible();
   await page.goto("/guia");

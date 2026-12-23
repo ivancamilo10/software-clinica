@@ -29,7 +29,6 @@ const RECORRIDO: Record<Rol, Paso[]> = {
     { t: "Revisa la caja", d: "Cobros, egresos y cierres.", href: "/caja" },
     { t: "Emite facturas", d: "Desde «Por facturar», ante la DIAN.", href: "/factura-electronica" },
     { t: "Cobra a las EPS", d: "Factura, radica y registra pagos o glosas.", href: "/facturacion" },
-    { t: "Controla el consumo", d: "Lo que cobran WhatsApp, IA y Factus.", href: "/consumo" },
   ],
   admin: [
     { t: "Completa la puesta en marcha", d: "Está arriba: avanza sola con lo que configures.", href: "/guia" },

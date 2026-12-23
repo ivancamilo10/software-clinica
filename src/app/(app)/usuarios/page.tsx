@@ -154,7 +154,7 @@ export default async function UsuariosPage() {
                 ["Chat de WhatsApp", "✔", "—", "✔", "—", "—"],
                 ["Caja", "✔", "—", "✔", "✔", "—"],
                 ["Factura electrónica", "✔", "—", "✔", "✔", "Ver"],
-                ["Calidad, consumo y auditoría", "✔", "—", "—", "Consumo", "Ver"],
+                ["Calidad y auditoría", "✔", "—", "—", "—", "Ver"],
                 ["Usuarios y configuración", "✔", "—", "—", "—", "—"],
               ].map(([m, ...v]) => (
                 <tr key={m} className="border-t border-line/60">

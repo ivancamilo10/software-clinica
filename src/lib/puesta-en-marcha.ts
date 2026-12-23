@@ -47,6 +47,6 @@ export async function puestaEnMarcha(): Promise<PasoMarcha[]> {
     { titulo: "Factus conectado", detalle: "Credenciales para emitir facturas reales.", href: "/factura-electronica/configuracion", hecho: modo("factus") === "real" },
     { titulo: "Informe mensual por correo", detalle: "A qué correo se envía cada mes cuánto se generó y cuántos pacientes se atendieron.", href: "/informe-mensual", hecho: r.informe && modo("correo") === "real" },
     { titulo: "Reporte al Ministerio (RDA)", detalle: "La Resolución 1888 de 2025 pide enviar el resumen de cada atención al nodo nacional. Falta el registro del prestador y sus credenciales: el sistema prepara el archivo, pero todavía no lo envía.", href: "/organizacion", hecho: false },
-    ...(moduloActivo("ia") ? [{ titulo: "Inteligencia artificial conectada", detalle: "Clave del proveedor y tope de gasto.", href: "/consumo", hecho: modo("ia") === "real" }] : []),
+    ...(moduloActivo("ia") ? [{ titulo: "Inteligencia artificial conectada", detalle: "Clave del proveedor, para el dictado y los resúmenes.", href: "/ayuda", hecho: modo("ia") === "real" }] : []),
   ];
 }

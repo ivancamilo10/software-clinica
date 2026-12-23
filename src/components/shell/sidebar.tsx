@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen, ScanFace } from "@/components/iconos";
+import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Door, BookOpen, ScanFace } from "@/components/iconos";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -57,7 +57,6 @@ const grupos = [
       { href: "/informe-mensual", label: "Informe mensual", icon: Mail, permiso: "verIngresos" },
       { href: "/supervision", label: "Calidad de atención", icon: Star, permiso: "supervision" },
       { href: "/encuestas", label: "Satisfacción", icon: Smiley, permiso: "encuestas" },
-      { href: "/consumo", label: "Consumo por uso", icon: Gauge, permiso: "consumo" },
       { href: "/auditoria", label: "Auditoría", icon: Scroll, permiso: "auditoria" },
     ],
   },

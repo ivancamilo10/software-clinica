@@ -17,8 +17,7 @@ Next.js 16 · React 19 · Tailwind 4 · Drizzle ORM · PostgreSQL. Español (Col
 | 7 | Indicadores con descarga CSV y PDF | `/indicadores` | Esencial |
 | 8 | IA: dictado, anamnesis previa y resumen | consulta y ficha | Avanzado |
 | 9 | Asistente de WhatsApp 24/7, simulador y paso a asesora | `/chat` | Avanzado |
-| 10 | Consumo de servicios externos | `/consumo` | Avanzado |
-| 11 | Supervisión de calidad de la atención | `/supervision` | Avanzado |
+| 10 | Supervisión de calidad de la atención | `/supervision` | Avanzado |
 
 `PLAN_ACTIVO` elige el plan: **AVANZADO** ($490.000/mes o $4.900.000/año, por defecto) o **ESENCIAL** ($299.000/mes o $2.990.000/año).
 

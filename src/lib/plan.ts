@@ -16,7 +16,6 @@ export const MODULOS = {
   indicadores: { nombre: "Indicadores y reportes", detalle: "Citas, inasistencia, ingresos y consentimientos", plan: "ESENCIAL" },
   ia: { nombre: "Historia clínica con IA", detalle: "Dictado, cuestionario previo y resumen del historial", plan: "AVANZADO" },
   whatsapp: { nombre: "WhatsApp automático 24/7", detalle: "Preguntas frecuentes, citas, recordatorios y paso a una asesora", plan: "AVANZADO" },
-  consumo: { nombre: "Consumo y cobro por uso", detalle: "Cuánto gasta cada servicio externo y alertas de presupuesto", plan: "AVANZADO" },
   supervision: { nombre: "Supervisión de calidad", detalle: "Evaluación de asesoras, alertas y resumen periódico", plan: "AVANZADO" },
 } as const satisfies Record<string, { nombre: string; detalle: string; plan: Plan }>;
 

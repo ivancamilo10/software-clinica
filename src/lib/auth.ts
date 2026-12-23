@@ -6,7 +6,8 @@ import { forbidden, redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { puede, type Permiso, type Rol } from "./permisos";
+import { MODULO_DE, puede, type Permiso, type Rol } from "./permisos";
+import { moduloActivo } from "./plan";
 
 const { usuarios, sesiones } = schema;
 
@@ -80,5 +81,7 @@ export async function getUsuarioActual() {
 export async function requerir(permiso: Permiso) {
   const u = await getUsuarioActual();
   if (!puede(u.rol, permiso)) forbidden();
+  const modulo = MODULO_DE[permiso];
+  if (modulo && !moduloActivo(modulo)) redirect(`/plan?modulo=${modulo}`);
   return u;
 }

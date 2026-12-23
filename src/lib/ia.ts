@@ -3,58 +3,70 @@
  * La IA sólo redacta borradores; nada entra a la historia sin revisión y firma del profesional.
  */
 import "server-only";
-import { gte, sql } from "drizzle-orm";
-import { db, schema } from "@/db";
+import { ErrorServicio, exigirServicio, modo } from "./modos";
+import { leerConfig } from "./configuracion";
+import { gastoDelMes, registrarUso } from "./uso";
+import { moduloActivo } from "./plan";
 
-const MODELO_VOZ = process.env.IA_MODELO_VOZ || "gpt-transcribe";
-const MODELO_TEXTO = process.env.IA_MODELO_TEXTO || "gpt-6-luna";
-/** USD: por minuto de audio y por millón de tokens (precios oficiales, diciembre 2026). */
-const PRECIO = { minutoVoz: 0.0045, entrada: 0.1, salida: 0.5 };
+const MODELO_VOZ = () => process.env.IA_MODELO_VOZ || "gpt-transcribe";
+export const MODELO_TEXTO = () => (modo("ia") === "sandbox" ? "sandbox" : process.env.IA_MODELO_TEXTO || "gpt-6-luna");
 
-export class ErrorIA extends Error {}
+export class ErrorIA extends ErrorServicio {}
 
-/** "simulada" sólo si se pide expresamente (pruebas): en producción nunca se inventa texto. */
+/** "simulada" sólo si se pide expresamente (pruebas y capacitación): en producción nunca se inventa texto. */
 export function modoIA(): "real" | "simulada" | "sin_clave" {
-  if (process.env.IA_MODO === "simulada") return "simulada";
-  return process.env.OPENAI_API_KEY ? "real" : "sin_clave";
+  const m = modo("ia");
+  return m === "sandbox" ? "simulada" : m === "real" ? "real" : "sin_clave";
 }
 
-/** Corta el consumo cuando el mes llega al tope (IA_TOPE_USD, 30 por defecto). */
+/** Corta el consumo cuando el mes llega al tope (Consumo → Presupuesto, o IA_TOPE_USD). */
 export async function exigirCupo() {
-  if (modoIA() === "sin_clave") throw new ErrorIA("La IA aún no está configurada: falta la clave del proveedor.");
-  const ahora = new Date();
-  const desde = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), 1, 5)); // día 1, hora de Colombia
-  const [{ gastado }] = await db
-    .select({ gastado: sql<number>`coalesce(sum(${schema.iaUso.costoUsd}), 0)::float` })
-    .from(schema.iaUso)
-    .where(gte(schema.iaUso.fecha, desde));
-  const tope = Number(process.env.IA_TOPE_USD) || 30;
-  if (gastado >= tope) throw new ErrorIA("Se alcanzó el tope de consumo de IA de este mes. Pídele al administrador que lo amplíe.");
+  if (!moduloActivo("ia")) throw new ErrorIA("La IA hace parte del plan Avanzado.");
+  exigirServicio("ia");
+  const [gastado, { topeIaUsd }] = await Promise.all([gastoDelMes(["llm", "stt"]), leerConfig("presupuesto")]);
+  if (gastado >= (Number(process.env.IA_TOPE_USD) || topeIaUsd)) throw new ErrorIA("Se alcanzó el tope de consumo de IA de este mes. El administrador lo cambia en Consumo.");
 }
 
-type Quien = { usuarioId: number; pacienteId: number };
+type Quien = { usuarioId?: number | null; pacienteId?: number | null; conversacionId?: number | null };
+type Origen = { modulo: "historia" | "whatsapp" | "supervision"; operacion: string };
 
 async function llamar(ruta: string, init: RequestInit) {
-  const r = await fetch(`https://api.openai.com/v1/${ruta}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, ...init.headers },
-    signal: AbortSignal.timeout(90_000),
-  });
+  let r: Response;
+  try {
+    r = await fetch(`${process.env.IA_URL_BASE || "https://api.openai.com/v1"}/${ruta}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, ...init.headers },
+      signal: AbortSignal.timeout(90_000),
+    });
+  } catch {
+    throw new ErrorIA("No hubo conexión con el servicio de IA. Intenta de nuevo en un momento.", true);
+  }
   if (!r.ok) {
     console.error(`IA ${ruta}: HTTP ${r.status}`); // sin el cuerpo: puede repetir datos clínicos
-    throw new ErrorIA("El servicio de IA no respondió. Intenta de nuevo en un momento.");
+    if (r.status === 401) throw new ErrorIA("El proveedor de IA rechazó la clave: revisa OPENAI_API_KEY.");
+    throw new ErrorIA("El servicio de IA no respondió. Intenta de nuevo en un momento.", true);
   }
   return r.json();
 }
 
+/** Lo que "se dictó" en modo de prueba: un caso de dermatología completo. */
+export const DICTADO_DEMO =
+  "Paciente refiere manchas en las mejillas desde hace tres meses, que aumentan con el sol. No usa protector solar. Al examen, máculas marrones simétricas en región malar, sin eritema. " +
+  "Impresión de melasma. Indico protector solar cada tres horas y control en seis semanas.";
+
 export async function transcribir(audio: File, segundos: number, quien: Quien): Promise<string> {
-  if (modoIA() === "simulada") return "Paciente refiere manchas en las mejillas desde hace tres meses.";
+  const simulado = exigirServicio("ia") === "sandbox";
+  const base = { servicio: "stt" as const, modulo: "historia" as const, operacion: "dictado", segundos, simulado, ...quien };
+  if (simulado) {
+    await registrarUso({ ...base, modelo: "sandbox" });
+    return DICTADO_DEMO;
+  }
   const fd = new FormData();
-  fd.append("model", MODELO_VOZ);
+  fd.append("model", MODELO_VOZ());
   fd.append("file", audio, audio.name);
   fd.append("languages[]", "es");
   const r = (await llamar("audio/transcriptions", { method: "POST", body: fd })) as { text?: string };
-  await db.insert(schema.iaUso).values({ ...quien, tipo: "dictado", modelo: MODELO_VOZ, segundos, costoUsd: (segundos / 60) * PRECIO.minutoVoz });
+  await registrarUso({ ...base, modelo: MODELO_VOZ() });
   return r.text?.trim() ?? "";
 }
 
@@ -65,28 +77,36 @@ type Respuesta = {
 };
 
 /** Pide al modelo un JSON que cumpla el esquema. `store: false`: el proveedor no guarda la respuesta. */
-export async function generarJSON<T>(o: { tipo: "dictado" | "resumen"; instrucciones: string; entrada: string; esquema: object; simulado: T; quien: Quien }): Promise<T> {
-  if (modoIA() === "simulada") return o.simulado;
+export async function generarJSON<T>(o: Origen & { instrucciones: string; entrada: string; esquema: object; simulado: T; quien: Quien }): Promise<T> {
+  const base = { servicio: "llm" as const, modulo: o.modulo, operacion: o.operacion, ...o.quien };
+  if (exigirServicio("ia") === "sandbox") {
+    const salida = JSON.stringify(o.simulado);
+    await registrarUso({ ...base, modelo: "sandbox", tokensEntrada: Math.ceil((o.instrucciones.length + o.entrada.length) / 4), tokensSalida: Math.ceil(salida.length / 4), simulado: true });
+    return o.simulado;
+  }
+  const modelo = MODELO_TEXTO();
   const r = (await llamar("responses", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: MODELO_TEXTO,
+      model: modelo,
       input: [
         { role: "system", content: o.instrucciones },
         { role: "user", content: o.entrada },
       ],
-      text: { format: { type: "json_schema", name: o.tipo, schema: o.esquema, strict: true } },
+      text: { format: { type: "json_schema", name: o.operacion, schema: o.esquema, strict: true } },
       reasoning: { effort: "low" },
       store: false,
     }),
   })) as Respuesta;
-  const entrada = r.usage?.input_tokens ?? 0;
-  const salida = r.usage?.output_tokens ?? 0;
-  await db.insert(schema.iaUso).values({ ...o.quien, tipo: o.tipo, modelo: MODELO_TEXTO, tokensEntrada: entrada, tokensSalida: salida, costoUsd: (entrada * PRECIO.entrada + salida * PRECIO.salida) / 1e6 });
+  await registrarUso({ ...base, modelo, tokensEntrada: r.usage?.input_tokens ?? 0, tokensSalida: r.usage?.output_tokens ?? 0, simulado: false });
   const texto = r.output?.flatMap((x) => (x.type === "message" ? (x.content ?? []) : [])).find((c) => c.type === "output_text")?.text;
-  if (!texto || r.status === "incomplete") throw new ErrorIA("La IA devolvió una respuesta incompleta. Intenta de nuevo.");
-  return JSON.parse(texto) as T;
+  if (!texto || r.status === "incomplete") throw new ErrorIA("La IA devolvió una respuesta incompleta. Intenta de nuevo.", true);
+  try {
+    return JSON.parse(texto) as T;
+  } catch {
+    throw new ErrorIA("La IA devolvió una respuesta que no se pudo leer. Intenta de nuevo.", true);
+  }
 }
 
 /** Quita nombre y documento antes de enviar texto al proveedor (se manda lo mínimo necesario). */

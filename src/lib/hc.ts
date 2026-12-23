@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { and, asc, desc, eq, gt, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ne, notInArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { puede, type Rol } from "./permisos";
 
@@ -20,14 +20,18 @@ export async function ipActual() {
   return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim().slice(0, 64);
 }
 
+export async function agenteActual() {
+  return ((await headers()).get("user-agent") ?? "").slice(0, 300) || null;
+}
+
 /** Agrega una línea al registro de auditoría (que la base no deja modificar ni borrar). */
 export async function auditar(
   quien: Quien | { nombre: string },
   accion: Accion,
-  datos: { pacienteId?: number; consultaId?: number; detalle?: string; ip?: string } = {},
+  datos: { pacienteId?: number; consultaId?: number; detalle?: string; ip?: string; agente?: string } = {},
 ) {
   const u = "id" in quien ? quien : null;
-  const { ip, ...resto } = datos;
+  const { ip, agente, ...resto } = datos;
   await db.insert(auditoria).values({
     usuarioId: u?.id ?? null,
     usuario: (u ? `${u.nombre}${u.usuario ? ` (${u.usuario})` : ""}` : quien.nombre).slice(0, 120),
@@ -36,6 +40,7 @@ export async function auditar(
     ...resto,
     detalle: datos.detalle?.slice(0, 1000),
     ip: ip ?? (await ipActual()),
+    agente: agente ?? (ip ? null : await agenteActual()),
   });
 }
 
@@ -54,7 +59,7 @@ export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true
       ? db
           .select({ id: turnos.id })
           .from(turnos)
-          .where(and(eq(turnos.pacienteId, pacienteId), eq(turnos.profesionalId, profesionalId), ne(turnos.estado, "cancelado")))
+          .where(and(eq(turnos.pacienteId, pacienteId), eq(turnos.profesionalId, profesionalId), notInArray(turnos.estado, ["cancelado", "reprogramado"])))
           .limit(1)
       : [],
     profesionalId
@@ -80,35 +85,18 @@ export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true
 export function pacienteAccesible(u: Quien, pacienteIdCol: AnyColumn | SQL): SQL {
   const emergencia = sql`exists(select 1 from ${accesosEmergencia} ae where ae.usuario_id = ${u.id} and ae.paciente_id = ${pacienteIdCol} and ae.hasta > now())`;
   if (!u.profesionalId) return emergencia;
-  return sql`(exists(select 1 from ${turnos} t where t.paciente_id = ${pacienteIdCol} and t.profesional_id = ${u.profesionalId} and t.estado <> 'cancelado')
+  return sql`(exists(select 1 from ${turnos} t where t.paciente_id = ${pacienteIdCol} and t.profesional_id = ${u.profesionalId} and t.estado not in ('cancelado', 'reprogramado'))
     or exists(select 1 from ${consultas} c2 where c2.paciente_id = ${pacienteIdCol} and c2.profesional_id = ${u.profesionalId})
     or ${emergencia})`;
 }
 
-/** Registra "ver_hc" sin llenar el registro: una vez cada 10 minutos por usuario y paciente. */
-export async function auditarLectura(u: Quien, pacienteId: number, via: string, ip?: string) {
-  const [reciente] = await db
-    .select({ id: auditoria.id })
-    .from(auditoria)
-    .where(
-      and(
-        eq(auditoria.usuarioId, u.id),
-        eq(auditoria.pacienteId, pacienteId),
-        eq(auditoria.accion, "ver_hc"),
-        gt(auditoria.fecha, new Date(Date.now() - 10 * 60_000)),
-      ),
-    )
-    .limit(1);
-  if (!reciente) await auditar(u, "ver_hc", { pacienteId, ip, detalle: via === "emergencia" ? "Acceso de emergencia" : "Médico tratante" });
-}
-
-/**
- * Registra la lectura de la HC sin retrasar la página: se ejecuta cuando la respuesta ya salió (after).
- * La IP se resuelve antes porque dentro de after() ya no se puede leer la petición.
- */
-export async function auditarLecturaDiferida(u: Quien, pacienteId: number, via: string) {
-  const ip = await ipActual();
-  after(() => auditarLectura(u, pacienteId, via, ip).catch((e) => console.error("No se pudo auditar la lectura de la HC", e)));
+/** Registra CADA apertura de la historia, sin retrasar la página: se escribe cuando la respuesta ya salió (after). */
+export async function auditarLecturaDiferida(u: Quien, pacienteId: number, via: string, que = "Historia clínica") {
+  // IP y navegador se leen antes: dentro de after() ya no se puede leer la petición.
+  const [ip, agente] = await Promise.all([ipActual(), agenteActual()]);
+  after(() =>
+    auditar(u, "ver_hc", { pacienteId, ip, agente: agente ?? "", detalle: `${que} · ${via === "emergencia" ? "acceso de emergencia" : "profesional tratante"}` }).catch((e) => console.error("No se pudo auditar la lectura de la HC", e)),
+  );
 }
 
 /** Última consulta firmada del paciente (resumen para el médico antes de atender). */
@@ -141,7 +129,7 @@ export async function getHistoria(pacienteId: number) {
 
 function getEnmiendasDePaciente(pacienteId: number) {
   return db
-    .select({ e: enmiendas, profesional: profesionales.nombre })
+    .select({ e: enmiendas, profesional: profesionales.nombre, integra: sql<boolean>`${enmiendas.huella} = huella_enmienda(${enmiendas})` })
     .from(enmiendas)
     .innerJoin(consultas, eq(enmiendas.consultaId, consultas.id))
     .innerJoin(profesionales, eq(enmiendas.profesionalId, profesionales.id))
@@ -168,7 +156,9 @@ function getConsultasConIntegridad(pacienteId: number) {
 
 /* ───────────── Pantalla de auditoría ───────────── */
 
-export async function getAuditoria(filtro: { accion?: Accion; usuarioId?: number; pacienteId?: number }) {
+export const AUDITORIA_POR_PAGINA = 100;
+
+export async function getAuditoria(filtro: { accion?: Accion; usuarioId?: number; pacienteId?: number; pagina?: number }) {
   const conds = [
     filtro.accion ? eq(auditoria.accion, filtro.accion) : undefined,
     filtro.usuarioId ? eq(auditoria.usuarioId, filtro.usuarioId) : undefined,
@@ -180,7 +170,8 @@ export async function getAuditoria(filtro: { accion?: Accion; usuarioId?: number
       .from(auditoria)
       .where(and(...conds))
       .orderBy(desc(auditoria.id))
-      .limit(200),
+      .limit(AUDITORIA_POR_PAGINA)
+      .offset(((filtro.pagina ?? 1) - 1) * AUDITORIA_POR_PAGINA),
     db
       .select({
         a: accesosEmergencia,

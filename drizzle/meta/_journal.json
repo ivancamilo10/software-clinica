@@ -176,6 +176,13 @@
       "when": 1797976220150,
       "tag": "0024_producto_foto",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797992111551,
+      "tag": "0025_plataforma_integral",
+      "breakpoints": true
     }
   ]
 }

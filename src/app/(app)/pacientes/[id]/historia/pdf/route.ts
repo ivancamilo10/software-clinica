@@ -1,0 +1,20 @@
+/** Descarga la historia clínica en PDF. Cada descarga queda en la bitácora con quién, cuándo, IP y para quién. */
+import { getSesion } from "@/lib/auth";
+import { accesoHC, auditar } from "@/lib/hc";
+import { pdfHistoria } from "@/lib/interop";
+
+export async function GET(req: Request, ctx: RouteContext<"/pacientes/[id]/historia/pdf">) {
+  const u = await getSesion();
+  if (!u) return new Response("Ingresa al sistema.", { status: 401 });
+  const pacienteId = Number((await ctx.params).id);
+  if (!Number.isInteger(pacienteId) || pacienteId <= 0) return new Response("Paciente no encontrado.", { status: 404 });
+  if (!(await accesoHC(u, pacienteId)).ok) {
+    await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó descargar la historia en PDF" });
+    return new Response("No tienes acceso a esta historia clínica.", { status: 403 });
+  }
+  const para = (new URL(req.url).searchParams.get("para") ?? "").trim().slice(0, 160);
+  const pdf = await pdfHistoria(pacienteId, u.nombre);
+  if (!pdf) return new Response("Paciente no encontrado.", { status: 404 });
+  await auditar(u, "descargar_hc", { pacienteId, detalle: `Descargó la historia en PDF${para ? ` para: ${para}` : ""}` });
+  return new Response(new Uint8Array(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="historia-${pacienteId}.pdf"`, "Cache-Control": "private, no-store" } });
+}

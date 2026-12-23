@@ -7,21 +7,23 @@
  */
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { desdeInputLocal, hoyISO } from "./fechas";
 import { formToObject, idsDe, primerError, type ActionState } from "./action-state";
 import { requerir } from "./auth";
 import { puedeOperarEnSede, requerirSede } from "./sede";
-import { validarTurno } from "./disponibilidad";
+import { reservar } from "./reservas";
+import { enviarIndicaciones } from "./indicaciones";
+import { ErrorServicio } from "./modos";
 import { getCajaAbierta } from "./caja";
 import { accesoHC, auditar, ipActual } from "./hc";
 import { CAUSAS_EXTERNAS, FINALIDADES, TIPOS_DIAGNOSTICO } from "./hc-plantilla";
-import { cancelarRecordatorios, normalizarCelular, procesarPendientes, programarRecordatorios, VERSION_CONSENTIMIENTO } from "./recordatorios";
-import { randomBytes } from "node:crypto";
+import { cancelarRecordatorios, normalizarCelular, VERSION_CONSENTIMIENTO } from "./recordatorios";
 
-const { pacientes, profesionales, turnos, consultas, pagos, estadoTurno, profesionalSedes, especialidades, servicios } = schema;
+const { pacientes, profesionales, turnos, consultas, pagos, estadoTurno, profesionalSedes, especialidades, borradoresIa, cie10 } = schema;
 
 const optStr = z.string().max(500).optional();
 const optInt = z.coerce.number().int().optional();
@@ -45,6 +47,15 @@ const PacienteSchema = z.object({
   alergias: optStr,
   antecedentes: z.string().max(2000).optional(),
   canalRecordatorio: z.enum(["email", "whatsapp"]).optional(), // vacío = no quiere recordatorios
+  telefonoWhatsapp: z.string().max(30).optional(),
+  municipio: z.string().max(80).optional(),
+  municipioCodigo: z.string().regex(/^\d{5}$/, "código DANE de 5 dígitos (Barranquilla: 08001)").optional(),
+  ocupacion: z.string().max(80).optional(),
+  estadoCivil: z.enum(["soltero", "casado", "union_libre", "separado", "viudo"]).optional(),
+  fototipo: z.coerce.number().int().min(1).max(6).optional(),
+  emergenciaNombre: z.string().max(120).optional(),
+  emergenciaTelefono: z.string().max(30).optional(),
+  emergenciaParentesco: z.string().max(40).optional(),
   autoriza: z.literal("on").optional(),
 });
 
@@ -55,7 +66,7 @@ export async function guardarPaciente(_: ActionState, fd: FormData): Promise<Act
   const { id, autoriza, ...data } = parsed.data;
   const canal = data.canalRecordatorio ?? null;
   if (canal === "email" && !data.email) return { error: "Para recordatorios por correo falta el correo del paciente." };
-  if (canal === "whatsapp" && !normalizarCelular(data.telefono ?? null)) return { error: "Para WhatsApp hace falta un celular colombiano válido (10 dígitos, empieza por 3)." };
+  if (canal === "whatsapp" && !normalizarCelular(data.telefonoWhatsapp ?? data.telefono)) return { error: "Para WhatsApp hace falta un celular colombiano válido (10 dígitos, empieza por 3)." };
   const [antes] = id ? await db.select({ canal: pacientes.canalRecordatorio }).from(pacientes).where(eq(pacientes.id, id)) : [];
   const cambiaCanal = (antes?.canal ?? null) !== canal;
   if (cambiaCanal && canal && !autoriza) return { error: "Marca que el paciente autorizó recibir recordatorios (queda registrado)." };
@@ -66,7 +77,7 @@ export async function guardarPaciente(_: ActionState, fd: FormData): Promise<Act
     .where(and(eq(pacientes.documento, data.documento), id ? ne(pacientes.id, id) : undefined));
   if (dup) return { error: "Ya existe un paciente con ese número de documento." };
 
-  const vacios = { fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, planId: null, numeroAfiliado: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null };
+  const vacios = { fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, planId: null, numeroAfiliado: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null, telefonoWhatsapp: null, municipio: null, municipioCodigo: null, ocupacion: null, estadoCivil: null, fototipo: null, emergenciaNombre: null, emergenciaTelefono: null, emergenciaParentesco: null };
   let pacienteId = id;
   if (id) {
     await db.update(pacientes).set({ ...vacios, ...data }).where(eq(pacientes.id, id));
@@ -94,7 +105,7 @@ export async function guardarPaciente(_: ActionState, fd: FormData): Promise<Act
 const ProfesionalSchema = z.object({
   nombre: z.string().min(3).max(120),
   especialidadId: z.coerce.number().int().positive("elige una especialidad"),
-  registro: optStr,
+  registro: z.string("escribe el número de registro médico o tarjeta profesional").trim().min(3, "escribe el número de registro médico o tarjeta profesional").max(40),
   email: z.email("correo inválido").optional(),
   telefono: optStr,
   duracionTurno: z.coerce.number().int().min(10).max(120).default(30),
@@ -141,7 +152,9 @@ const TurnoSchema = z.object({
   pacienteId: z.coerce.number().int().positive("elige un paciente"),
   profesionalId: z.coerce.number().int().positive("elige un profesional"),
   inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "fecha y hora inválidas"),
-  duracion: z.coerce.number().int().min(10).max(240).default(30),
+  duracion: z.coerce.number().int().min(10).max(240).optional(),
+  salaId: z.coerce.number().int().positive().optional(),
+  reprogramar: z.coerce.number().int().positive().optional(), // cita que se mueve a esta hora
   motivo: z.string().max(200).optional(),
   notas: z.string().max(1000).optional(),
   sobreturno: z.literal("on").optional(),
@@ -153,44 +166,42 @@ export async function crearTurno(_: ActionState, fd: FormData): Promise<ActionSt
   const sede = await requerirSede(); // el turno se da en la sede donde está trabajando el usuario
   const parsed = TurnoSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
-  const { sobreturno: sobre, ...d } = parsed.data;
+  const { sobreturno: sobre, reprogramar, ...d } = parsed.data;
   const sobreturno = sobre === "on";
   const inicio = desdeInputLocal(d.inicio);
 
   if (inicio.getTime() < Date.now() - 60 * 60_000) return { error: "No se pueden agendar turnos en el pasado." };
 
-  const [atiende] = await db
-    .select({ id: profesionalSedes.profesionalId })
-    .from(profesionalSedes)
-    .where(and(eq(profesionalSedes.profesionalId, d.profesionalId), eq(profesionalSedes.sedeId, sede.id)));
-  if (!atiende) return { error: `Ese profesional no atiende en ${sede.nombre}.` };
-  if (d.servicioId) {
-    const [s] = await db.select({ id: servicios.id }).from(servicios).where(and(eq(servicios.id, d.servicioId), eq(servicios.activo, true)));
-    if (!s) return { error: "Servicio no disponible." };
+  if (reprogramar) {
+    const [vieja] = await db.select({ sedeId: turnos.sedeId, pacienteId: turnos.pacienteId }).from(turnos).where(eq(turnos.id, reprogramar));
+    if (!vieja || vieja.pacienteId !== d.pacienteId || !(await puedeOperarEnSede(vieja.sedeId))) return { error: "La cita que quieres mover no es de este paciente." };
   }
-
-  // Horarios, bloqueos, superposición y cupo de sobreturnos (ver src/lib/disponibilidad.ts).
-  const error = await validarTurno({ profesionalId: d.profesionalId, sedeId: sede.id, inicio, duracion: d.duracion, sobreturno });
-  if (error) return { error };
-
-  const [nuevo] = await db
-    .insert(turnos)
-    .values({ ...d, inicio, sedeId: sede.id, sobreturno, codigo: randomBytes(16).toString("hex") })
-    .returning({ id: turnos.id });
-  // Paso 9: confirmación inmediata y recordatorio 24 h antes, si el paciente lo autorizó.
-  if (await programarRecordatorios(nuevo.id)) await procesarPendientes({ turnoId: nuevo.id }).catch(() => undefined);
+  // Horarios, bloqueos, cruces de profesional y sala, recordatorios y consentimiento: ver src/lib/reservas.ts.
+  const r = await reservar({ ...d, inicio, sedeId: sede.id, sobreturno, origen: "recepcion", reprogramadoDe: reprogramar });
+  if (r.error !== undefined) return { error: r.error };
   revalidatePath("/agenda");
   revalidatePath("/");
   redirect(`/agenda?fecha=${hoyISO(inicio)}`);
 }
 
+/** Desde qué estado se puede pasar a cuál: evita, por ejemplo, revivir una cita ya reprogramada. */
+const PASOS: Partial<Record<(typeof estadoTurno.enumValues)[number], (typeof estadoTurno.enumValues)[number][]>> = {
+  confirmado: ["pendiente"],
+  en_sala: ["pendiente", "confirmado", "ausente"],
+  en_atencion: ["pendiente", "confirmado", "en_sala"],
+  atendido: ["en_sala", "en_atencion", "confirmado", "pendiente"],
+  ausente: ["pendiente", "confirmado"],
+  cancelado: ["pendiente", "confirmado"],
+};
+
 export async function cambiarEstadoTurno(fd: FormData) {
-  await requerir("agenda");
+  await requerir("operarAgenda");
   const id = Number(fd.get("id"));
   const estado = z.enum(estadoTurno.enumValues).parse(fd.get("estado"));
+  const desde = PASOS[estado];
   const [t] = await db.select({ sedeId: turnos.sedeId }).from(turnos).where(eq(turnos.id, id));
-  if (!t || !(await puedeOperarEnSede(t.sedeId))) return; // turno de una sede ajena
-  await db.update(turnos).set({ estado }).where(eq(turnos.id, id));
+  if (!t || !desde || !(await puedeOperarEnSede(t.sedeId))) return; // turno de una sede ajena o cambio sin sentido
+  await db.update(turnos).set({ estado }).where(and(eq(turnos.id, id), inArray(turnos.estado, desde)));
   if (estado === "cancelado") await cancelarRecordatorios(id);
   revalidatePath("/agenda");
   revalidatePath("/");
@@ -231,6 +242,9 @@ const ConsultaSchema = z.object({
   remision: z.string().max(2000).optional(),
   recomendaciones: z.string().max(3000).optional(),
   control: z.string().max(100).optional(),
+  enfermedadActual: z.string().max(5000).optional(),
+  evolucion: z.string().max(5000).optional(),
+  iaRevisada: z.literal("on").optional(),
 });
 
 export async function crearConsulta(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -241,7 +255,7 @@ export async function crearConsulta(_: ActionState, fd: FormData): Promise<Actio
 
   const parsed = ConsultaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
-  const { temperatura, peso, ...d } = parsed.data;
+  const { temperatura, peso, iaRevisada, ...d } = parsed.data;
   const [acceso, turno] = await Promise.all([
     accesoHC(u, d.pacienteId),
     d.turnoId ? db.select({ pacienteId: turnos.pacienteId }).from(turnos).where(eq(turnos.id, d.turnoId)) : Promise.resolve(null),
@@ -249,21 +263,47 @@ export async function crearConsulta(_: ActionState, fd: FormData): Promise<Actio
   if (!acceso.ok) return { error: "No tienes acceso a la historia clínica de este paciente." };
   if (turno && turno[0]?.pacienteId !== d.pacienteId) return { error: "El turno no corresponde a este paciente." };
 
-  const [nueva] = await db
-    .insert(consultas)
-    .values({
-      ...d,
-      profesionalId: u.profesionalId,
-      temperatura: temperatura?.toString(),
-      peso: peso?.toString(),
-    })
-    .returning({ id: consultas.id, huella: consultas.huella });
+  // Autoría: sin registro profesional la firma no tiene validez, así que no se firma.
+  const [pro] = await db.select({ registro: profesionales.registro }).from(profesionales).where(eq(profesionales.id, u.profesionalId));
+  if (!pro?.registro) return { error: "Falta tu registro médico o tarjeta profesional en tu ficha. Sin él no se puede firmar la historia: pídele al administrador que lo agregue en Profesionales." };
+  if (d.codigoCie10) {
+    const [dx] = await db.select({ nombre: cie10.nombre }).from(cie10).where(eq(cie10.codigo, d.codigoCie10));
+    if (dx && !d.diagnostico) d.diagnostico = dx.nombre.slice(0, 200);
+  }
+
+  // Regla clínica: lo que sugirió la IA sólo entra si el profesional declara que lo revisó. La base lo vuelve a comprobar al firmar.
+  const deMios = and(eq(borradoresIa.pacienteId, d.pacienteId), eq(borradoresIa.usuarioId, u.id), eq(borradoresIa.estado, "sugerido"));
+  const [sugerido] = await db.select({ id: borradoresIa.id }).from(borradoresIa).where(deMios).limit(1);
+  if (sugerido && !iaRevisada) return { error: "Usaste un borrador de la IA. Revisa cada sección y marca «Revisé y corregí lo que sugirió la IA» antes de firmar." };
+
+  let nueva: { id: number; huella: string | null };
+  try {
+    nueva = await db.transaction(async (tx) => {
+      const revisados = sugerido ? await tx.update(borradoresIa).set({ estado: "revisado", revisadoEn: new Date() }).where(deMios).returning({ id: borradoresIa.id }) : [];
+      const [c] = await tx
+        .insert(consultas)
+        .values({ ...d, profesionalId: u.profesionalId!, autorUsuarioId: u.id, iaAsistida: revisados.length > 0, temperatura: temperatura?.toString(), peso: peso?.toString() })
+        .returning({ id: consultas.id, huella: consultas.huella });
+      if (revisados.length) await tx.update(borradoresIa).set({ consultaId: c.id }).where(inArray(borradoresIa.id, revisados.map((x) => x.id)));
+      return c;
+    });
+  } catch (e) {
+    const t = `${(e as Error).message} ${((e as Error).cause as Error | undefined)?.message ?? ""}`;
+    if (t.includes("IA_SIN_REVISAR")) return { error: "Hay un borrador de la IA sin revisar para este paciente. Revísalo antes de firmar." };
+    throw e;
+  }
   await Promise.all([
-    auditar(u, "crear_consulta", { pacienteId: d.pacienteId, consultaId: nueva.id, detalle: `Firmada · huella ${nueva.huella?.slice(0, 12)}` }),
+    auditar(u, "crear_consulta", { pacienteId: d.pacienteId, consultaId: nueva.id, detalle: `Firmada · folio ${nueva.id} · huella ${nueva.huella?.slice(0, 12)}${sugerido ? " · con borrador de IA revisado" : ""}` }),
     d.turnoId ? db.update(turnos).set({ estado: "atendido" }).where(eq(turnos.id, d.turnoId)) : null,
     // Los antecedentes viven en la ficha del paciente: lo que el médico actualiza hoy lo ve en la próxima consulta.
     d.antecedentes !== undefined ? db.update(pacientes).set({ antecedentes: d.antecedentes }).where(eq(pacientes.id, d.pacienteId)) : null,
   ]);
+
+  // Cuidados posteriores del procedimiento, si el servicio los tiene y así está configurado.
+  if (d.turnoId) {
+    const turnoId = d.turnoId;
+    after(() => enviarIndicaciones(turnoId, true).catch((e) => console.error("Indicaciones:", e instanceof ErrorServicio ? e.message : e)));
+  }
 
   revalidatePath(`/pacientes/${d.pacienteId}`);
   revalidatePath("/historias");

@@ -22,7 +22,7 @@ const LesionSchema = z.object({
 });
 
 export async function crearLesion(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requerir("historia");
+  const u = await requerir("clinico");
   const parsed = LesionSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
@@ -53,7 +53,7 @@ const SegSchema = z.object({
 });
 
 export async function agregarSeguimiento(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requerir("historia");
+  const u = await requerir("clinico");
   const parsed = SegSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
@@ -86,7 +86,7 @@ const BiopsiaSchema = z.object({
 });
 
 export async function registrarBiopsia(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requerir("historia");
+  const u = await requerir("clinico");
   const parsed = BiopsiaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
@@ -105,7 +105,7 @@ const ResultadoSchema = z.object({ id: z.coerce.number().int().positive(), resul
 
 /** El resultado se registra una sola vez; si hay que corregirlo, se deja constancia en una nueva nota clínica. */
 export async function registrarResultadoBiopsia(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requerir("historia");
+  const u = await requerir("clinico");
   const parsed = ResultadoSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const [b] = await db.select().from(biopsias).where(eq(biopsias.id, parsed.data.id));

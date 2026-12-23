@@ -7,7 +7,7 @@ import { filas } from "./facturacion";
 const { productos, movimientosInventario, ventasProductos, usuarios } = schema;
 
 export const TIPOS_PRODUCTO = { venta: "Venta (cosmecéuticos)", insumo: "Insumo de procedimientos" } as const;
-export const TIPOS_MOVIMIENTO = { entrada: "Entrada", salida: "Salida / consumo", venta: "Venta", ajuste: "Ajuste" } as const;
+export const TIPOS_MOVIMIENTO = { entrada: "Entrada", salida: "Salida / consumo", venta: "Venta", ajuste: "Ajuste", baja: "Baja (vencido o dañado)" } as const;
 
 /** Productos con su existencia en la sede (suma del kardex). */
 export async function getProductosConStock(sedeId: number) {
@@ -56,4 +56,24 @@ export async function getPorVencer(sedeId: number) {
     order by m.vence_en
     limit 20`);
   return filas<{ nombre: string; lote: string | null; venceEn: string; cantidad: number }>(r);
+}
+
+/** Kardex de un producto en la sede: cada movimiento con el saldo que dejó. */
+export async function getKardex(productoId: number, sedeId: number) {
+  await connection();
+  const [p] = await db.select().from(productos).where(eq(productos.id, productoId));
+  if (!p) return null;
+  const movs = await db
+    .select({
+      m: movimientosInventario,
+      usuario: usuarios.nombre,
+      saldo: sql<number>`(sum(${movimientosInventario.cantidad}) over (order by ${movimientosInventario.fecha}, ${movimientosInventario.id}))::int`,
+      paciente: sql<string | null>`(select pa.nombres || ' ' || pa.apellidos from turnos t join pacientes pa on pa.id = t.paciente_id where t.id = ${movimientosInventario.turnoId})`,
+    })
+    .from(movimientosInventario)
+    .leftJoin(usuarios, eq(movimientosInventario.usuarioId, usuarios.id))
+    .where(and(eq(movimientosInventario.productoId, productoId), eq(movimientosInventario.sedeId, sedeId)))
+    .orderBy(desc(movimientosInventario.fecha), desc(movimientosInventario.id))
+    .limit(300);
+  return { p, movs };
 }

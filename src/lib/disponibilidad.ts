@@ -1,10 +1,13 @@
 import "server-only";
 import { connection } from "next/server";
-import { and, asc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { aMinutos, deMinutos, desdeInputLocal, diaSemana, DIAS, hoyISO, horaHHMM, rangoDia, sumarDias } from "./fechas";
 
 const { horarios, bloqueos, turnos, profesionales, pacientes, profesionalSedes, sedes } = schema;
+
+/** Citas que ocupan agenda: ni canceladas ni movidas a otra hora. */
+export const turnoVigente = notInArray(turnos.estado, ["cancelado", "reprogramado"]);
 
 /* ───────────── Bloqueos ───────────── */
 
@@ -20,9 +23,18 @@ export async function bloqueoDelDia(fecha: string, sedeId: number, profesionalId
   const [b] = await db
     .select()
     .from(bloqueos)
-    .where(and(lte(bloqueos.desde, fecha), gte(bloqueos.hasta, fecha), afecta(sedeId, profesionalId)))
+    .where(and(lte(bloqueos.desde, fecha), gte(bloqueos.hasta, fecha), isNull(bloqueos.horaDesde), afecta(sedeId, profesionalId)))
     .limit(1);
   return b ?? null;
+}
+
+/** Franjas bloqueadas dentro de un día (reunión, congreso de media jornada…), en minutos. */
+export async function franjasBloqueadas(fecha: string, sedeId: number, profesionalId?: number) {
+  const lista = await db
+    .select()
+    .from(bloqueos)
+    .where(and(lte(bloqueos.desde, fecha), gte(bloqueos.hasta, fecha), isNotNull(bloqueos.horaDesde), afecta(sedeId, profesionalId)));
+  return lista.map((b) => ({ desde: aMinutos(b.horaDesde!), hasta: aMinutos(b.horaHasta ?? "23:59"), motivo: b.motivo }));
 }
 
 /* ───────────── Huecos libres de un día ───────────── */
@@ -34,10 +46,10 @@ export type Slot = { hora: string; valor: string; estado: "libre" | "ocupado" | 
  * en turnos de `duracionTurno` minutos y marca cuáles están libres.
  * Los turnos ocupados se miran en TODAS las sedes (un médico no está en dos lugares a la vez).
  */
-export async function getDisponibilidad(profesionalId: number, sedeId: number, fecha: string) {
+export async function getDisponibilidad(profesionalId: number, sedeId: number, fecha: string, duracionServicio?: number | null) {
   await connection();
   const { inicio, fin } = rangoDia(fecha);
-  const [[pro], bloques, bloqueo, ocupados] = await Promise.all([
+  const [[pro], bloques, bloqueo, franjas, ocupados] = await Promise.all([
     db.select({ duracion: profesionales.duracionTurno, maxSobreturnos: profesionales.maxSobreturnos }).from(profesionales).where(eq(profesionales.id, profesionalId)),
     db
       .select({ desde: horarios.horaInicio, hasta: horarios.horaFin })
@@ -45,27 +57,29 @@ export async function getDisponibilidad(profesionalId: number, sedeId: number, f
       .where(and(eq(horarios.profesionalId, profesionalId), eq(horarios.sedeId, sedeId), eq(horarios.diaSemana, diaSemana(fecha))))
       .orderBy(asc(horarios.horaInicio)),
     bloqueoDelDia(fecha, sedeId, profesionalId),
+    franjasBloqueadas(fecha, sedeId, profesionalId),
     db
       .select({ inicio: turnos.inicio, duracion: turnos.duracion, sobreturno: turnos.sobreturno })
       .from(turnos)
-      .where(and(eq(turnos.profesionalId, profesionalId), ne(turnos.estado, "cancelado"), gte(turnos.inicio, inicio), lt(turnos.inicio, fin))),
+      .where(and(eq(turnos.profesionalId, profesionalId), turnoVigente, gte(turnos.inicio, inicio), lt(turnos.inicio, fin))),
   ]);
   if (!pro) return null;
 
   const ahora = Date.now();
+  const duracion = duracionServicio || pro.duracion; // un procedimiento largo necesita un hueco más largo
   const slots: Slot[] = [];
   for (const b of bloques) {
-    for (let m = aMinutos(b.desde); m + pro.duracion <= aMinutos(b.hasta); m += pro.duracion) {
+    for (let m = aMinutos(b.desde); m + duracion <= aMinutos(b.hasta); m += pro.duracion) {
       const hora = deMinutos(m);
       const valor = `${fecha}T${hora}`;
       const ini = desdeInputLocal(valor).getTime();
-      const finSlot = ini + pro.duracion * 60_000;
-      const choca = ocupados.some((t) => t.inicio.getTime() < finSlot && t.inicio.getTime() + t.duracion * 60_000 > ini);
+      const finSlot = ini + duracion * 60_000;
+      const choca = ocupados.some((t) => t.inicio.getTime() < finSlot && t.inicio.getTime() + t.duracion * 60_000 > ini) || franjas.some((f) => f.desde < m + duracion && f.hasta > m);
       slots.push({ hora, valor, estado: ini < ahora ? "pasado" : choca ? "ocupado" : "libre" });
     }
   }
   return {
-    duracion: pro.duracion,
+    duracion,
     maxSobreturnos: pro.maxSobreturnos,
     sobreturnosUsados: ocupados.filter((t) => t.sobreturno).length,
     bloques,
@@ -103,13 +117,16 @@ export async function proximoConHorario(profesionalId: number, sedeId: number, d
  * 3. No se superpone con otro turno del profesional (en ninguna sede)…
  * 4. …salvo que sea un sobreturno, que tiene un cupo máximo por día.
  */
-export async function validarTurno(t: { profesionalId: number; sedeId: number; inicio: Date; duracion: number; sobreturno: boolean }) {
+export async function validarTurno(t: { profesionalId: number; sedeId: number; inicio: Date; duracion: number; sobreturno: boolean; excepto?: number }) {
   const fecha = hoyISO(t.inicio);
   const desde = aMinutos(horaHHMM(t.inicio));
   const hasta = desde + t.duracion;
 
   const bloqueo = await bloqueoDelDia(fecha, t.sedeId, t.profesionalId);
   if (bloqueo) return `Ese día no se atiende: ${bloqueo.motivo}.`;
+
+  const franja = (await franjasBloqueadas(fecha, t.sedeId, t.profesionalId)).find((f) => f.desde < hasta && f.hasta > desde);
+  if (franja) return `Esa franja está bloqueada: ${franja.motivo}.`;
 
   const bloques = await db
     .select({ desde: horarios.horaInicio, hasta: horarios.horaFin })
@@ -132,7 +149,7 @@ export async function validarTurno(t: { profesionalId: number; sedeId: number; i
       db
         .select({ n: sql<number>`count(*)::int` })
         .from(turnos)
-        .where(and(eq(turnos.profesionalId, t.profesionalId), eq(turnos.sobreturno, true), ne(turnos.estado, "cancelado"), gte(turnos.inicio, d0), lt(turnos.inicio, d1))),
+        .where(and(eq(turnos.profesionalId, t.profesionalId), eq(turnos.sobreturno, true), turnoVigente, gte(turnos.inicio, d0), lt(turnos.inicio, d1))),
     ]);
     if (n >= (pro?.max ?? 0)) return `Ya se usaron los ${pro?.max ?? 0} sobreturnos permitidos ese día para este profesional.`;
     return null;
@@ -144,7 +161,8 @@ export async function validarTurno(t: { profesionalId: number; sedeId: number; i
     .where(
       and(
         eq(turnos.profesionalId, t.profesionalId),
-        ne(turnos.estado, "cancelado"),
+        turnoVigente,
+        t.excepto ? sql`${turnos.id} <> ${t.excepto}` : undefined,
         lt(turnos.inicio, fin),
         gt(sql`${turnos.inicio} + (${turnos.duracion} * interval '1 minute')`, t.inicio),
       ),
@@ -156,11 +174,15 @@ export async function validarTurno(t: { profesionalId: number; sedeId: number; i
 
 /* ───────────── Calendario semanal ───────────── */
 
-export async function getSemana(lunes: string, sedeId: number, profesionalId?: number) {
+export type FiltroAgenda = { profesionalId?: number; servicioId?: number; salaId?: number };
+
+/** Días consecutivos con sus citas, horarios y bloqueos: 7 para la semana, 42 para el mes. */
+export async function getSemana(lunes: string, sedeId: number, filtro: FiltroAgenda = {}, cuantos = 7) {
+  const { profesionalId, servicioId, salaId } = filtro;
   await connection();
-  const dias = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
+  const dias = Array.from({ length: cuantos }, (_, i) => sumarDias(lunes, i));
   const desde = rangoDia(dias[0]).inicio;
-  const hasta = rangoDia(dias[6]).fin;
+  const hasta = rangoDia(dias[cuantos - 1]).fin;
 
   // Profesionales de la sede (para mostrar licencias y horarios sólo de ellos)
   const pros = profesionalId
@@ -178,8 +200,12 @@ export async function getSemana(lunes: string, sedeId: number, profesionalId?: n
         pacienteId: turnos.pacienteId,
         paciente: sql<string>`${pacientes.nombres} || ' ' || ${pacientes.apellidos}`,
         profesional: profesionales.nombre,
+        sala: schema.salas.nombre,
+        servicio: schema.servicios.nombre,
       })
       .from(turnos)
+      .leftJoin(schema.salas, eq(turnos.salaId, schema.salas.id))
+      .leftJoin(schema.servicios, eq(turnos.servicioId, schema.servicios.id))
       .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
       .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
       .where(
@@ -187,8 +213,10 @@ export async function getSemana(lunes: string, sedeId: number, profesionalId?: n
           eq(turnos.sedeId, sedeId),
           gte(turnos.inicio, desde),
           lt(turnos.inicio, hasta),
-          ne(turnos.estado, "cancelado"),
+          turnoVigente,
           profesionalId ? eq(turnos.profesionalId, profesionalId) : undefined,
+          servicioId ? eq(turnos.servicioId, servicioId) : undefined,
+          salaId ? eq(turnos.salaId, salaId) : undefined,
         ),
       )
       .orderBy(asc(turnos.inicio)),
@@ -205,12 +233,13 @@ export async function getSemana(lunes: string, sedeId: number, profesionalId?: n
       .leftJoin(sedes, eq(bloqueos.sedeId, sedes.id))
       .where(
         and(
-          lte(bloqueos.desde, dias[6]),
+          lte(bloqueos.desde, dias[cuantos - 1]),
           gte(bloqueos.hasta, dias[0]),
           or(
             eq(bloqueos.tipo, "feriado"),
             and(eq(bloqueos.tipo, "cierre_sede"), eq(bloqueos.sedeId, sedeId)),
             pros.length ? and(eq(bloqueos.tipo, "licencia"), inArray(bloqueos.profesionalId, pros)) : undefined,
+            salaId ? and(eq(bloqueos.tipo, "sala"), eq(bloqueos.salaId, salaId)) : undefined,
           ),
         ),
       ),
@@ -247,10 +276,11 @@ export async function getConfigDisponibilidad(sedeId: number) {
       .innerJoin(sedes, eq(horarios.sedeId, sedes.id))
       .orderBy(asc(horarios.diaSemana), asc(horarios.horaInicio)),
     db
-      .select({ b: bloqueos, profesional: profesionales.nombre, sede: sedes.nombre })
+      .select({ b: bloqueos, profesional: profesionales.nombre, sede: sedes.nombre, sala: schema.salas.nombre })
       .from(bloqueos)
       .leftJoin(profesionales, eq(bloqueos.profesionalId, profesionales.id))
       .leftJoin(sedes, eq(bloqueos.sedeId, sedes.id))
+      .leftJoin(schema.salas, eq(bloqueos.salaId, schema.salas.id))
       .where(gte(bloqueos.hasta, hoy))
       .orderBy(asc(bloqueos.desde)),
   ]);

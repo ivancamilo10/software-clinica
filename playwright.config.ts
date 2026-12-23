@@ -9,6 +9,8 @@ import { defineConfig, devices } from "@playwright/test";
  *   npx playwright show-report  → informe HTML del último run
  */
 const PUERTO = 3200;
+/** Si el Chromium instalado no es el de esta versión de Playwright (p. ej. en un contenedor): PW_CHROMIUM=/ruta/chromium. */
+const launchOptions = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
 const env = { PGLITE_DIR: "./.data/e2e", DATABASE_URL: "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e", IA_MODO: "simulada" };
 
 export default defineConfig({
@@ -25,6 +27,7 @@ export default defineConfig({
     timezoneId: "America/Bogota",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    launchOptions,
   },
   projects: [
     { name: "logica", testMatch: /logica\.spec\.ts/ },

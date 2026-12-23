@@ -1,6 +1,6 @@
 /**
  * Diagnósticos CIE-10 de uso frecuente en consulta ambulatoria, para autocompletar.
- * No es el catálogo completo: cualquier código con formato válido (p. ej. J06.9) se acepta igual.
+ * Es la semilla de la tabla `cie10`; el catálogo completo se carga con `npm run cie10:importar archivo.csv`.
  */
 export const CIE10: readonly (readonly [codigo: string, nombre: string])[] = [
   ["I10", "Hipertensión esencial (primaria)"],
@@ -67,6 +67,51 @@ export const CIE10: readonly (readonly [codigo: string, nombre: string])[] = [
   ["Z30.0", "Asesoramiento y consejo general sobre anticoncepción"],
   ["Z34.9", "Supervisión de embarazo normal, no especificada"],
   ["Z76.0", "Emisión de prescripción repetida"],
+  // Dermatología y medicina estética
+  ["L70.9", "Acné, no especificado"],
+  ["L71.9", "Rosácea, no especificada"],
+  ["L81.1", "Cloasma (melasma)"],
+  ["L81.0", "Hiperpigmentación postinflamatoria"],
+  ["L81.4", "Otros tipos de hiperpigmentación melanodérmica"],
+  ["L80", "Vitíligo"],
+  ["L40.0", "Psoriasis vulgar"],
+  ["L40.9", "Psoriasis, no especificada"],
+  ["L21.9", "Dermatitis seborreica, no especificada"],
+  ["L23.9", "Dermatitis alérgica de contacto, de causa no especificada"],
+  ["L25.9", "Dermatitis de contacto, forma y causa no especificadas"],
+  ["L50.9", "Urticaria, no especificada"],
+  ["L57.0", "Queratosis actínica"],
+  ["L82", "Queratosis seborreica"],
+  ["L63.9", "Alopecia areata, no especificada"],
+  ["L64.9", "Alopecia androgénica, no especificada"],
+  ["L65.0", "Pérdida capilar telógena (efluvio telógeno)"],
+  ["L68.0", "Hirsutismo"],
+  ["L72.0", "Quiste epidérmico"],
+  ["L73.2", "Hidradenitis supurativa"],
+  ["L90.5", "Fibrosis y afecciones cicatriciales de la piel"],
+  ["L91.0", "Cicatriz queloide"],
+  ["L98.8", "Otros trastornos especificados de la piel y del tejido subcutáneo"],
+  ["L03.9", "Celulitis de sitio no especificado"],
+  ["L01.0", "Impétigo (cualquier sitio anatómico)"],
+  ["B07", "Verrugas víricas"],
+  ["B08.1", "Molusco contagioso"],
+  ["B36.0", "Pitiriasis versicolor"],
+  ["B35.1", "Tiña de las uñas"],
+  ["B00.9", "Infección debida al virus del herpes, no especificada"],
+  ["B02.9", "Herpes zóster sin complicaciones"],
+  ["B86", "Escabiosis"],
+  ["C44.9", "Tumor maligno de la piel, sitio no especificado"],
+  ["C44.3", "Tumor maligno de la piel de otras partes y de las no especificadas de la cara"],
+  ["C43.9", "Melanoma maligno de piel, sitio no especificado"],
+  ["D22.9", "Nevo melanocítico, sitio no especificado"],
+  ["D23.9", "Tumor benigno de la piel, sitio no especificado"],
+  ["D48.5", "Tumor de comportamiento incierto o desconocido de la piel"],
+  ["Z41.1", "Otra cirugía plástica por razones estéticas"],
+  ["Z09.9", "Examen de seguimiento consecutivo a tratamiento no especificado"],
+  ["R21", "Salpullido y otras erupciones cutáneas no especificadas"],
+  ["L29.9", "Prurito, no especificado"],
+  ["L85.3", "Xerosis del cutis"],
+  ["L60.0", "Uña encarnada"],
 ];
 
 export const nombreCie10 = (codigo: string) => CIE10.find(([c]) => c === codigo.toUpperCase())?.[1];

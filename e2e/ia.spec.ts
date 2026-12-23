@@ -3,7 +3,7 @@ import { documentoUnico, FESTIVOS, idProfesional, ingresar, proximoDiaHabil, reg
 
 test.use({
   permissions: ["microphone"],
-  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+  launchOptions: { ...(process.env.PW_CHROMIUM && { executablePath: process.env.PW_CHROMIUM }), args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
 });
 
 test("el dictado llena el borrador sólo con la autorización del paciente", async ({ browser }) => {

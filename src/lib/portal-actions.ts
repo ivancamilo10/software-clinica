@@ -4,7 +4,6 @@
  * Portal público de reservas (Paso 9). Estas acciones NO exigen sesión, así que todo se valida
  * en el servidor: datos, consentimiento, disponibilidad real, límites por paciente y por IP.
  */
-import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, eq, gt, gte, inArray, sql } from "drizzle-orm";
@@ -13,9 +12,10 @@ import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
 import { desdeInputLocal, sumarDias, hoyISO } from "./fechas";
 import { validarTurno } from "./disponibilidad";
+import { reservar } from "./reservas";
 import { servicioPorDefecto } from "./tarifas";
 import { ipActual } from "./hc";
-import { cancelarRecordatorios, normalizarCelular, procesarPendientes, programarRecordatorios, VERSION_CONSENTIMIENTO } from "./recordatorios";
+import { cancelarRecordatorios, normalizarCelular, VERSION_CONSENTIMIENTO } from "./recordatorios";
 import { DIAS_PORTAL, getTurnoPorCodigo, HORAS_MINIMAS } from "./portal";
 
 const { consentimientos, pacientes, profesionales, profesionalSedes, turnos } = schema;
@@ -80,6 +80,7 @@ export async function reservarOnline(_: ActionState, fd: FormData): Promise<Acti
     if (n >= 2) return { error: "Ya tienes 2 citas reservadas por internet. Para más, llámanos." };
   }
 
+  const servicioId = (await servicioPorDefecto(pro.especialidadId)) ?? null;
   const error = await validarTurno({ profesionalId: d.profesionalId, sedeId: d.sedeId, inicio, duracion: pro.duracion, sobreturno: false });
   if (error) return { error: error.includes("ya tiene un turno") ? "Ese horario se acaba de ocupar. Elige otro." : error };
 
@@ -111,25 +112,10 @@ export async function reservarOnline(_: ActionState, fd: FormData): Promise<Acti
   ]);
   if (canal) await db.update(pacientes).set({ canalRecordatorio: canal }).where(eq(pacientes.id, pacienteId));
 
-  const codigo = randomBytes(16).toString("hex");
-  const [t] = await db
-    .insert(turnos)
-    .values({
-      pacienteId,
-      profesionalId: d.profesionalId,
-      sedeId: d.sedeId,
-      inicio,
-      duracion: pro.duracion,
-      motivo: "Reserva por internet",
-      servicioId: (await servicioPorDefecto(pro.especialidadId)) ?? null,
-      origen: "portal",
-      codigo,
-    })
-    .returning({ id: turnos.id });
-
-  if (await programarRecordatorios(t.id)) await procesarPendientes({ turnoId: t.id }).catch(() => undefined);
+  const r = await reservar({ pacienteId, profesionalId: d.profesionalId, sedeId: d.sedeId, servicioId, inicio, duracion: pro.duracion, motivo: "Reserva por internet", origen: "portal" });
+  if (r.error !== undefined) return { error: r.error };
   revalidatePath("/agenda");
-  redirect(`/reservar/turno/${codigo}?nuevo=1`);
+  redirect(`/reservar/turno/${r.codigo}?nuevo=1`);
 }
 
 async function turnoGestionable(codigo: string) {

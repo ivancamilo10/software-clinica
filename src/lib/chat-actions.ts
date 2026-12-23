@@ -7,7 +7,12 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
 import { requerir } from "./auth";
-import { responderComoAsesora } from "./whatsapp";
+import { after } from "next/server";
+import { atender, enviarAnamnesisPendientes, faqPermitida } from "./asistente";
+import { analizarConversaciones } from "./calidad";
+import { mensajeSinConfigurar, modo } from "./modos";
+import { normalizarCelular } from "./telefono";
+import { registrarEntrante, registrarEvento, responderComoAsesora } from "./whatsapp";
 
 const { waConversaciones, waReglas } = schema;
 
@@ -30,14 +35,62 @@ export async function marcarLeida(id: number) {
   await db.update(waConversaciones).set({ noLeidos: 0 }).where(eq(waConversaciones.id, id));
 }
 
+const idDe = (fd: FormData) => z.coerce.number().int().positive().parse(fd.get("id"));
+
+/** La asesora toma el caso: el asistente se calla y queda a su nombre. */
+export async function tomarChat(fd: FormData) {
+  const u = await requerir("chat");
+  const id = idDe(fd);
+  const [c] = await db.update(waConversaciones).set({ modo: "humano", asesoraId: u.id, estado: "abierta", contexto: null }).where(eq(waConversaciones.id, id)).returning({ id: waConversaciones.id });
+  if (c) await registrarEvento(id, "tomada", { usuarioId: u.id });
+  revalidatePath("/chat", "layout");
+}
+
+/** Devuelve el caso al asistente automático. */
+export async function devolverAlBot(fd: FormData) {
+  const u = await requerir("chat");
+  const id = idDe(fd);
+  await db.update(waConversaciones).set({ modo: "bot", contexto: null, prioridad: "normal", motivoEscalamiento: null, resumenEscalamiento: null, escaladaEn: null, noLeidos: 0 }).where(eq(waConversaciones.id, id));
+  await registrarEvento(id, "devuelta", { usuarioId: u.id });
+  revalidatePath("/chat", "layout");
+}
+
 export async function cambiarEstadoChat(fd: FormData) {
+  const u = await requerir("chat");
+  const id = idDe(fd);
+  const cerrar = fd.get("estado") === "cerrada";
+  await db
+    .update(waConversaciones)
+    .set(cerrar ? { estado: "cerrada", contexto: null, noLeidos: 0 } : { estado: "abierta", modo: "humano", asesoraId: u.id })
+    .where(eq(waConversaciones.id, id));
+  await registrarEvento(id, cerrar ? "cerrada" : "tomada", { usuarioId: u.id });
+  if (cerrar) after(() => analizarConversaciones(5).catch((e) => console.error("Calidad:", e)));
+  revalidatePath("/chat", "layout");
+  redirect(cerrar ? "/chat" : `/chat/${id}`);
+}
+
+/** Simulador: escribe como si fuera el paciente. Pasa por el mismo camino que un mensaje real de WhatsApp. */
+export async function simularMensaje(_: ActionState, fd: FormData): Promise<ActionState> {
   await requerir("chat");
-  const id = Number(fd.get("id"));
-  const estado = fd.get("estado") === "cerrada" ? "cerrada" : "abierta";
-  if (!Number.isInteger(id) || id <= 0) return;
-  await db.update(waConversaciones).set({ estado }).where(eq(waConversaciones.id, id));
-  revalidatePath("/chat");
-  redirect(estado === "cerrada" ? "/chat" : `/chat/${id}`);
+  if (modo("whatsapp") === "real") return { error: "El simulador sólo funciona en modo de prueba: con WhatsApp real, estos mensajes le llegarían a una persona." };
+  const p = z
+    .object({ telefono: z.string().transform((t) => normalizarCelular(t) ?? "").refine((t) => t, "escribe un celular colombiano (10 dígitos)"), texto: z.string("escribe el mensaje").trim().min(1, "escribe el mensaje").max(2000), nombre: z.string().max(80).optional() })
+    .safeParse(formToObject(fd));
+  if (!p.success) return { error: primerError(p.error) };
+  const conv = await registrarEntrante({ ...p.data, simulada: true });
+  if (conv) await atender(conv.id, p.data.texto);
+  revalidatePath("/chat", "layout");
+  return { error: null };
+}
+
+/** Manda ya el cuestionario previo de una cita. */
+export async function mandarCuestionario(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requerir("operarAgenda");
+  const turnoId = z.coerce.number().int().positive().parse(fd.get("turnoId"));
+  if (modo("whatsapp") === "sin_configurar") return { error: mensajeSinConfigurar("whatsapp") };
+  const n = await enviarAnamnesisPendientes(turnoId);
+  revalidatePath("/agenda");
+  return { error: n ? null : "No se envió: la cita ya tiene cuestionario, ya pasó o el paciente no tiene un celular válido." };
 }
 
 const Regla = z.object({
@@ -45,17 +98,21 @@ const Regla = z.object({
   nombre: z.string().min(3, "nombre muy corto").max(80),
   palabras: z.string().min(2, "escribe al menos una palabra clave").max(500),
   respuesta: z.string().min(5, "respuesta muy corta").max(1500),
+  categoria: z.enum(["general", "horarios", "ubicacion", "preparacion", "precios", "politicas"]).default("general"),
 });
 
 export async function guardarRegla(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("revisionChat");
+  const u = await requerir("revisionChat");
   const parsed = Regla.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const { id, ...d } = parsed.data;
-  if (id) await db.update(waReglas).set(d).where(eq(waReglas.id, id));
-  else await db.insert(waReglas).values(d);
-  revalidatePath("/chat/revision");
-  redirect("/chat/revision?ok=1");
+  if (!faqPermitida(d.respuesta)) return { error: "Esa respuesta parece un consejo médico (dosis, tratamiento o diagnóstico). El asistente no puede darlo: deja que lo haga el profesional." };
+  // Quien la guarda la valida: el asistente sólo usa respuestas con responsable y fecha.
+  const valores = { ...d, validadaPor: u.id, validadaEn: new Date() };
+  if (id) await db.update(waReglas).set(valores).where(eq(waReglas.id, id));
+  else await db.insert(waReglas).values(valores);
+  revalidatePath("/chat/faq");
+  return { error: null };
 }
 
 export async function alternarRegla(fd: FormData) {
@@ -63,5 +120,5 @@ export async function alternarRegla(fd: FormData) {
   const id = Number(fd.get("id"));
   if (!Number.isInteger(id) || id <= 0) return;
   await db.update(waReglas).set({ activa: sql`not ${waReglas.activa}` }).where(eq(waReglas.id, id));
-  revalidatePath("/chat/revision");
+  revalidatePath("/chat/faq");
 }

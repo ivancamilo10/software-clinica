@@ -85,12 +85,18 @@ const mensajeCitas = (citas: { inicio: Date }[]) =>
 
 const BloqueoSchema = z
   .object({
-    tipo: z.enum(["feriado", "cierre_sede", "licencia"]),
+    tipo: z.enum(["feriado", "cierre_sede", "licencia", "sala"]),
     desde: z.iso.date(),
     hasta: z.iso.date(),
     motivo: z.string().min(3, "indica el motivo").max(160),
     profesionalId: z.coerce.number().int().positive().optional(),
+    salaId: z.coerce.number().int().positive().optional(),
+    horaDesde: z.string().regex(/^\d{2}:\d{2}$/, "hora inválida").optional(),
+    horaHasta: z.string().regex(/^\d{2}:\d{2}$/, "hora inválida").optional(),
   })
+  .refine((b) => !b.horaDesde === !b.horaHasta, { message: "escribe la hora de inicio y la de fin, o deja las dos vacías para todo el día", path: ["horaHasta"] })
+  .refine((b) => !b.horaDesde || b.horaHasta! > b.horaDesde, { message: "la hora final debe ser posterior a la inicial", path: ["horaHasta"] })
+  .refine((b) => b.tipo !== "sala" || b.salaId, { message: "elige la sala", path: ["salaId"] })
   .refine((b) => b.hasta >= b.desde, { message: "la fecha final no puede ser anterior a la inicial", path: ["hasta"] })
   .refine((b) => b.tipo !== "licencia" || b.profesionalId, { message: "elige el profesional de la licencia", path: ["profesionalId"] });
 
@@ -103,7 +109,8 @@ export async function crearBloqueo(_: ActionState, fd: FormData): Promise<Action
 
   await db.insert(bloqueos).values({
     ...b,
-    sedeId: b.tipo === "cierre_sede" ? sede.id : null,
+    sedeId: b.tipo === "cierre_sede" || b.tipo === "sala" ? sede.id : null,
+    salaId: b.tipo === "sala" ? b.salaId : null,
     profesionalId: b.tipo === "licencia" ? b.profesionalId : null,
   });
 
@@ -120,6 +127,8 @@ export async function crearBloqueo(_: ActionState, fd: FormData): Promise<Action
         or(eq(turnos.estado, "pendiente"), eq(turnos.estado, "confirmado")),
         b.tipo === "cierre_sede" ? eq(turnos.sedeId, sede.id) : undefined,
         b.tipo === "licencia" ? eq(turnos.profesionalId, b.profesionalId!) : undefined,
+        b.tipo === "sala" ? eq(turnos.salaId, b.salaId!) : undefined,
+        b.horaDesde ? sql`to_char(${turnos.inicio} at time zone 'America/Bogota', 'HH24:MI') < ${b.horaHasta!} and to_char((${turnos.inicio} + ${turnos.duracion} * interval '1 minute') at time zone 'America/Bogota', 'HH24:MI') > ${b.horaDesde}` : undefined,
       ),
     );
   revalidatePath("/disponibilidad");

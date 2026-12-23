@@ -1,30 +1,36 @@
+import type { Modulo } from "./plan";
+
 /**
  * Matriz de permisos por rol (control de acceso basado en roles, RBAC).
  * Se usa en el servidor para autorizar y en el cliente sólo para ocultar menús.
  */
-export const ROLES = ["admin", "medico", "recepcion", "contador"] as const;
+export const ROLES = ["admin", "medico", "recepcion", "contador", "auditor"] as const;
 export type Rol = (typeof ROLES)[number];
 
 export const ROL_LABEL: Record<Rol, string> = {
   admin: "Administrador",
-  medico: "Médico",
-  recepcion: "Recepción",
-  contador: "Contador",
+  medico: "Profesional clínico",
+  recepcion: "Asesora / recepción",
+  contador: "Facturación",
+  auditor: "Auditor (sólo lectura)",
 };
 
 const MATRIZ = {
-  panel: ["admin", "medico", "recepcion", "contador"],
-  agenda: ["admin", "medico", "recepcion"], // ver agenda y cambiar estados
+  panel: ["admin", "medico", "recepcion", "contador", "auditor"],
+  agenda: ["admin", "medico", "recepcion", "auditor"], // ver la agenda
+  operarAgenda: ["admin", "medico", "recepcion"], // cambiar el estado de una cita
   agendar: ["admin", "recepcion"], // crear turnos
   recordatorios: ["admin", "recepcion"], // cola de recordatorios y enlace al portal de reservas
   disponibilidad: ["admin", "recepcion"], // horarios de atención, licencias, feriados y cierres
-  pacientes: ["admin", "medico", "recepcion"], // datos administrativos
+  pacientes: ["admin", "medico", "recepcion", "auditor"], // ver datos administrativos
   editarPaciente: ["admin", "recepcion", "medico"],
-  historia: ["admin", "medico"], // pedir acceso a la HC: el médico tratante entra directo; el resto, por emergencia
-  auditoria: ["admin"], // registro de auditoría e integridad de la HC
+  historia: ["admin", "medico", "auditor"], // pedir acceso a la HC: el médico tratante entra directo; el resto, por emergencia
+  clinico: ["admin", "medico"], // registrar en las fichas clínicas (lesiones, biopsias), siempre con acceso a la historia
+  auditoria: ["admin", "auditor"], // registro de auditoría e integridad de la HC
   fotos: ["admin", "medico", "recepcion"], // tomar y ver fotos antes/después (exige consentimiento fotográfico firmado)
   chat: ["admin", "recepcion"], // bandeja de WhatsApp: responder a los pacientes
   revisionChat: ["admin"], // leer todas las conversaciones y evaluar a las asesoras
+  verConsentimientos: ["admin", "medico", "recepcion", "auditor"], // consultar y descargar consentimientos
   consentimientos: ["admin", "medico", "recepcion"], // firmar y consultar consentimientos de un paciente (no contienen datos clínicos)
   plantillas: ["admin"], // redactar los textos de consentimiento
   presupuestos: ["admin", "medico", "recepcion"], // armar y presentar presupuestos de tratamiento (cobrar exige el permiso de caja)
@@ -40,6 +46,15 @@ const MATRIZ = {
   facturacion: ["admin", "contador"], // facturas a EPS, radicación, pagos y glosas, RIPS
   honorarios: ["admin", "contador"], // liquidación y pago de honorarios médicos
   exportar: ["admin", "contador"], // descargar reportes para Excel
+  facturaElectronica: ["admin", "contador", "recepcion", "auditor"], // ver facturas electrónicas
+  emitirFactura: ["admin", "contador", "recepcion"], // crear, emitir y reenviar
+  indicadores: ["admin", "contador", "medico", "auditor"],
+  supervision: ["admin", "auditor"], // tablero de calidad del chat
+  gestionarSupervision: ["admin"], // analizar, atender alertas, generar resúmenes
+  consumo: ["admin", "contador", "auditor"], // uso y costo de servicios externos
+  salas: ["admin", "recepcion"], // consultorios y catálogo de servicios
+  configuracion: ["admin"], // recordatorios, asistente, presupuesto, datos fiscales
+  guia: ["admin", "medico", "recepcion", "contador", "auditor"],
   profesionales: ["admin"],
   usuarios: ["admin"],
   organizacion: ["admin"], // datos de la empresa, sedes y especialidades
@@ -51,5 +66,14 @@ export function puede(rol: Rol, permiso: Permiso) {
   return (MATRIZ[permiso] as readonly Rol[]).includes(rol);
 }
 
-/** El administrador trabaja en todas las sedes; el resto, sólo en las que tiene asignadas. */
-export const veTodasLasSedes = (rol: Rol) => rol === "admin";
+/** El administrador y el auditor ven todas las sedes; el resto, sólo en las que tiene asignadas. */
+export const veTodasLasSedes = (rol: Rol) => rol === "admin" || rol === "auditor";
+
+/** Módulo del plan al que pertenece cada permiso (los demás están en todos los planes). */
+export const MODULO_DE: Partial<Record<Permiso, Modulo>> = {
+  chat: "whatsapp",
+  revisionChat: "whatsapp",
+  supervision: "supervision",
+  gestionarSupervision: "supervision",
+  consumo: "consumo",
+};

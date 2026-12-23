@@ -17,6 +17,8 @@ const refrescar = () => ["/inventario", "/ventas", "/caja"].forEach((r) => reval
 const ProductoSchema = z.object({
   nombre: z.string().trim().min(2, "ponle un nombre").max(140),
   codigo: z.string().trim().max(30).optional(),
+  categoria: z.string().trim().max(60).optional(),
+  ivaPorcentaje: z.coerce.number().int().refine((n) => [0, 5, 19].includes(n), "el IVA es 0, 5 o 19 %").default(0),
   tipo: z.enum(["venta", "insumo"]),
   precio: z.coerce.number().min(0, "precio inválido"),
   costo: z.coerce.number().min(0, "costo inválido"),
@@ -43,7 +45,9 @@ export async function crearProducto(_: ActionState, fd: FormData): Promise<Actio
         tipo: d.tipo,
         precio: d.precio.toFixed(2),
         costo: d.costo.toFixed(2),
-        exentoIva: fd.get("exentoIva") === "on",
+        exentoIva: d.ivaPorcentaje === 0,
+        ivaPorcentaje: d.ivaPorcentaje || 19,
+        categoria: d.categoria || null,
         stockMinimo: d.stockMinimo,
         foto: d.foto ?? null,
       })
@@ -57,13 +61,13 @@ export async function crearProducto(_: ActionState, fd: FormData): Promise<Actio
 
 export async function editarProducto(_: ActionState, fd: FormData): Promise<ActionState> {
   await requerir("inventario");
-  const parsed = ProductoSchema.omit({ tipo: true, cantidadInicial: true, codigo: true }).safeParse(formToObject(fd));
+  const parsed = ProductoSchema.omit({ tipo: true, cantidadInicial: true }).safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
   const id = Number(fd.get("id"));
   const [dup] = await db.select({ id: productos.id }).from(productos).where(eq(productos.nombre, d.nombre));
   if (dup && dup.id !== id) return { error: "Ya existe un producto con ese nombre." };
-  await db.update(productos).set({ nombre: d.nombre, precio: d.precio.toFixed(2), costo: d.costo.toFixed(2), stockMinimo: d.stockMinimo, ...(d.foto && { foto: d.foto }) }).where(eq(productos.id, id));
+  await db.update(productos).set({ nombre: d.nombre, codigo: d.codigo || null, categoria: d.categoria || null, exentoIva: d.ivaPorcentaje === 0, ivaPorcentaje: d.ivaPorcentaje || 19, precio: d.precio.toFixed(2), costo: d.costo.toFixed(2), stockMinimo: d.stockMinimo, ...(d.foto && { foto: d.foto }) }).where(eq(productos.id, id));
   refrescar();
   return { error: null };
 }
@@ -79,7 +83,8 @@ export async function alternarProducto(fd: FormData) {
 
 const MovSchema = z.object({
   productoId: z.coerce.number().int().positive("elige el producto"),
-  tipo: z.enum(["entrada", "salida", "ajuste"]),
+  tipo: z.enum(["entrada", "salida", "ajuste", "baja"]),
+  turnoId: z.coerce.number().int().positive().optional(), // consumo ligado a una atención
   cantidad: z.coerce.number().int().refine((n) => n !== 0, "la cantidad no puede ser 0"),
   lote: z.string().trim().max(40).optional(),
   venceEn: z.iso.date().optional().or(z.literal("").transform(() => undefined)),
@@ -94,7 +99,8 @@ export async function registrarMovimiento(_: ActionState, fd: FormData): Promise
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
   if (d.tipo !== "ajuste" && d.cantidad < 0) return { error: "Usa una cantidad positiva (el tipo define si suma o resta)." };
-  const delta = d.tipo === "salida" ? -d.cantidad : d.cantidad;
+  const delta = d.tipo === "salida" || d.tipo === "baja" ? -d.cantidad : d.cantidad;
+  if (d.tipo === "baja" && !d.nota) return { error: "Escribe el motivo de la baja (vencido, roto, pérdida…)." };
 
   const [prod] = await db.select().from(productos).where(eq(productos.id, d.productoId));
   if (!prod) return { error: "Producto no encontrado." };
@@ -114,6 +120,7 @@ export async function registrarMovimiento(_: ActionState, fd: FormData): Promise
     lote: d.lote || null,
     venceEn: d.tipo === "entrada" ? (d.venceEn ?? null) : null,
     nota: d.nota || null,
+    turnoId: d.turnoId ?? null,
     usuarioId: u.id,
   });
   refrescar();
@@ -148,6 +155,8 @@ export async function venderProductos(_: ActionState, fd: FormData): Promise<Act
 
   const res = await db.transaction(async (tx): Promise<ActionState> => {
     let total = 0;
+    // Bloquea los productos mientras se vende: dos ventas a la vez no pueden gastar la misma última unidad.
+    await tx.select({ id: productos.id }).from(productos).where(inArray(productos.id, [...pedidas.keys()])).orderBy(productos.id).for("update");
     for (const p of lista) {
       const c = pedidas.get(p.id)!;
       const [s] = await tx

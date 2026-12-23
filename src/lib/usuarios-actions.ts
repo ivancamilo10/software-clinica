@@ -37,8 +37,9 @@ export async function crearUsuario(_: ActionState, fd: FormData): Promise<Action
   if (d.rol === "medico" && !d.profesionalId) return { error: "Un usuario médico debe estar vinculado a su ficha de profesional." };
   if (d.rol !== "medico") d.profesionalId = undefined;
   if (d.profesionalId) {
-    const [p] = await db.select({ id: profesionales.id }).from(profesionales).where(eq(profesionales.id, d.profesionalId));
+    const [p] = await db.select({ registro: profesionales.registro }).from(profesionales).where(eq(profesionales.id, d.profesionalId));
     if (!p) return { error: "Profesional no encontrado." };
+    if (!p.registro) return { error: "Esa ficha no tiene registro médico o tarjeta profesional. Agrégalo en Profesionales antes de crear el usuario clínico." };
   }
 
   const [dup] = await db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.usuario, d.usuario));

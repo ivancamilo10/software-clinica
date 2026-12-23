@@ -49,7 +49,7 @@ const usos = async (consulta: ReturnType<typeof sql>) => {
 /* ───────────── Pacientes ───────────── */
 
 export async function eliminarPaciente(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("pacientes");
+  await requerir("editarPaciente");
   const id = idDe(fd);
   const historia = await usos(sql`select (
       (select count(*) from turnos where paciente_id = ${id}) + (select count(*) from consultas where paciente_id = ${id}) +
@@ -69,7 +69,7 @@ export async function eliminarPaciente(_: ActionState, fd: FormData): Promise<Ac
 const ProfesionalEdit = z.object({
   nombre: z.string().trim().min(3).max(120),
   especialidadId: z.coerce.number().int().positive("elige una especialidad"),
-  registro: optStr,
+  registro: z.string("escribe el registro médico o tarjeta profesional").trim().min(3, "escribe el registro médico o tarjeta profesional").max(40),
   email: z.email("correo inválido").optional(),
   telefono: optStr,
   duracionTurno: z.coerce.number().int().min(10).max(120),
@@ -82,7 +82,7 @@ export async function editarProfesional(_: ActionState, fd: FormData): Promise<A
   if (!parsed.success) return { error: primerError(parsed.error) };
   await db
     .update(profesionales)
-    .set({ registro: null, email: null, telefono: null, ...parsed.data })
+    .set({ email: null, telefono: null, ...parsed.data })
     .where(eq(profesionales.id, idDe(fd)));
   revalidatePath("/profesionales");
   return OK;

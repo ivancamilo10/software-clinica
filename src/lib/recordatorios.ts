@@ -4,6 +4,9 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { fmtDiaISO, fmtHora, hoyISO } from "./fechas";
 import { filas } from "./facturacion";
+import { normalizarCelular } from "./telefono";
+import { ErrorServicio, exigirServicio, modo } from "./modos";
+import { leerConfig } from "./configuracion";
 
 const { especialidades, organizacion, pacientes, profesionales, recordatorios, sedes, turnos } = schema;
 
@@ -34,13 +37,7 @@ export async function urlBase() {
   }
 }
 
-/** Celular colombiano a formato internacional sin "+": "304 121 4639" → "573041214639". */
-export function normalizarCelular(tel: string | null) {
-  const d = (tel ?? "").replace(/\D/g, "");
-  if (d.length === 10 && d.startsWith("3")) return `57${d}`;
-  if (d.length === 12 && d.startsWith("573")) return d;
-  return null;
-}
+export { normalizarCelular } from "./telefono";
 
 type Datos = { nombre: string; inicio: Date; profesional: string; especialidad: string; sede: string; direccion: string | null; org: string; codigo: string | null };
 
@@ -51,27 +48,30 @@ export function textoMensaje(tipo: string, d: Datos, base: string) {
   if (tipo === "confirmacion") {
     return `Hola ${d.nombre}, tu cita en ${d.org} quedó agendada para el ${cuando} con ${d.profesional} (${d.especialidad}), en ${donde}.${link}`;
   }
-  return `Hola ${d.nombre}, te recordamos tu cita de mañana, ${cuando}, con ${d.profesional} en ${donde}. Llega 15 minutos antes con tu documento. Si no puedes asistir, cancélala para que otro paciente use el espacio.${link}`;
+  return `Hola ${d.nombre}, te recordamos tu cita del ${cuando}, con ${d.profesional} en ${donde}. Llega 15 minutos antes con tu documento. Si no puedes asistir, cancélala para que otro paciente use el espacio.${link}`;
 }
 
 /* ───────────── Proveedor de envío ───────────── */
 
-/**
- * Aquí se conecta el servicio real de correo (p. ej. un proveedor transaccional) y de WhatsApp
- * (WhatsApp Business Platform, con plantillas aprobadas por Meta). Mientras RECORDATORIOS_MODO
- * no sea "real", los mensajes se SIMULAN: se guardan como enviados y se ven en /recordatorios.
- */
-export const modoSimulacion = () => process.env.RECORDATORIOS_MODO !== "real";
+/** ¿Algún canal está en modo de prueba? (para avisarlo en pantalla) */
+export const modoSimulacion = () => modo("whatsapp") === "sandbox" || modo("correo") === "sandbox";
 
-async function enviar(canal: "email" | "whatsapp", destino: string, texto: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (modoSimulacion()) {
-    // Sin datos del paciente en el log: el texto queda guardado en la tabla, con control de acceso.
-    console.log(`[recordatorio simulado] ${canal}`);
-    return { ok: true };
+/** WhatsApp usa el mismo adaptador del chat; el correo, Resend. Sin configurar devuelve el motivo: no se finge el envío. */
+async function enviar(canal: "email" | "whatsapp", destino: string, texto: string, pacienteId: number): Promise<{ simulado: boolean }> {
+  if (canal === "whatsapp") {
+    const { enviarAPaciente } = await import("./whatsapp");
+    await enviarAPaciente({ telefono: destino, pacienteId, texto, modulo: "recordatorios" });
+    return { simulado: modo("whatsapp") === "sandbox" };
   }
-  void destino;
-  void texto;
-  return { ok: false, error: `No hay proveedor de ${canal} configurado. Ver docs/CAPACITACION.md (Paso 9).` };
+  if (exigirServicio("correo") === "sandbox") return { simulado: true };
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: process.env.CORREO_REMITENTE, to: [destino], subject: "Tu cita", text: texto }),
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null);
+  if (!r?.ok) throw new ErrorServicio(`El proveedor de correo no aceptó el mensaje${r ? ` (${r.status})` : ""}.`, true);
+  return { simulado: false };
 }
 
 /* ───────────── Cola ───────────── */
@@ -80,7 +80,7 @@ async function enviar(canal: "email" | "whatsapp", destino: string, texto: strin
 /** `conConfirmacion: false` para series (packs): sólo el recordatorio del día antes de cada sesión. */
 export async function programarRecordatorios(turnoId: number, { conConfirmacion = true } = {}) {
   const [t] = await db
-    .select({ inicio: turnos.inicio, canal: pacientes.canalRecordatorio, email: pacientes.email, telefono: pacientes.telefono })
+    .select({ inicio: turnos.inicio, canal: pacientes.canalRecordatorio, email: pacientes.email, telefono: sql<string | null>`coalesce(${pacientes.telefonoWhatsapp}, ${pacientes.telefono})` })
     .from(turnos)
     .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
     .where(eq(turnos.id, turnoId));
@@ -88,11 +88,14 @@ export async function programarRecordatorios(turnoId: number, { conConfirmacion 
   const destino = t.canal === "email" ? t.email : normalizarCelular(t.telefono);
   if (!destino) return 0;
   const ahora = new Date();
-  const dia = new Date(t.inicio.getTime() - 24 * 3_600_000);
+  const { horasAntes } = await leerConfig("recordatorios");
   const filasNuevas = [
     ...(conConfirmacion ? [{ turnoId, tipo: "confirmacion", canal: t.canal, destino, programadoPara: ahora }] : []),
-    ...(dia.getTime() > ahora.getTime() + 3_600_000 ? [{ turnoId, tipo: "recordatorio_24h", canal: t.canal, destino, programadoPara: dia }] : []),
+    ...horasAntes
+      .map((h) => ({ turnoId, tipo: `recordatorio_${h}h`, canal: t.canal!, destino, programadoPara: new Date(t.inicio.getTime() - h * 3_600_000) }))
+      .filter((x) => x.programadoPara.getTime() > ahora.getTime() + 1_800_000),
   ];
+  if (!filasNuevas.length) return 0;
   await db.insert(recordatorios).values(filasNuevas).onConflictDoNothing();
   return filasNuevas.length;
 }
@@ -111,7 +114,7 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
       update recordatorios set intentos = intentos + 1
       where id in (
         select r.id from recordatorios r join turnos t on t.id = r.turno_id
-        where r.estado = 'pendiente' and r.programado_para <= now() and t.estado not in ('cancelado', 'atendido', 'ausente')
+        where r.estado = 'pendiente' and r.programado_para <= now() and t.estado not in ('cancelado', 'reprogramado', 'atendido', 'ausente')
           ${opts.turnoId ? sql`and r.turno_id = ${opts.turnoId}` : sql``}
         order by r.programado_para limit ${opts.limite ?? 50}
         for update of r skip locked
@@ -121,7 +124,7 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
   // Los de turnos ya cancelados o pasados no se mandan.
   await db.execute(sql`
     update recordatorios r set estado = 'cancelado' from turnos t
-    where t.id = r.turno_id and r.estado = 'pendiente' and (t.estado = 'cancelado' or t.inicio < now())`);
+    where t.id = r.turno_id and r.estado = 'pendiente' and (t.estado in ('cancelado', 'reprogramado') or t.inicio < now())`);
   if (!tomadas.length) return { enviados: 0, fallidos: 0 };
 
   const [org] = await db.select({ nombre: organizacion.nombre }).from(organizacion).limit(1);
@@ -138,6 +141,7 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
         sede: sedes.nombre,
         direccion: sedes.direccion,
         codigo: turnos.codigo,
+        pacienteId: turnos.pacienteId,
       })
       .from(turnos)
       .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
@@ -147,15 +151,17 @@ export async function procesarPendientes(opts: { turnoId?: number; limite?: numb
       .where(eq(turnos.id, r.turno_id));
     if (!d) continue;
     const texto = textoMensaje(r.tipo, { ...d, nombre: d.nombre.split(" ")[0], org: org?.nombre ?? "la clínica" }, base);
-    const res = await enviar(r.canal, r.destino, texto);
-    if (res.ok) {
+    try {
+      const { simulado } = await enviar(r.canal, r.destino, texto, d.pacienteId);
       enviados++;
-      await db.update(recordatorios).set({ estado: "enviado", enviadoEn: new Date(), mensaje: texto, error: null }).where(eq(recordatorios.id, r.id));
-    } else {
+      await db.update(recordatorios).set({ estado: "enviado", enviadoEn: new Date(), mensaje: texto, error: null, simulado }).where(eq(recordatorios.id, r.id));
+    } catch (e) {
       fallidos++;
+      const definitivo = r.intentos >= 3 || (e instanceof ErrorServicio && !e.reintentable);
+      if (!(e instanceof ErrorServicio)) console.error("Recordatorio:", e);
       await db
         .update(recordatorios)
-        .set({ estado: r.intentos >= 3 ? "fallido" : "pendiente", mensaje: texto, error: res.error })
+        .set({ estado: definitivo ? "fallido" : "pendiente", mensaje: texto, error: e instanceof ErrorServicio ? e.message : "Error inesperado al enviar." })
         .where(eq(recordatorios.id, r.id));
     }
   }

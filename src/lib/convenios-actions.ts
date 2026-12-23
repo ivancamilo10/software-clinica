@@ -209,7 +209,7 @@ export async function cobrarTurno(fd: FormData) {
     .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
     .where(eq(turnos.id, id));
   if (!t || !(await puedeOperarEnSede(t.t.sedeId))) return;
-  if (["cancelado", "ausente"].includes(t.t.estado)) return;
+  if (["cancelado", "ausente", "reprogramado"].includes(t.t.estado)) return;
   const [ya] = await db.select({ id: pagos.id }).from(pagos).where(and(eq(pagos.turnoId, id), ne(pagos.estado, "anulado"))).limit(1);
   if (ya) return; // ya cobrado: evita el doble cobro por doble clic
 

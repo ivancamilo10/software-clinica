@@ -44,11 +44,14 @@ export async function crearEnmienda(_: ActionState, fd: FormData): Promise<Actio
   const d = parsed.data;
   const [c] = await db.select({ pacienteId: consultas.pacienteId, profesionalId: consultas.profesionalId }).from(consultas).where(eq(consultas.id, d.consultaId));
   if (!c) return { error: "Consulta no encontrada." };
-  if (!u.profesionalId || c.profesionalId !== u.profesionalId) return { error: "Sólo el profesional que firmó la consulta puede enmendarla." };
+  if (!u.profesionalId || c.profesionalId !== u.profesionalId) return { error: "Sólo el profesional que firmó la consulta puede agregarle una nota aclaratoria." };
   if (!(await accesoHC(u, c.pacienteId)).ok) return { error: "No tienes acceso a esta historia clínica." };
 
+  const [pro] = await db.select({ registro: schema.profesionales.registro }).from(schema.profesionales).where(eq(schema.profesionales.id, u.profesionalId));
+  if (!pro?.registro) return { error: "Falta tu registro profesional en tu ficha: sin él no se puede firmar la nota aclaratoria." };
+
   const [e] = await db.insert(enmiendas).values({ ...d, profesionalId: u.profesionalId }).returning({ id: enmiendas.id });
-  await auditar(u, "enmienda", { pacienteId: c.pacienteId, consultaId: d.consultaId, detalle: `Enmienda #${e.id}: ${d.motivo}` });
+  await auditar(u, "enmienda", { pacienteId: c.pacienteId, consultaId: d.consultaId, detalle: `Nota aclaratoria #${e.id}: ${d.motivo}` });
   revalidatePath(`/pacientes/${c.pacienteId}`);
   redirect(`/pacientes/${c.pacienteId}#consulta-${d.consultaId}`);
 }
@@ -59,5 +62,17 @@ export async function registrarImpresionHC(pacienteId: number, destinatario: str
   const id = z.coerce.number().int().positive().parse(pacienteId);
   const para = z.string().trim().max(160).parse(destinatario);
   if (!(await accesoHC(u, id)).ok) throw new Error("Sin permiso");
-  await auditar(u, "exportar", { pacienteId: id, detalle: `Imprimió o descargó la historia clínica${para ? ` para: ${para}` : ""}` });
+  await auditar(u, "imprimir_hc", { pacienteId: id, detalle: `Imprimió la historia clínica${para ? ` para: ${para}` : ""}` });
+}
+
+/** Pasa la historia a archivo pasivo (o la reactiva). No borra nada: sólo sale de las listas de uso diario. */
+export async function archivarHistoria(fd: FormData) {
+  const u = await requerir("configuracion");
+  const id = z.coerce.number().int().positive().parse(fd.get("id"));
+  const [p] = await db.select({ archivadoEn: schema.pacientes.archivadoEn, retencion: schema.pacientes.fechaRetencionMinima }).from(schema.pacientes).where(eq(schema.pacientes.id, id));
+  if (!p) return;
+  await db.update(schema.pacientes).set({ archivadoEn: p.archivadoEn ? null : new Date() }).where(eq(schema.pacientes.id, id));
+  await auditar(u, "archivar_hc", { pacienteId: id, detalle: p.archivadoEn ? "Reactivó la historia" : `Pasó la historia a archivo pasivo${p.retencion ? ` (se conserva al menos hasta ${p.retencion})` : ""}` });
+  revalidatePath(`/pacientes/${id}`);
+  revalidatePath("/pacientes");
 }

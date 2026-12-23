@@ -1,0 +1,33 @@
+/** Cálculo de facturas electrónicas. Todo en centavos enteros para que la suma de líneas sea exactamente el total. */
+export type LineaFactura = { codigo: string; descripcion: string; cantidad: number; precioUnitario: number; descuentoPct?: number; ivaPct: number; excluido: boolean };
+
+const cent = (n: number) => Math.round(n * 100);
+const pesos = (c: number) => c / 100;
+
+/** El precio de cada línea ya incluye el IVA (así se muestra al público en Colombia). */
+export function calcularLinea(l: LineaFactura) {
+  const bruto = cent(l.precioUnitario) * l.cantidad;
+  const conDescuento = Math.round(bruto * (1 - (l.descuentoPct ?? 0) / 100));
+  const iva = l.excluido || !l.ivaPct ? 0 : conDescuento - Math.round(conDescuento / (1 + l.ivaPct / 100));
+  return { descuento: pesos(bruto - conDescuento), subtotal: pesos(conDescuento - iva), iva: pesos(iva), total: pesos(conDescuento) };
+}
+
+export function calcularFactura(lineas: LineaFactura[]) {
+  const items = lineas.map((l) => ({ ...l, ...calcularLinea(l) }));
+  const suma = (k: "descuento" | "subtotal" | "iva" | "total") => pesos(items.reduce((a, x) => a + cent(x[k]), 0));
+  return { items, descuento: suma("descuento"), subtotal: suma("subtotal"), iva: suma("iva"), total: suma("total") };
+}
+
+/** Dígito de verificación de un NIT (módulo 11, Orden Administrativa 4 de 1989 de la DIAN). */
+export function digitoVerificacion(nit: string) {
+  const pesosNit = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
+  const d = nit.replace(/\D/g, "").split("").reverse().map(Number);
+  if (!d.length || d.length > pesosNit.length) return null;
+  const r = d.reduce((a, x, i) => a + x * pesosNit[i], 0) % 11;
+  return String(r > 1 ? 11 - r : r);
+}
+
+/** Códigos DIAN que pide Factus (API v2). */
+export const DOC_DIAN: Record<string, string> = { RC: "11", TI: "12", CC: "13", CE: "22", NIT: "31", PA: "41" };
+export const PAGO_DIAN: Record<string, string> = { efectivo: "10", tarjeta: "48", transferencia: "47", seguro: "1" };
+export const CONSUMIDOR_FINAL = { tipoDoc: "CC", documento: "222222222222", nombre: "Consumidor final" };

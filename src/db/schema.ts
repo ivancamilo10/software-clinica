@@ -26,6 +26,8 @@ export const estadoTurno = pgEnum("estado_turno", [
   "atendido", // la consulta terminó
   "ausente", // no vino (no-show)
   "cancelado",
+  "en_atencion", // está dentro del consultorio
+  "reprogramado", // se movió: la cita nueva apunta a ésta con reprogramado_de
 ]);
 
 export const metodoPago = pgEnum("metodo_pago", [
@@ -117,7 +119,44 @@ export const servicios = pgTable("servicios", {
   nombre: varchar("nombre", { length: 160 }).notNull(),
   especialidadId: integer("especialidad_id").references(() => especialidades.id), // null = cualquier especialidad
   activo: boolean("activo").notNull().default(true),
+  duracion: integer("duracion"), // minutos; null = la duración de turno del profesional
+  // Consentimiento que exige el procedimiento: se avisa y se envía antes de la cita.
+  plantillaConsentimientoId: integer("plantilla_consentimiento_id").references((): AnyPgColumn => plantillasConsentimiento.id, { onDelete: "set null" }),
+  ivaPorcentaje: integer("iva_porcentaje").notNull().default(0), // salud: excluido (0). Estética: suele ser 19
+  preparacion: text("preparacion"), // indicaciones antes de la cita
+  indicaciones: text("indicaciones"), // cuidados después: se envían por WhatsApp
+  agendableWhatsapp: boolean("agendable_whatsapp").notNull().default(true),
+  precioPublico: boolean("precio_publico").notNull().default(false), // el asistente sólo informa precios autorizados
 });
+
+/** Consultorios y salas de procedimiento de una sede. Una sala no puede tener dos citas a la vez. */
+export const salas = pgTable(
+  "salas",
+  {
+    id: serial("id").primaryKey(),
+    sedeId: integer("sede_id")
+      .notNull()
+      .references(() => sedes.id),
+    nombre: varchar("nombre", { length: 80 }).notNull(),
+    descripcion: varchar("descripcion", { length: 200 }),
+    activa: boolean("activa").notNull().default(true),
+  },
+  (t) => [uniqueIndex("salas_sede_nombre_idx").on(t.sedeId, t.nombre)],
+);
+
+/** Salas donde se puede hacer un servicio. Sin filas = cualquier sala. */
+export const servicioSalas = pgTable(
+  "servicio_salas",
+  {
+    servicioId: integer("servicio_id")
+      .notNull()
+      .references(() => servicios.id, { onDelete: "cascade" }),
+    salaId: integer("sala_id")
+      .notNull()
+      .references(() => salas.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.servicioId, t.salaId] })],
+);
 
 /**
  * Precio de un servicio para un plan (planId null = tarifa particular), con vigencia.
@@ -147,7 +186,8 @@ export const profesionales = pgTable("profesionales", {
   especialidadId: integer("especialidad_id")
     .notNull()
     .references(() => especialidades.id),
-  registro: varchar("registro", { length: 40 }), // registro médico / matrícula
+  registro: varchar("registro", { length: 40 }), // registro médico / tarjeta profesional: obligatorio para firmar
+  firma: text("firma"), // firma manuscrita digitalizada (PNG en data URL); se copia a cada consulta firmada
   email: varchar("email", { length: 120 }),
   telefono: varchar("telefono", { length: 30 }),
   duracionTurno: integer("duracion_turno").notNull().default(30), // minutos
@@ -179,6 +219,19 @@ export const pacientes = pgTable(
     antecedentes: text("antecedentes"), // personales y familiares
     // Por dónde recibe recordatorios (Paso 9). null = no quiere recibirlos. Requiere consentimiento.
     canalRecordatorio: canalRecordatorio("canal_recordatorio"),
+    telefonoWhatsapp: varchar("telefono_whatsapp", { length: 30 }), // si es distinto del teléfono de contacto
+    municipio: varchar("municipio", { length: 80 }),
+    municipioCodigo: varchar("municipio_codigo", { length: 5 }), // código DANE (Barranquilla = 08001)
+    ocupacion: varchar("ocupacion", { length: 80 }),
+    fototipo: integer("fototipo"), // escala de Fitzpatrick, 1 a 6: define energía de láser y fotoprotección
+    estadoCivil: varchar("estado_civil", { length: 20 }),
+    emergenciaNombre: varchar("emergencia_nombre", { length: 120 }),
+    emergenciaTelefono: varchar("emergencia_telefono", { length: 30 }),
+    emergenciaParentesco: varchar("emergencia_parentesco", { length: 40 }),
+    // Conservación de la historia: las llena un trigger con cada consulta (última atención + 20 años).
+    ultimaAtencion: date("ultima_atencion"),
+    fechaRetencionMinima: date("fecha_retencion_minima"),
+    archivadoEn: timestamp("archivado_en", { withTimezone: true }), // archivo pasivo: no se borra nada
     creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("pacientes_apellidos_idx").on(t.apellidos)],
@@ -206,7 +259,9 @@ export const turnos = pgTable(
     sobreturno: boolean("sobreturno").notNull().default(false), // turno extra encima de otro (urgencias)
     servicioId: integer("servicio_id").references(() => servicios.id), // qué se le va a cobrar
     notas: text("notas"),
-    origen: varchar("origen", { length: 12 }).notNull().default("recepcion"), // recepcion | portal (Paso 9)
+    origen: varchar("origen", { length: 12 }).notNull().default("recepcion"), // recepcion | portal | whatsapp
+    salaId: integer("sala_id").references(() => salas.id),
+    reprogramadoDe: integer("reprogramado_de").references((): AnyPgColumn => turnos.id, { onDelete: "set null" }),
     // Si es una sesión de un paquete prepagado (Paso 10): no se cobra aparte.
     packVendidoId: integer("pack_vendido_id").references((): AnyPgColumn => packsVendidos.id), // tipo explícito: referencia circular turnos ↔ pagos ↔ packs
     // Código secreto con el que el paciente ve, confirma o cancela su turno sin iniciar sesión.
@@ -219,6 +274,8 @@ export const turnos = pgTable(
     index("turnos_paciente_idx").on(t.pacienteId),
     index("turnos_sede_inicio_idx").on(t.sedeId, t.inicio),
     index("turnos_pack_idx").on(t.packVendidoId),
+    index("turnos_sala_inicio_idx").on(t.salaId, t.inicio),
+    index("turnos_estado_inicio_idx").on(t.estado, t.inicio),
   ],
 );
 
@@ -267,12 +324,20 @@ export const consultas = pgTable(
     remision: text("remision"), // interconsulta / remisión
     recomendaciones: text("recomendaciones"), // signos de alarma y cuidados
     control: varchar("control", { length: 100 }), // "Control en 8 días"
+    enfermedadActual: text("enfermedad_actual"),
+    evolucion: text("evolucion"),
+    iaAsistida: boolean("ia_asistida"), // true: usó un borrador de IA que el profesional revisó. null = no aplica
+    // Copia del autor al firmar (la llena el trigger): si luego cambia su ficha, lo firmado no cambia.
+    autorNombre: varchar("autor_nombre", { length: 120 }),
+    autorRegistro: varchar("autor_registro", { length: 40 }),
+    autorFirma: text("autor_firma"),
+    autorUsuarioId: integer("autor_usuario_id"),
     // Firma (Paso 7): las llena un trigger de la base al insertar. La huella es el SHA-256 del
     // contenido; si alguien cambia la consulta por fuera del sistema, deja de coincidir.
     firmadaEn: timestamp("firmada_en", { withTimezone: true }),
     huella: varchar("huella", { length: 64 }),
   },
-  (t) => [index("consultas_paciente_fecha_idx").on(t.pacienteId, t.fecha)],
+  (t) => [index("consultas_paciente_fecha_idx").on(t.pacienteId, t.fecha), index("consultas_turno_idx").on(t.turnoId), index("consultas_fecha_idx").on(t.fecha)],
 );
 
 /* ───────────── Caja diaria (Paso 6) ───────────── */
@@ -534,6 +599,10 @@ export const consentimientosFirmados = pgTable(
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
     ip: varchar("ip", { length: 64 }),
     huella: varchar("huella", { length: 64 }).notNull(),
+    turnoId: integer("turno_id").references(() => turnos.id),
+    servicioId: integer("servicio_id").references(() => servicios.id),
+    medio: varchar("medio", { length: 10 }).notNull().default("pantalla"), // pantalla | enlace
+    agente: varchar("agente", { length: 300 }), // navegador desde el que se firmó
   },
   (t) => [index("consent_firmados_paciente_idx").on(t.pacienteId, t.fecha)],
 );
@@ -553,6 +622,55 @@ export const consentimientoRevocatorias = pgTable("consentimiento_revocatorias",
   registradoPor: integer("registrado_por").references(() => usuarios.id),
   fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Enlace seguro de firma que recibe el paciente por WhatsApp. El token es la autorización: vence y se usa una vez. */
+export const solicitudesConsentimiento = pgTable(
+  "solicitudes_consentimiento",
+  {
+    id: serial("id").primaryKey(),
+    token: varchar("token", { length: 64 }).notNull().unique(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    turnoId: integer("turno_id").references(() => turnos.id, { onDelete: "set null" }),
+    servicioId: integer("servicio_id").references(() => servicios.id),
+    profesionalId: integer("profesional_id").references(() => profesionales.id),
+    plantillaId: integer("plantilla_id")
+      .notNull()
+      .references(() => plantillasConsentimiento.id),
+    procedimiento: varchar("procedimiento", { length: 200 }),
+    estado: varchar("estado", { length: 10 }).notNull().default("pendiente"), // pendiente | firmado | anulado
+    venceEn: timestamp("vence_en", { withTimezone: true }).notNull(),
+    enviadoEn: timestamp("enviado_en", { withTimezone: true }),
+    consentimientoId: integer("consentimiento_id").references(() => consentimientosFirmados.id),
+    creadoPor: integer("creado_por").references(() => usuarios.id),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("solicitudes_cons_paciente_idx").on(t.pacienteId, t.estado), index("solicitudes_cons_turno_idx").on(t.turnoId)],
+);
+
+/**
+ * PDF y XML generados o recibidos. Son inalterables (la base rechaza cambios y borrados) y sólo se sirven por
+ * rutas autenticadas. `contenido` guarda el archivo en base64; con ALMACEN=disco va en un archivo y aquí queda la ruta.
+ */
+export const documentos = pgTable(
+  "documentos",
+  {
+    id: serial("id").primaryKey(),
+    tipo: varchar("tipo", { length: 20 }).notNull(), // consentimiento | factura_pdf | factura_xml | indicaciones | historia
+    pacienteId: integer("paciente_id").references(() => pacientes.id),
+    referenciaId: integer("referencia_id"), // id del consentimiento, factura o consulta
+    nombre: varchar("nombre", { length: 160 }).notNull(),
+    mime: varchar("mime", { length: 60 }).notNull(),
+    contenido: text("contenido"),
+    ruta: varchar("ruta", { length: 300 }),
+    bytes: integer("bytes").notNull(),
+    huella: varchar("huella", { length: 64 }).notNull(),
+    creadoPor: integer("creado_por").references(() => usuarios.id),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("documentos_ref_idx").on(t.tipo, t.referenciaId), index("documentos_paciente_idx").on(t.pacienteId)],
+);
 
 /**
  * Fotos clínicas (antes / después) de un paciente, tomadas con la cámara del sistema. Sólo se guardan con un
@@ -595,8 +713,17 @@ export const waConversaciones = pgTable(
     noLeidos: integer("no_leidos").notNull().default(0),
     ultimoMensajeEn: timestamp("ultimo_mensaje_en", { withTimezone: true }).notNull().defaultNow(),
     ultimoTexto: varchar("ultimo_texto", { length: 160 }),
+    // Quién contesta: bot | espera (pidió una persona) | humano (la atiende una asesora; el bot calla)
+    modo: varchar("modo", { length: 10 }).notNull().default("bot"),
+    contexto: text("contexto"), // JSON con el paso de la conversación guiada (agendar, reprogramar, anamnesis)
+    prioridad: varchar("prioridad", { length: 10 }).notNull().default("normal"), // normal | alta | urgente
+    motivoEscalamiento: varchar("motivo_escalamiento", { length: 200 }),
+    resumenEscalamiento: text("resumen_escalamiento"), // lo que lee la asesora antes de contestar
+    escaladaEn: timestamp("escalada_en", { withTimezone: true }),
+    simulada: boolean("simulada").notNull().default(false), // creada en el simulador interno
+    inicioEn: timestamp("inicio_en", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("wa_conv_estado_idx").on(t.estado, t.ultimoMensajeEn)],
+  (t) => [index("wa_conv_estado_idx").on(t.estado, t.ultimoMensajeEn), index("wa_conv_modo_idx").on(t.modo, t.ultimoMensajeEn), index("wa_conv_paciente_idx").on(t.pacienteId)],
 );
 
 /**
@@ -615,7 +742,10 @@ export const waMensajes = pgTable(
     usuarioId: integer("usuario_id").references(() => usuarios.id), // asesora que escribió
     texto: text("texto").notNull(),
     waId: varchar("wa_id", { length: 100 }).unique(), // id del mensaje en WhatsApp (evita duplicados)
-    estado: varchar("estado", { length: 12 }).notNull().default("enviado"), // simulado | enviado | entregado | leido | fallido
+    estado: varchar("estado", { length: 12 }).notNull().default("enviado"), // recibido | simulado | enviado | entregado | leido | fallido
+    documentoId: integer("documento_id").references(() => documentos.id), // PDF adjunto
+    intencion: varchar("intencion", { length: 20 }), // lo que entendió el asistente
+    error: varchar("error", { length: 300 }),
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("wa_msj_conv_idx").on(t.conversacionId, t.fecha)],
@@ -628,7 +758,68 @@ export const waReglas = pgTable("wa_reglas", {
   palabras: text("palabras").notNull(), // separadas por coma
   respuesta: text("respuesta").notNull(),
   activa: boolean("activa").notNull().default(true),
+  // Base de conocimiento: el asistente sólo contesta con respuestas escritas y validadas por la consulta.
+  categoria: varchar("categoria", { length: 20 }).notNull().default("general"), // general | horarios | ubicacion | preparacion | precios | politicas
+  validadaPor: integer("validada_por").references(() => usuarios.id),
+  validadaEn: timestamp("validada_en", { withTimezone: true }),
 });
+
+/** Hitos de cada conversación: alimentan el embudo y los tiempos de atención. */
+export const waEventos = pgTable(
+  "wa_eventos",
+  {
+    id: serial("id").primaryKey(),
+    conversacionId: integer("conversacion_id")
+      .notNull()
+      .references(() => waConversaciones.id, { onDelete: "cascade" }),
+    // inicio | intencion_cita | cita_agendada | cita_confirmada | cita_reprogramada | cita_cancelada | escalada | tomada | devuelta | cerrada
+    tipo: varchar("tipo", { length: 20 }).notNull(),
+    turnoId: integer("turno_id").references(() => turnos.id, { onDelete: "set null" }),
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    detalle: varchar("detalle", { length: 300 }),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("wa_eventos_conv_idx").on(t.conversacionId, t.fecha), index("wa_eventos_tipo_idx").on(t.tipo, t.fecha)],
+);
+
+/** Cuestionario previo a la cita que el paciente contesta por WhatsApp. Es un borrador: el médico lo revisa. */
+export const anamnesisPrevias = pgTable(
+  "anamnesis_previas",
+  {
+    id: serial("id").primaryKey(),
+    turnoId: integer("turno_id")
+      .notNull()
+      .unique()
+      .references(() => turnos.id, { onDelete: "cascade" }),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    conversacionId: integer("conversacion_id").references(() => waConversaciones.id, { onDelete: "set null" }),
+    estado: varchar("estado", { length: 10 }).notNull().default("enviada"), // enviada | en_curso | completa | omitida
+    respuestas: text("respuestas").notNull().default("{}"), // JSON clave → respuesta literal del paciente
+    enviadaEn: timestamp("enviada_en", { withTimezone: true }).notNull().defaultNow(),
+    completadaEn: timestamp("completada_en", { withTimezone: true }),
+  },
+  (t) => [index("anamnesis_paciente_idx").on(t.pacienteId)],
+);
+
+/** Cola de envíos a terceros (WhatsApp, Factus) con reintentos. `clave` impide encolar dos veces lo mismo. */
+export const colaEnvios = pgTable(
+  "cola_envios",
+  {
+    id: serial("id").primaryKey(),
+    tipo: varchar("tipo", { length: 20 }).notNull(), // wa_texto | wa_documento | factus
+    clave: varchar("clave", { length: 120 }).notNull().unique(),
+    payload: text("payload").notNull(),
+    estado: varchar("estado", { length: 10 }).notNull().default("pendiente"), // pendiente | hecho | fallido
+    intentos: integer("intentos").notNull().default(0),
+    proximoIntento: timestamp("proximo_intento", { withTimezone: true }).notNull().defaultNow(),
+    error: text("error"),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+    hechoEn: timestamp("hecho_en", { withTimezone: true }),
+  },
+  (t) => [index("cola_pendientes_idx").on(t.estado, t.proximoIntento)],
+);
 
 export const estadoRecordatorio = pgEnum("estado_recordatorio", ["pendiente", "enviado", "fallido", "cancelado"]);
 
@@ -649,13 +840,14 @@ export const recordatorios = pgTable(
     enviadoEn: timestamp("enviado_en", { withTimezone: true }),
     mensaje: text("mensaje"), // el texto tal como se envió
     error: text("error"),
+    simulado: boolean("simulado").notNull().default(false), // se procesó en modo sandbox: no llegó al paciente
   },
   (t) => [index("recordatorios_pendientes_idx").on(t.estado, t.programadoPara), uniqueIndex("recordatorios_turno_tipo_idx").on(t.turnoId, t.tipo)],
 );
 
 /* ───────────── Usuarios y sesiones (Paso 2: autenticación) ───────────── */
 
-export const rolUsuario = pgEnum("rol_usuario", ["admin", "medico", "recepcion", "contador"]);
+export const rolUsuario = pgEnum("rol_usuario", ["admin", "medico", "recepcion", "contador", "auditor"]);
 
 export const usuarios = pgTable("usuarios", {
   id: serial("id").primaryKey(),
@@ -742,9 +934,10 @@ export const tipoBloqueo = pgEnum("tipo_bloqueo", [
   "feriado", // toda la organización
   "cierre_sede", // una sede cerrada (obras, inventario…)
   "licencia", // un profesional ausente (vacaciones, incapacidad, congreso)
+  "sala", // una sala fuera de servicio (mantenimiento, equipo en reparación)
 ]);
 
-/** Días en que no se dan turnos. Rango de fechas inclusivo. */
+/** Días u horas en que no se dan turnos. Rango de fechas inclusivo; con horas, sólo esa franja de cada día. */
 export const bloqueos = pgTable(
   "bloqueos",
   {
@@ -755,6 +948,9 @@ export const bloqueos = pgTable(
     sedeId: integer("sede_id").references(() => sedes.id, { onDelete: "cascade" }), // sólo cierre_sede
     profesionalId: integer("profesional_id").references(() => profesionales.id, { onDelete: "cascade" }), // sólo licencia
     motivo: varchar("motivo", { length: 160 }).notNull(),
+    salaId: integer("sala_id").references(() => salas.id, { onDelete: "cascade" }), // sólo tipo sala
+    horaDesde: varchar("hora_desde", { length: 5 }), // "HH:MM"; null = todo el día
+    horaHasta: varchar("hora_hasta", { length: 5 }),
   },
   (t) => [index("bloqueos_rango_idx").on(t.desde, t.hasta)],
 );
@@ -778,6 +974,11 @@ export const enmiendas = pgTable(
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
     motivo: varchar("motivo", { length: 200 }).notNull(),
     texto: text("texto").notNull(),
+    // Firma de la nota aclaratoria: la pone un trigger, igual que en la consulta.
+    autorNombre: varchar("autor_nombre", { length: 120 }),
+    autorRegistro: varchar("autor_registro", { length: 40 }),
+    autorFirma: text("autor_firma"),
+    huella: varchar("huella", { length: 64 }),
   },
   (t) => [index("enmiendas_consulta_idx").on(t.consultaId)],
 );
@@ -811,6 +1012,14 @@ export const accionAuditoria = pgEnum("accion_auditoria", [
   "acceso_denegado", // intentó abrir una HC sin permiso
   "exportar", // descargó un reporte o RIPS con datos de pacientes (Paso 8)
   "registro_dermato", // registró o consultó lesiones, seguimientos o biopsias
+  "imprimir_hc",
+  "descargar_hc", // PDF de la historia
+  "exportar_interop", // JSON/FHIR para interoperabilidad
+  "consentimiento", // firmó, envió o revocó un consentimiento
+  "descargar_documento", // PDF de consentimiento o factura
+  "factura_electronica",
+  "configuracion", // cambió parámetros del sistema
+  "archivar_hc",
 ]);
 
 /**
@@ -831,6 +1040,7 @@ export const auditoria = pgTable(
     consultaId: integer("consulta_id"),
     detalle: text("detalle"),
     ip: varchar("ip", { length: 64 }),
+    agente: varchar("agente", { length: 300 }), // navegador
   },
   (t) => [index("auditoria_fecha_idx").on(t.fecha), index("auditoria_paciente_idx").on(t.pacienteId, t.fecha)],
 );
@@ -915,6 +1125,8 @@ export const productos = pgTable("productos", {
   precio: numeric("precio", { precision: 12, scale: 2 }).notNull().default("0"),
   costo: numeric("costo", { precision: 12, scale: 2 }).notNull().default("0"),
   exentoIva: boolean("exento_iva").notNull().default(true),
+  ivaPorcentaje: integer("iva_porcentaje").notNull().default(19), // se aplica sólo si no es exento; el precio ya lo incluye
+  categoria: varchar("categoria", { length: 60 }),
   stockMinimo: integer("stock_minimo").notNull().default(0),
   foto: text("foto"), // miniatura JPEG como data URL, reducida en el navegador antes de enviarse
   activo: boolean("activo").notNull().default(true),
@@ -948,13 +1160,14 @@ export const movimientosInventario = pgTable(
     sedeId: integer("sede_id")
       .notNull()
       .references(() => sedes.id),
-    tipo: varchar("tipo", { length: 10 }).notNull(), // entrada | salida | venta | ajuste
+    tipo: varchar("tipo", { length: 10 }).notNull(), // entrada | salida | venta | ajuste | baja
     cantidad: integer("cantidad").notNull(), // con signo: entradas +, salidas y ventas −
     precioUnitario: numeric("precio_unitario", { precision: 12, scale: 2 }), // venta: precio; entrada: costo
     lote: varchar("lote", { length: 40 }),
     venceEn: date("vence_en"),
     nota: varchar("nota", { length: 200 }),
     ventaId: integer("venta_id").references(() => ventasProductos.id),
+    turnoId: integer("turno_id").references(() => turnos.id, { onDelete: "set null" }), // consumo en una atención
     usuarioId: integer("usuario_id").references(() => usuarios.id),
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1042,7 +1255,7 @@ export const biopsias = pgTable(
   (t) => [index("biopsias_paciente_idx").on(t.pacienteId, t.estado)],
 );
 
-/** Cada llamada al proveedor de IA: quién, para qué paciente, cuánto se consumió y cuánto costó (aprox.). */
+/** Histórico (hasta la migración 0025, que copió sus filas a uso_servicios_terceros). Cada llamada al proveedor de IA: quién, para qué paciente, cuánto se consumió y cuánto costó (aprox.). */
 export const iaUso = pgTable(
   "ia_uso",
   {
@@ -1059,3 +1272,244 @@ export const iaUso = pgTable(
   },
   (t) => [index("ia_uso_fecha_idx").on(t.fecha)],
 );
+
+/* ───────────── Catálogo CIE-10 ───────────── */
+
+export const cie10 = pgTable(
+  "cie10",
+  {
+    codigo: varchar("codigo", { length: 8 }).primaryKey(),
+    nombre: varchar("nombre", { length: 300 }).notNull(),
+    busqueda: varchar("busqueda", { length: 320 }).notNull(), // código y nombre sin tildes, en minúsculas
+    activo: boolean("activo").notNull().default(true),
+  },
+  (t) => [index("cie10_busqueda_idx").on(t.busqueda)],
+);
+
+/* ───────────── Inteligencia artificial: borradores y consumo ───────────── */
+
+/**
+ * Todo texto que produce la IA entra aquí como "sugerido". Sólo pasa a la historia si el profesional lo revisa,
+ * lo confirma y firma la consulta: la base rechaza una consulta con borradores suyos sin revisar.
+ */
+export const borradoresIa = pgTable(
+  "borradores_ia",
+  {
+    id: serial("id").primaryKey(),
+    tipo: varchar("tipo", { length: 20 }).notNull(), // dictado | anamnesis_previa
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    turnoId: integer("turno_id").references(() => turnos.id, { onDelete: "set null" }),
+    usuarioId: integer("usuario_id")
+      .notNull()
+      .references(() => usuarios.id),
+    contenido: text("contenido").notNull(), // JSON por secciones, tal como lo sugirió la IA
+    modelo: varchar("modelo", { length: 60 }).notNull(),
+    estado: varchar("estado", { length: 10 }).notNull().default("sugerido"), // sugerido | revisado | descartado
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+    revisadoEn: timestamp("revisado_en", { withTimezone: true }),
+    consultaId: integer("consulta_id").references(() => consultas.id),
+  },
+  (t) => [index("borradores_ia_paciente_idx").on(t.pacienteId, t.usuarioId, t.estado)],
+);
+
+/** Cada consumo de un proveedor externo, con el módulo que lo causó y su costo estimado en USD. */
+export const usoServiciosTerceros = pgTable(
+  "uso_servicios_terceros",
+  {
+    id: serial("id").primaryKey(),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+    servicio: varchar("servicio", { length: 12 }).notNull(), // llm | stt | whatsapp | factus
+    modulo: varchar("modulo", { length: 30 }).notNull(), // historia | whatsapp | supervision | facturacion | consentimientos | recordatorios
+    operacion: varchar("operacion", { length: 40 }).notNull(), // dictado, resumen, intencion, mensaje, plantilla, factura…
+    modelo: varchar("modelo", { length: 60 }),
+    tokensEntrada: integer("tokens_entrada").notNull().default(0),
+    tokensSalida: integer("tokens_salida").notNull().default(0),
+    segundos: integer("segundos").notNull().default(0),
+    cantidad: integer("cantidad").notNull().default(1),
+    costoUsd: doublePrecision("costo_usd").notNull().default(0),
+    simulado: boolean("simulado").notNull().default(false),
+    usuarioId: integer("usuario_id"),
+    pacienteId: integer("paciente_id"),
+    conversacionId: integer("conversacion_id"),
+    referencia: varchar("referencia", { length: 80 }),
+  },
+  (t) => [index("uso_fecha_idx").on(t.fecha), index("uso_servicio_fecha_idx").on(t.servicio, t.fecha)],
+);
+
+/** Parámetros editables desde la aplicación (JSON validado con Zod en src/lib/configuracion.ts). */
+export const configuracion = pgTable("configuracion", {
+  clave: varchar("clave", { length: 40 }).primaryKey(),
+  valor: text("valor").notNull(),
+  actualizadoPor: integer("actualizado_por").references(() => usuarios.id),
+  actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* ───────────── Facturación electrónica DIAN (Factus) ───────────── */
+
+/** Rangos de numeración autorizados por la DIAN, sincronizados desde Factus o cargados a mano. */
+export const feRangos = pgTable("fe_rangos", {
+  id: serial("id").primaryKey(),
+  factusId: integer("factus_id").unique(), // id del rango en Factus
+  prefijo: varchar("prefijo", { length: 10 }).notNull(),
+  resolucion: varchar("resolucion", { length: 40 }),
+  desde: integer("desde").notNull(),
+  hasta: integer("hasta").notNull(),
+  siguiente: integer("siguiente").notNull(),
+  vigenteDesde: date("vigente_desde"),
+  vigenteHasta: date("vigente_hasta"),
+  activo: boolean("activo").notNull().default(true),
+});
+
+export const facturasElectronicas = pgTable(
+  "facturas_electronicas",
+  {
+    id: serial("id").primaryKey(),
+    referencia: varchar("referencia", { length: 40 }).notNull().unique(), // reference_code de Factus: evita emitir dos veces
+    sedeId: integer("sede_id")
+      .notNull()
+      .references(() => sedes.id),
+    pacienteId: integer("paciente_id").references(() => pacientes.id),
+    turnoId: integer("turno_id").references(() => turnos.id),
+    ventaId: integer("venta_id").references(() => ventasProductos.id),
+    rangoId: integer("rango_id").references(() => feRangos.id),
+    estado: varchar("estado", { length: 10 }).notNull().default("borrador"), // borrador | enviada | aceptada | rechazada | anulada
+    // Datos fiscales del cliente, copiados al crear la factura
+    clienteTipoDoc: varchar("cliente_tipo_doc", { length: 4 }).notNull(), // CC | TI | CE | PA | RC | NIT
+    clienteDocumento: varchar("cliente_documento", { length: 30 }).notNull(),
+    clienteDv: varchar("cliente_dv", { length: 1 }),
+    clienteNombre: varchar("cliente_nombre", { length: 200 }).notNull(),
+    clienteEmail: varchar("cliente_email", { length: 120 }),
+    clienteTelefono: varchar("cliente_telefono", { length: 30 }),
+    clienteDireccion: varchar("cliente_direccion", { length: 200 }),
+    clienteMunicipio: varchar("cliente_municipio", { length: 5 }), // DANE
+    metodoPago: varchar("metodo_pago", { length: 14 }).notNull().default("efectivo"),
+    venceEn: date("vence_en"), // con fecha = crédito; null = contado
+    observacion: varchar("observacion", { length: 250 }),
+    subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull().default("0"), // sin IVA, con descuento aplicado
+    descuento: numeric("descuento", { precision: 14, scale: 2 }).notNull().default("0"),
+    iva: numeric("iva", { precision: 14, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+    // Respuesta de Factus / DIAN
+    numero: varchar("numero", { length: 30 }),
+    cufe: varchar("cufe", { length: 120 }),
+    qr: text("qr"),
+    pdfId: integer("pdf_id").references(() => documentos.id),
+    xmlId: integer("xml_id").references(() => documentos.id),
+    errores: text("errores"),
+    simulada: boolean("simulada").notNull().default(false), // emitida en sandbox local: sin validez fiscal
+    creadoPor: integer("creado_por").references(() => usuarios.id),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+    validadaEn: timestamp("validada_en", { withTimezone: true }),
+    enviadaPacienteEn: timestamp("enviada_paciente_en", { withTimezone: true }),
+  },
+  (t) => [
+    index("fe_fecha_idx").on(t.creadoEn),
+    index("fe_estado_idx").on(t.estado, t.creadoEn),
+    index("fe_paciente_idx").on(t.pacienteId),
+    // Una cita o una venta se factura una sola vez (salvo que la anterior se haya anulado).
+    uniqueIndex("fe_turno_unico").on(t.turnoId).where(sql`${t.estado} <> 'anulada'`),
+    uniqueIndex("fe_venta_unica").on(t.ventaId).where(sql`${t.estado} <> 'anulada'`),
+  ],
+);
+
+export const feItems = pgTable(
+  "fe_items",
+  {
+    id: serial("id").primaryKey(),
+    facturaId: integer("factura_id")
+      .notNull()
+      .references(() => facturasElectronicas.id, { onDelete: "cascade" }),
+    codigo: varchar("codigo", { length: 40 }).notNull(),
+    descripcion: varchar("descripcion", { length: 200 }).notNull(),
+    cantidad: integer("cantidad").notNull(),
+    precioUnitario: numeric("precio_unitario", { precision: 14, scale: 2 }).notNull(), // con IVA incluido
+    descuentoPct: numeric("descuento_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+    ivaPct: integer("iva_pct").notNull().default(0),
+    excluido: boolean("excluido").notNull().default(true), // servicios de salud: excluidos de IVA
+    subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull(),
+    iva: numeric("iva", { precision: 14, scale: 2 }).notNull(),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull(),
+  },
+  (t) => [index("fe_items_idx").on(t.facturaId)],
+);
+
+/** Bitácora de cada factura: envíos, respuestas, rechazos y reenvíos. Sólo se agrega. */
+export const feEventos = pgTable(
+  "fe_eventos",
+  {
+    id: serial("id").primaryKey(),
+    facturaId: integer("factura_id")
+      .notNull()
+      .references(() => facturasElectronicas.id, { onDelete: "cascade" }),
+    estado: varchar("estado", { length: 12 }).notNull(),
+    detalle: text("detalle"),
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("fe_eventos_idx").on(t.facturaId, t.fecha)],
+);
+
+/* ───────────── Supervisión de calidad ───────────── */
+
+/** Evaluación automática de lo que respondió una asesora (o el asistente) en una conversación. */
+export const evaluacionesChat = pgTable(
+  "evaluaciones_chat",
+  {
+    id: serial("id").primaryKey(),
+    clave: varchar("clave", { length: 60 }).notNull().unique(), // conversación-asesora-último mensaje: no se repite
+    conversacionId: integer("conversacion_id")
+      .notNull()
+      .references(() => waConversaciones.id, { onDelete: "cascade" }),
+    asesoraId: integer("asesora_id").references(() => usuarios.id), // null = asistente automático
+    fecha: timestamp("fecha", { withTimezone: true }).notNull(), // última respuesta evaluada
+    mensajes: integer("mensajes").notNull(),
+    cortesia: integer("cortesia").notNull(), // 1 a 5
+    claridad: integer("claridad").notNull(),
+    exactitud: integer("exactitud").notNull(),
+    justificacion: text("justificacion").notNull(),
+    primeraRespuestaMin: doublePrecision("primera_respuesta_min"),
+    promedioRespuestaMin: doublePrecision("promedio_respuesta_min"),
+    molestia: boolean("molestia").notNull().default(false),
+    modelo: varchar("modelo", { length: 60 }).notNull(),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("evaluaciones_fecha_idx").on(t.fecha), index("evaluaciones_asesora_idx").on(t.asesoraId, t.fecha)],
+);
+
+export const alertasCalidad = pgTable(
+  "alertas_calidad",
+  {
+    id: serial("id").primaryKey(),
+    clave: varchar("clave", { length: 80 }).notNull().unique(),
+    conversacionId: integer("conversacion_id")
+      .notNull()
+      .references(() => waConversaciones.id, { onDelete: "cascade" }),
+    tipo: varchar("tipo", { length: 20 }).notNull(), // molestia | lenguaje | urgencia | demora | desatencion
+    severidad: varchar("severidad", { length: 8 }).notNull().default("media"), // media | alta
+    detalle: varchar("detalle", { length: 400 }).notNull(),
+    asesoraId: integer("asesora_id").references(() => usuarios.id),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    atendidaPor: integer("atendida_por").references(() => usuarios.id),
+    atendidaEn: timestamp("atendida_en", { withTimezone: true }),
+  },
+  (t) => [index("alertas_calidad_idx").on(t.atendidaEn, t.creadaEn)],
+);
+
+export const resumenesCalidad = pgTable(
+  "resumenes_calidad",
+  {
+    id: serial("id").primaryKey(),
+    periodo: varchar("periodo", { length: 8 }).notNull(), // diario | semanal
+    desde: date("desde").notNull(),
+    hasta: date("hasta").notNull(),
+    contenido: text("contenido").notNull(), // JSON: cifras, hallazgos, cuellos de botella y acciones
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("resumenes_periodo_idx").on(t.periodo, t.desde)],
+);
+
+export type FacturaElectronica = typeof facturasElectronicas.$inferSelect;
+export type FeItem = typeof feItems.$inferSelect;
+export type Conversacion = typeof waConversaciones.$inferSelect;

@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 /** Clave de los usuarios de DEMOSTRACIÓN (la misma CLAVE_DEMO de scripts/seed.ts). Sólo existe en la base de pruebas. */
 export const CLAVE_DEMO = "clinica-demo-2026";
 
-export type UsuarioDemo = "admin" | "recepcion" | "contador" | "hragheb" | "rsalem";
+export type UsuarioDemo = "admin" | "recepcion" | "contador" | "auditor" | "asesora" | "hragheb" | "rsalem";
 
 export async function ingresar(page: Page, usuario: UsuarioDemo, siguiente = "/") {
   await page.goto(`/login?siguiente=${encodeURIComponent(siguiente)}`);
@@ -63,4 +63,16 @@ export async function reservarPrimerHueco(page: Page, profesionalId: number, fec
   await page.getByRole("button", { name: "Reservar turno" }).click();
   await expect(page).toHaveURL(new RegExp(`/agenda\\?fecha=${fecha}`));
   return valor!;
+}
+
+/** Traza una firma en el cuadro de la página. */
+export async function firmar(page: Page) {
+  const lienzo = page.getByLabel("Cuadro de firma");
+  await lienzo.scrollIntoViewIfNeeded();
+  const c = (await lienzo.boundingBox())!;
+  await page.mouse.move(c.x + 30, c.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 120, c.y + 30, { steps: 6 });
+  await page.mouse.move(c.x + 190, c.y + 80, { steps: 6 });
+  await page.mouse.up();
 }

@@ -35,9 +35,9 @@ export function ActionForm({
   // Guardado con éxito dentro de un panel "Editar" → se cierra el panel.
   useEffect(() => {
     if (state === inicial || state.error) return;
-    ref.current?.closest("details")?.removeAttribute("open");
+    if (!exito) ref.current?.closest("details")?.removeAttribute("open"); // con mensaje de éxito el panel queda abierto para leerlo
     if (limpiar) ref.current?.reset();
-  }, [state, limpiar, inicial]);
+  }, [state, limpiar, inicial, exito]);
   return (
     <form
       ref={ref}

@@ -6,6 +6,7 @@ import { DENOMINACIONES, type Conteo } from "../src/lib/arqueo";
 import { hashPassword } from "../src/lib/password";
 import { festivosColombia } from "../src/lib/festivos";
 import { repartir } from "../src/lib/copago";
+import { detectarAlertas, hayMolestia, puntuarPorReglas, tiemposRespuesta, type MensajeEval } from "../src/lib/calidad-reglas";
 
 const { profesionales, pacientes, turnos, consultas, pagos, usuarios, sedes, especialidades, organizacion, profesionalSedes, usuarioSedes, horarios, bloqueos, aseguradoras, planes, servicios, tarifas, cajas, egresos } =
   schema;
@@ -23,6 +24,13 @@ const diagnosticos: [string, string][] = [
   ["Z00.0", "Examen médico general"],
   ["K29.7", "Gastritis no especificada"],
 ];
+
+const VARIOS = process.env.SEED_VARIOS_PROFESIONALES === "1";
+if (!VARIOS) {
+  // La demostración es de una consulta de dermatología: motivos y diagnósticos de esa especialidad.
+  motivos.splice(0, motivos.length, "Manchas en la cara", "Acné", "Control de melasma", "Revisión de lunares", "Caída del cabello", "Láser de manchas", "Toxina botulínica", "Rosácea", "Dermatitis en manos", "Control de psoriasis");
+  diagnosticos.splice(0, diagnosticos.length, ["L81.1", "Cloasma (melasma)"], ["L70.0", "Acné vulgar"], ["L71.9", "Rosácea, no especificada"], ["D22.9", "Nevo melanocítico, sitio no especificado"], ["L64.9", "Alopecia androgénica, no especificada"], ["L57.0", "Queratosis actínica"], ["L20.9", "Dermatitis atópica, no especificada"]);
+}
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const pick = <T,>(a: T[]) => a[rnd(a.length)];
@@ -52,6 +60,8 @@ async function sembrarUsuarios() {
     { nombre: "Administración", usuario: "admin", rol: "admin" as const, sedes: [] as number[] },
     { nombre: "Recepción", usuario: "recepcion", rol: "recepcion" as const, sedes: todasSedes.slice(0, 1) },
     { nombre: "Contabilidad", usuario: "contador", rol: "contador" as const, sedes: todasSedes },
+    { nombre: "Auditoría externa", usuario: "auditor", rol: "auditor" as const, sedes: [] as number[] },
+    { nombre: "Karen Pérez", usuario: "asesora", rol: "recepcion" as const, sedes: todasSedes },
     ...pros
       .filter((p) => p.email)
       .map((p) => ({
@@ -81,9 +91,9 @@ async function sembrarUsuarios() {
 
 /** Organización y sedes. La migración ya creó "Sede principal"; aquí se le da nombre real y se agrega otra. */
 async function sembrarSedes() {
-  await db.update(organizacion).set({ nombre: "Dra. Angélica Gnecco", nit: "900.123.456-7", telefono: "+57 601 555 0100" });
-  await db.update(sedes).set({ nombre: "Sede Centro", direccion: "Cra. 7 # 32-16, Bogotá" }).where(eq(sedes.nombre, "Sede principal"));
-  const [norte] = await db.insert(sedes).values({ nombre: "Sede Norte", direccion: "Calle 127 # 15-30, Bogotá" }).onConflictDoNothing().returning();
+  await db.update(organizacion).set({ nombre: "Dra. Angélica Gnecco", nit: "900.123.456-7", telefono: "+57 605 555 0100", direccion: "Cra. 53 # 91-150, Barranquilla" });
+  await db.update(sedes).set({ nombre: "Sede Centro", direccion: "Cra. 53 # 91-150, Barranquilla" }).where(eq(sedes.nombre, "Sede principal"));
+  const [norte] = await db.insert(sedes).values({ nombre: "Sede Norte", direccion: "Calle 98 # 49-20, Barranquilla" }).onConflictDoNothing().returning();
   const [centro] = await db.select().from(sedes).where(eq(sedes.nombre, "Sede Centro"));
   return { centro, norte: norte ?? (await db.select().from(sedes).where(eq(sedes.nombre, "Sede Norte")))[0] };
 }
@@ -375,6 +385,133 @@ async function sembrarPacks() {
   console.log("✔ Paquetes: fisioterapeuta, 2 paquetes en catálogo y un paciente a mitad de su paquete.");
 }
 
+/** Módulos de la plataforma: salas, servicios de dermatología, productos, preguntas frecuentes, numeración, chats y consumo. */
+async function sembrarPlataforma() {
+  const x = schema;
+  if ((await db.select({ id: x.salas.id }).from(x.salas).limit(1)).length) return;
+  const listaSedes = await db.select().from(sedes).orderBy(asc(sedes.id));
+  const nombresSalas = VARIOS ? ["Consultorio 1", "Consultorio 2", "Consultorio 3", "Consultorio 4", "Cabina láser"] : ["Consultorio", "Cabina láser", "Sala de procedimientos"];
+  const salasNuevas = await db.insert(x.salas).values(listaSedes.flatMap((s) => nombresSalas.map((nombre) => ({ sedeId: s.id, nombre, descripcion: nombre === "Cabina láser" ? "Láser CO2 y luz pulsada" : null })))).returning();
+
+  // Consentimientos específicos (borradores: los revisa el asesor jurídico de la consulta).
+  const base = (riesgos: string) => `Yo, {{paciente}}, identificado(a) con {{documento}}, declaro que {{profesional}}, de {{clinica}}, me explicó el procedimiento «{{procedimiento}}»: en qué consiste, para qué se hace, sus beneficios, sus alternativas y lo que puede pasar si decido no hacérmelo.\n\nRiesgos y molestias posibles: ${riesgos}\n\nInformé mis antecedentes, alergias, medicamentos y si estoy en embarazo o lactancia. Pude hacer preguntas y fueron resueltas. Entiendo que no se puede garantizar un resultado y que puedo retirar mi decisión antes del procedimiento.\n\nFecha: {{fecha}}.`;
+  const plantillas = await db
+    .insert(x.plantillasConsentimiento)
+    .values([
+      { tipo: "procedimiento", nombre: "Consentimiento para láser", texto: base("enrojecimiento, inflamación, costras, cambios de color de la piel (más probables en fototipos IV a VI), ampollas, infección y, rara vez, cicatriz.") },
+      { tipo: "procedimiento", nombre: "Consentimiento para toxina botulínica", texto: base("dolor o morado en el sitio de aplicación, dolor de cabeza, asimetría, caída temporal del párpado o de la ceja y duración variable del efecto.") },
+      { tipo: "procedimiento", nombre: "Consentimiento para biopsia de piel", texto: base("dolor, sangrado, infección, cicatriz y necesidad de un procedimiento adicional según el resultado.") },
+    ])
+    .returning();
+  const derma = (await db.select().from(especialidades).where(eq(especialidades.nombre, "Dermatología")))[0]?.id ?? null;
+  const cuidadosLaser = "Usa protector solar FPS 50 cada 3 horas.\nNo te expongas al sol durante 2 semanas.\nNo retires las costras.\nLava con agua fresca y jabón suave.";
+  const nuevos = await db
+    .insert(servicios)
+    .values([
+      { codigo: "DER-01", nombre: "Valoración dermatológica", especialidadId: derma, duracion: 30, precioPublico: true, preparacion: "Llega sin maquillaje y trae las cremas o medicamentos que usas." },
+      { codigo: "DER-02", nombre: "Láser para manchas", especialidadId: derma, duracion: 60, plantillaConsentimientoId: plantillas[0].id, ivaPorcentaje: 19, preparacion: "No te expongas al sol la semana anterior ni uses autobronceante.", indicaciones: cuidadosLaser },
+      { codigo: "DER-03", nombre: "Toxina botulínica", especialidadId: derma, duracion: 45, plantillaConsentimientoId: plantillas[1].id, ivaPorcentaje: 19, preparacion: "Evita el alcohol y los antiinflamatorios 3 días antes, salvo indicación médica.", indicaciones: "No te acuestes en las 4 horas siguientes.\nNo hagas ejercicio intenso ese día.\nNo masajees la zona." },
+      { codigo: "DER-04", nombre: "Biopsia de piel", especialidadId: derma, duracion: 40, plantillaConsentimientoId: plantillas[2].id, agendableWhatsapp: false, indicaciones: "Mantén la zona seca 24 horas.\nCambia el apósito cada día.\nVuelve para retiro de puntos según lo indicado." },
+      { codigo: "DER-05", nombre: "Control dermatológico", especialidadId: derma, duracion: 20, precioPublico: true },
+    ])
+    .onConflictDoNothing()
+    .returning();
+  const precios: Record<string, number> = { "DER-01": 250000, "DER-02": 650000, "DER-03": 1200000, "DER-04": 420000, "DER-05": 180000 };
+  await db.insert(tarifas).values(nuevos.map((s) => ({ servicioId: s.id, planId: null, precio: precios[s.codigo].toFixed(2), vigenteDesde: `${Number(hoyISO().slice(0, 4)) - 1}-01-01` })));
+  const laser = nuevos.find((s) => s.codigo === "DER-02")!;
+  await db.insert(x.servicioSalas).values(salasNuevas.filter((s) => s.nombre === "Cabina láser").map((s) => ({ servicioId: laser.id, salaId: s.id })));
+
+  if (!VARIOS) {
+    // Las citas de la Dra. pasan a servicios de dermatología y a su consultorio.
+    await db.execute(sql`update turnos t set servicio_id = s.id from profesionales p, servicios s where p.id = t.profesional_id and p.especialidad_id = ${derma}
+      and s.codigo = case when t.motivo ilike 'l%ser%' then 'DER-02' when t.motivo ilike 'toxina%' then 'DER-03' when t.motivo ilike 'control%' then 'DER-05' else 'DER-01' end`);
+    await db.execute(sql`update turnos t set sala_id = s.id from salas s, profesionales p where s.sede_id = t.sede_id and p.id = t.profesional_id and p.especialidad_id = ${derma} and s.nombre = 'Consultorio' and t.estado not in ('cancelado', 'reprogramado')`);
+  }
+
+  const [adm] = await db.select().from(usuarios).where(eq(usuarios.usuario, "admin"));
+  const [recep] = await db.select().from(usuarios).where(eq(usuarios.usuario, "recepcion"));
+  const [karen] = await db.select().from(usuarios).where(eq(usuarios.usuario, "asesora"));
+  const validada = { validadaPor: adm.id, validadaEn: new Date() };
+  await db.update(x.waReglas).set({ palabras: "horario,horarios,atienden,abierto,abren,cierran,que dias", respuesta: "Atendemos de lunes a viernes de 9:00 a. m. a 6:30 p. m. Los sábados, según agenda. No atendemos domingos ni festivos.", categoria: "horarios", ...validada }).where(eq(x.waReglas.nombre, "Horarios"));
+  await db.insert(x.waReglas).values([
+    { nombre: "¿Dónde están ubicados?", palabras: "ubicacion,ubicados,direccion,donde quedan,donde estan,como llego,parqueadero", respuesta: "Estamos en la Cra. 53 # 91-150, Riomar, Barranquilla. Hay parqueadero para pacientes.", categoria: "ubicacion", ...validada },
+    { nombre: "Formas de pago", palabras: "formas de pago,medios de pago,tarjeta,transferencia,nequi,cuotas,pagar", respuesta: "Puedes pagar en efectivo, con tarjeta débito o crédito y por transferencia. Te entregamos factura electrónica.", categoria: "politicas", ...validada },
+    { nombre: "Cancelar o llegar tarde", palabras: "llegar tarde,tarde a la cita,penalidad,politica de cancelacion", respuesta: "Puedes mover o cancelar tu cita sin costo hasta 24 horas antes. Si llegas más de 15 minutos tarde, es posible que tengamos que reprogramarla.", categoria: "politicas", ...validada },
+    { nombre: "Preparación para láser", palabras: "preparacion laser,antes del laser,prepararme,me preparo", respuesta: "Antes del láser evita el sol y el autobronceante durante una semana y llega sin cremas en la zona. Si tomas medicamentos o tienes algún antecedente, cuéntaselo a la doctora en la valoración.", categoria: "preparacion", ...validada },
+    { nombre: "Tratamiento láser", palabras: "laser,tratamiento laser,manchas con laser", respuesta: "Hacemos tratamientos con láser después de una valoración, en la que la doctora revisa tu piel y define si es adecuado para ti. ¿Quieres agendar la valoración? Escribe «agendar».", categoria: "general", ...validada },
+  ]);
+
+  const prods = await db
+    .insert(x.productos)
+    .values([
+      { nombre: "Protector solar FPS 50 toque seco", codigo: "PS-50", categoria: "Protección solar", precio: "98000", costo: "61000", exentoIva: false, ivaPorcentaje: 19, stockMinimo: 6 },
+      { nombre: "Limpiador facial suave", codigo: "LF-01", categoria: "Limpieza", precio: "72000", costo: "43000", exentoIva: false, ivaPorcentaje: 19, stockMinimo: 4 },
+      { nombre: "Sérum vitamina C", codigo: "VC-15", categoria: "Antioxidantes", precio: "165000", costo: "102000", exentoIva: false, ivaPorcentaje: 19, stockMinimo: 5 },
+      { nombre: "Toxina botulínica 100 U", codigo: "TB-100", categoria: "Insumos", tipo: "insumo", precio: "0", costo: "780000", stockMinimo: 3 },
+    ])
+    .returning();
+  const stock = [24, 11, 4, 5];
+  await db.insert(x.movimientosInventario).values(listaSedes.flatMap((s) => prods.map((p, i) => ({ productoId: p.id, sedeId: s.id, tipo: "entrada", cantidad: stock[i], precioUnitario: p.costo, lote: p.tipo === "insumo" ? "B24071" : null, venceEn: p.tipo === "insumo" ? sumarDiasISO(hoyISO(), 45) : null, nota: "Compra inicial", usuarioId: adm.id }))));
+
+  await db.insert(x.feRangos).values({ factusId: 8, prefijo: "SETP", resolucion: "18760000001", desde: 990000000, hasta: 995000000, siguiente: 990000001, vigenteDesde: "2019-01-19", vigenteHasta: "2030-01-19" });
+  await db.insert(x.configuracion).values({ clave: "emisor", valor: JSON.stringify({ razonSocial: "Consulta Dra. Angélica Gnecco (demostración)", nit: "900123456", dv: "8", direccion: "Cra. 53 # 91-150", municipio: "08001", telefono: "605 555 0100", email: "facturas@ejemplo.co", responsabilidad: "Responsable de IVA", reenvioAutomatico: true }), actualizadoPor: adm.id });
+
+  await sembrarChats(recep.id, karen.id);
+  const dias = Array.from({ length: Number(hoyISO().slice(8)) }, (_, i) => i);
+  await db.insert(x.usoServiciosTerceros).values(
+    dias.flatMap((d) => {
+      const fecha = new Date(Date.now() - d * 86_400_000);
+      return [
+        { fecha, servicio: "stt", modulo: "historia", operacion: "dictado", modelo: "sandbox", segundos: 240 + rnd(300), costoUsd: 0.02 + Math.random() * 0.03, simulado: true },
+        { fecha, servicio: "llm", modulo: "historia", operacion: "dictado", modelo: "sandbox", tokensEntrada: 3000 + rnd(2000), tokensSalida: 700, costoUsd: 0.0006 + Math.random() * 0.0004, simulado: true },
+        { fecha, servicio: "whatsapp", modulo: "recordatorios", operacion: "plantilla", cantidad: 5 + rnd(8), costoUsd: 0.004 + Math.random() * 0.006, simulado: true },
+      ];
+    }),
+  );
+  console.log(`✔ Plataforma: ${salasNuevas.length} salas, ${nuevos.length} servicios de dermatología, ${prods.length} productos, preguntas frecuentes, numeración de prueba y chats.`);
+}
+
+/** Conversaciones de ejemplo para el embudo y la supervisión: buenas, regulares y una con alerta. */
+async function sembrarChats(recepcion: number, karen: number) {
+  const x = schema;
+  type M = [quien: "p" | "b" | number, minutos: number, texto: string];
+  const chats: { nombre: string; dia: number; eventos: string[]; cerrada?: boolean; m: M[] }[] = [
+    { nombre: "Laura Cantillo", dia: 1, eventos: ["intencion_cita", "cita_agendada", "cita_confirmada"], cerrada: true, m: [["p", 0, "Hola, quiero agendar una cita"], ["b", 0, "¿Qué servicio necesitas?\n1. Valoración dermatológica\n2. Láser para manchas"], ["p", 1, "1"], ["b", 1, "Listo, tu cita quedó agendada."], ["p", 2, "Gracias"]] },
+    { nombre: "Pedro Barrios", dia: 2, eventos: ["intencion_cita", "escalada", "tomada", "cita_agendada"], cerrada: true, m: [["p", 0, "Quiero una cita pero necesito que sea el sábado"], ["b", 0, "Le paso tu caso a una asesora."], [karen, 4, "Hola Pedro, buenas tardes, con mucho gusto. Tengo el sábado 9 a las 10:00 a. m. con la doctora, ¿te queda bien?"], ["p", 6, "Sí, perfecto"], [karen, 7, "Quedó agendada. Te llegará el recordatorio un día antes. Gracias por escribirnos."]] },
+    { nombre: "Marcela Ospino", dia: 3, eventos: ["escalada", "tomada"], m: [["p", 0, "Llevo días esperando que me respondan, pésima atención"], ["b", 0, "Lamento lo que pasó. Le paso tu caso a una asesora."], [recepcion, 52, "ok"], ["p", 55, "¿Ok qué? Necesito mover mi cita"], [recepcion, 80, "no sé, tal vez mañana"]] },
+    { nombre: "Iván Polo", dia: 4, eventos: ["intencion_cita"], cerrada: true, m: [["p", 0, "Hay disponibilidad para láser?"], ["b", 0, "Horarios disponibles para Láser para manchas:\n1. lunes, 09:00"], ["p", 3, "Lo pienso, gracias"]] },
+    { nombre: "Sandra De la Hoz", dia: 5, eventos: [], cerrada: true, m: [["p", 0, "¿Dónde están ubicados?"], ["b", 0, "Estamos en la Cra. 53 # 91-150, Riomar, Barranquilla. Hay parqueadero para pacientes."], ["p", 1, "Gracias"]] },
+    { nombre: "Rosa Meza", dia: 6, eventos: ["intencion_cita", "escalada", "tomada", "cita_agendada"], cerrada: true, m: [["p", 0, "Buenas, quiero una cita para mi hija de 8 años"], ["b", 0, "Le paso la conversación a una asesora."], [recepcion, 9, "Hola Rosa, claro que sí. Para menores debe venir un acompañante con el registro civil o la tarjeta de identidad. Tengo el martes a las 3:00 p. m."], ["p", 11, "Listo, el martes"], [recepcion, 13, "Agendada para el martes a las 3:00 p. m. Quedo atenta, gracias."]] },
+  ];
+  const turnosWa = await db.select({ id: turnos.id }).from(turnos).where(inArray(turnos.estado, ["atendido", "confirmado"])).limit(3);
+  let usado = 0;
+  for (const [n, c] of chats.entries()) {
+    const inicio = new Date(Date.now() - c.dia * 86_400_000 - 3_600_000);
+    const en = (min: number) => new Date(inicio.getTime() + min * 60_000);
+    const asesora = c.m.map((m) => m[0]).findLast((q): q is number => typeof q === "number") ?? null;
+    const ultimo = c.m.at(-1)!;
+    const [conv] = await db
+      .insert(x.waConversaciones)
+      .values({ telefono: `5730055502${String(n + 10)}`, nombre: c.nombre, estado: c.cerrada ? "cerrada" : "abierta", modo: c.cerrada ? "bot" : asesora ? "humano" : "bot", asesoraId: asesora, inicioEn: inicio, ultimoMensajeEn: en(ultimo[1]), ultimoTexto: ultimo[2].slice(0, 160), simulada: true })
+      .returning();
+    const msjs = await db
+      .insert(x.waMensajes)
+      .values(c.m.map(([q, min, texto], i) => ({ conversacionId: conv.id, direccion: q === "p" ? "entrante" : "saliente", origen: q === "p" ? "paciente" : q === "b" ? "bot" : "asesora", usuarioId: typeof q === "number" ? q : null, texto, estado: q === "p" ? "recibido" : "simulado", fecha: new Date(en(min).getTime() + i * 1000) })))
+      .returning();
+    await db.insert(x.waEventos).values(["inicio", ...c.eventos].map((tipo, i) => ({ conversacionId: conv.id, tipo, fecha: en(i), turnoId: tipo.startsWith("cita_") ? (turnosWa[usado++ % Math.max(1, turnosWa.length)]?.id ?? null) : null, usuarioId: tipo === "tomada" ? asesora : null })));
+    const ev = msjs.map((m) => ({ id: m.id, origen: m.origen as MensajeEval["origen"], usuarioId: m.usuarioId, texto: m.texto, fecha: m.fecha }));
+    for (const quien of new Set(ev.filter((m) => m.origen !== "paciente").map((m) => m.usuarioId))) {
+      const es = (m: MensajeEval) => (quien === null ? m.origen === "bot" : m.usuarioId === quien);
+      const mias = ev.filter(es);
+      const t = tiemposRespuesta(ev, es);
+      const preguntas = ev.filter((m) => m.origen === "paciente").map((m) => m.texto);
+      await db.insert(x.evaluacionesChat).values({ clave: `${conv.id}-${quien ?? "bot"}-${mias.at(-1)!.id}`, conversacionId: conv.id, asesoraId: quien, fecha: mias.at(-1)!.fecha, mensajes: mias.length, ...puntuarPorReglas(mias.map((m) => m.texto), preguntas), primeraRespuestaMin: t.primera, promedioRespuestaMin: t.promedio, molestia: preguntas.some(hayMolestia), modelo: "reglas" });
+    }
+    for (const a of detectarAlertas(ev, { escalada: c.eventos.includes("escalada"), abierta: false, umbralPrimeraMin: 10, umbralDesatencionMin: 30, ahora: new Date() }))
+      await db.insert(x.alertasCalidad).values({ clave: `${conv.id}-${a.tipo}-${a.en.getTime()}`, conversacionId: conv.id, tipo: a.tipo, severidad: a.severidad, detalle: a.detalle, asesoraId: a.asesoraId, creadaEn: a.en });
+  }
+}
+
 const sumarDiasISO = (ymd: string, dias: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 
 async function main() {
@@ -391,6 +528,7 @@ async function main() {
     await sembrarFacturacion();
     await sembrarPortal();
     await sembrarPacks();
+  await sembrarPlataforma();
     return;
   }
 
@@ -449,11 +587,9 @@ async function main() {
         [lucia.id, norte.id, [4, 5], "14:00", "17:00"],
       ]
     : [
-        [rania.id, centro.id, [1, 3, 5], "08:00", "12:00"],
-        [rania.id, centro.id, [1, 3, 5], "14:00", "17:00"],
-        [rania.id, norte.id, [2, 4], "08:00", "12:00"],
-        [rania.id, norte.id, [2, 4], "14:00", "17:00"],
-        [rania.id, centro.id, [6], "08:00", "12:00"],
+        [rania.id, centro.id, [1, 2, 3, 4, 5], "09:00", "12:30"],
+        [rania.id, centro.id, [1, 2, 3, 4, 5], "14:00", "18:30"],
+        [rania.id, norte.id, [6], "08:00", "12:00"],
       ];  const franjas = await db
     .insert(horarios)
     .values(plan.flatMap(([profesionalId, sedeId, dias, horaInicio, horaFin]) => dias.map((diaSemana) => ({ profesionalId, sedeId, diaSemana, horaInicio, horaFin }))))
@@ -484,6 +620,12 @@ async function main() {
           planId: i % 5 === 0 ? null : pick(conv.planes).p.id, // 1 de cada 5, particular
           numeroAfiliado: String(rnd(10_000_000)),
           grupoSanguineo: pick(grupos),
+          fototipo: 2 + (i % 4),
+          municipio: "Barranquilla",
+          municipioCodigo: "08001",
+          emergenciaNombre: `${nombres[(i + 5) % nombres.length]} ${a1}`,
+          emergenciaParentesco: pick(["madre", "hermano", "esposo", "hija"]),
+          emergenciaTelefono: `3${rnd(3)}${rnd(10)}${1000000 + rnd(8999999)}`,
           alergias: i % 5 === 0 ? "Penicilina" : i % 7 === 0 ? "AINEs" : null,
           antecedentes: i % 3 === 0 ? "HTA en tratamiento. Padre con diabetes tipo 2." : null,
         };
@@ -516,7 +658,11 @@ async function main() {
       usados.add(clave);
       let estado: (typeof turnos.$inferInsert)["estado"];
       if (d < 0) estado = Math.random() < 0.85 ? "atendido" : pick(["ausente", "cancelado"] as const);
-      else if (d === 0) estado = hora < 11 ? "atendido" : hora < 12 ? "en_sala" : pick(["confirmado", "pendiente"] as const);
+      else if (d === 0 && !VARIOS) {
+        // El día de hoy se ve vivo a cualquier hora: lo pasado atendido, alguien en sala y lo demás por venir.
+        const falta = (fechaEn(0, hora, min).getTime() - Date.now()) / 60_000;
+        estado = falta < -45 ? "atendido" : falta < -5 ? "en_atencion" : falta < 30 ? "en_sala" : pick(["confirmado", "confirmado", "pendiente"] as const);
+      } else if (d === 0) estado = hora < 11 ? "atendido" : hora < 12 ? "en_sala" : pick(["confirmado", "pendiente"] as const);
       else estado = pick(["confirmado", "pendiente"] as const);
       valoresTurnos.push({
         pacienteId: pick(pacs).id,
@@ -544,12 +690,13 @@ async function main() {
           turnoId: t.id,
           fecha: t.inicio,
           motivo: t.motivo ?? "Consulta",
-          anamnesis: "Paciente refiere síntomas de inicio hace 3 días, sin fiebre.",
-          examenFisico: "Buen estado general. Ruidos cardíacos rítmicos, sin soplos. Abdomen blando.",
+          enfermedadActual: VARIOS ? "Síntomas de inicio hace 3 días, sin fiebre." : "Cuadro de varios meses de evolución, que aumenta con el sol y el calor.",
+          anamnesis: VARIOS ? "Niega otros síntomas." : "Uso irregular de protector solar. Niega embarazo.",
+          examenFisico: VARIOS ? "Buen estado general. Ruidos cardíacos rítmicos, sin soplos. Abdomen blando." : "Buen estado general. Lesiones descritas en el mapa corporal, sin signos de sobreinfección.",
           diagnostico: dx,
           codigoCie10: cie,
-          tratamiento: "Hidratación, control en 30 días. Se solicitan exámenes de laboratorio.",
-          receta: cie === "I10" ? "Losartán 50 mg — 1 tableta cada 12 horas" : "Acetaminofén 500 mg — 1 tableta cada 8 horas por 5 días",
+          tratamiento: VARIOS ? "Hidratación, control en 30 días. Se solicitan exámenes de laboratorio." : "Fotoprotección estricta, limpieza suave e hidratación. Control en 6 semanas.",
+          receta: cie === "I10" ? "Losartán 50 mg — 1 tableta cada 12 horas" : VARIOS ? "Acetaminofén 500 mg — 1 tableta cada 8 horas por 5 días" : "Protector solar FPS 50 — aplicar cada 3 horas",
           presionSistolica: 105 + rnd(40),
           presionDiastolica: 65 + rnd(25),
           frecuenciaCardiaca: 60 + rnd(45),
@@ -586,6 +733,7 @@ async function main() {
   await sembrarFacturacion();
   await sembrarPortal();
   await sembrarPacks();
+  await sembrarPlataforma();
 }
 
 main()

@@ -1,0 +1,146 @@
+import { expect, test } from "@playwright/test";
+import { borradorDeAnamnesis, buscarFaq, detectarIntencion, esNo, esSi, leerDocumento, leerFechaNacimiento, leerNombre, opcion } from "../src/lib/asistente-nlu";
+import { detectarAlertas, puntuarPorReglas, tiemposRespuesta, type MensajeEval } from "../src/lib/calidad-reglas";
+import { calcularFactura, calcularLinea, digitoVerificacion } from "../src/lib/fe-calculo";
+import { filtrarBorrador, pareceConsejoMedico } from "../src/lib/ia-guardrail";
+import { costoUsd, preciosUso } from "../src/lib/uso-precios";
+import { incluye, MODULOS, planDe, PLANES } from "../src/lib/plan";
+import { MODULO_DE, puede, ROLES } from "../src/lib/permisos";
+import { normalizarCelular } from "../src/lib/telefono";
+import { csv } from "../src/lib/csv";
+
+test.describe("guardarraíl de la IA: no diagnostica ni receta", () => {
+  const dictado = "Refiere manchas en las mejillas. Impresión de melasma. Indico protector solar cada tres horas.";
+  const permitidos = ["motivo", "anamnesis", "diagnostico", "tratamiento", "receta"];
+  test("descarta el diagnóstico y los medicamentos que nadie dictó", () => {
+    const r = filtrarBorrador({ motivo: "Manchas", diagnostico: "Lupus eritematoso", tratamiento: "Protector solar cada tres horas\nHidroquinona al 4%", receta: "Prednisona 20 mg" }, dictado, permitidos);
+    expect(r.campos).toEqual({ motivo: "Manchas", tratamiento: "Protector solar cada tres horas" });
+    expect(r.descartado).toEqual(["diagnostico", "tratamiento", "receta"]);
+  });
+  test("conserva el diagnóstico que sí dijo el profesional, y nunca un código CIE-10", () => {
+    const r = filtrarBorrador({ diagnostico: "Melasma", codigoCie10: "L81.1" }, dictado, permitidos);
+    expect(r.campos).toEqual({ diagnostico: "Melasma" });
+  });
+  test("reconoce consejo médico en una respuesta automática", () => {
+    for (const t of ["Aplícate 2 veces hidroquinona", "Toma 500 mg cada 8 horas", "Lo que tienes es rosácea"]) expect(pareceConsejoMedico(t), t).toBe(true);
+    for (const t of ["Atendemos de lunes a viernes de 9:00 a 6:30", "Estamos en la Cra. 53 # 91-150"]) expect(pareceConsejoMedico(t), t).toBe(false);
+  });
+});
+
+test.describe("comprensión del asistente", () => {
+  const casos: [string, string][] = [
+    ["Hola", "saludo"],
+    ["Buenas tardes!", "saludo"],
+    ["Quiero agendar una cita", "agendar"],
+    ["¿Tienen disponibilidad mañana?", "agendar"],
+    ["necesito cambiar mi cita", "reprogramar"],
+    ["No puedo ir mañana", "cancelar"],
+    ["confirmo mi asistencia", "confirmar"],
+    ["¿Cuándo es mi cita?", "mis_citas"],
+    ["Se me hinchó la cara y no puedo respirar", "urgencia"],
+    ["Pésima atención, llevo horas esperando", "molestia"],
+    ["Quiero hablar con una asesora", "humano"],
+    ["¿Qué crema me aplico para esta mancha?", "clinica"],
+    ["me envías mi factura", "documentos"],
+    ["¿Dónde están ubicados?", "otra"],
+  ];
+  for (const [t, i] of casos) test(`«${t}» → ${i}`, () => expect(detectarIntencion(t)).toBe(i));
+
+  test("lee nombre, documento, fecha y respuestas", () => {
+    expect(leerNombre("me llamo maría josé pérez gómez")).toEqual({ nombres: "María José", apellidos: "Pérez Gómez" });
+    expect(leerNombre("Ana")).toBeNull();
+    expect(leerDocumento("CC 1.045.678.901")).toEqual({ tipoDocumento: "CC", documento: "1045678901" });
+    expect(leerDocumento("TI 99887766")).toEqual({ tipoDocumento: "TI", documento: "99887766" });
+    expect(leerFechaNacimiento("15/03/1990")).toBe("1990-03-15");
+    expect(leerFechaNacimiento("15 de marzo de 1990")).toBe("1990-03-15");
+    expect(leerFechaNacimiento("31/02/1990")).toBeNull();
+    expect([esSi("Sí, claro"), esNo("no gracias"), opcion(" 2 ", 3), opcion("9", 3)]).toEqual([true, true, 2, null]);
+  });
+  test("sólo contesta con respuestas escritas por la consulta", () => {
+    const faqs = [
+      { id: 1, nombre: "Horario", palabras: "horario, abren", respuesta: "De 9 a 6" },
+      { id: 2, nombre: "Ubicación", palabras: "ubicados, donde quedan", respuesta: "Cra. 53" },
+    ];
+    expect(buscarFaq("¿Dónde quedan?", faqs)?.id).toBe(2);
+    expect(buscarFaq("¿Aceptan mascotas?", faqs)).toBeNull();
+  });
+  test("el cuestionario se vuelve borrador por secciones con las palabras del paciente", () => {
+    const b = borradorDeAnamnesis({ motivo: "Manchas", evolucion: "Hace un año", alergias: "Penicilina" });
+    expect(b.motivo).toBe("Manchas");
+    expect(b.enfermedadActual).toContain("Hace un año");
+    expect(b.antecedentes).toContain("Penicilina");
+    expect(b).not.toHaveProperty("diagnostico");
+  });
+});
+
+test.describe("factura electrónica", () => {
+  test("separa el IVA incluido y cuadra al centavo", () => {
+    expect(calcularLinea({ codigo: "a", descripcion: "a", cantidad: 1, precioUnitario: 119000, ivaPct: 19, excluido: false })).toEqual({ descuento: 0, subtotal: 100000, iva: 19000, total: 119000 });
+    const f = calcularFactura([
+      { codigo: "1", descripcion: "Consulta", cantidad: 1, precioUnitario: 250000, ivaPct: 0, excluido: true },
+      { codigo: "2", descripcion: "Protector", cantidad: 3, precioUnitario: 98000, descuentoPct: 10, ivaPct: 19, excluido: false },
+    ]);
+    expect(f.total).toBe(250000 + 264600);
+    expect(f.descuento).toBe(29400);
+    expect(Math.round((f.subtotal + f.iva) * 100)).toBe(Math.round(f.total * 100));
+  });
+  test("dígito de verificación del NIT", () => {
+    expect(digitoVerificacion("800197268")).toBe("4"); // DIAN
+    expect(digitoVerificacion("899.999.063")).toBe("3"); // Universidad Nacional
+    expect(digitoVerificacion("")).toBeNull();
+  });
+});
+
+test("el consumo se cobra por uso: tokens, minutos, plantillas y documentos", () => {
+  const p = preciosUso({ COSTO_VOZ_MINUTO_USD: "0.006", COSTO_IA_ENTRADA_USD: "1", COSTO_IA_SALIDA_USD: "4", COSTO_WHATSAPP_PLANTILLA_USD: "0.01", COSTO_FACTUS_DOCUMENTO_USD: "0.05" });
+  expect(costoUsd("stt", { segundos: 90 }, p)).toBeCloseTo(0.009, 6);
+  expect(costoUsd("llm", { tokensEntrada: 1000, tokensSalida: 500 }, p)).toBeCloseTo(0.003, 6);
+  expect(costoUsd("whatsapp", { plantilla: true, cantidad: 3 }, p)).toBeCloseTo(0.03, 6);
+  expect(costoUsd("whatsapp", {}, p)).toBe(0); // contestar dentro de las 24 h
+  expect(costoUsd("factus", {}, p)).toBe(0.05);
+});
+
+test.describe("supervisión de calidad", () => {
+  const t0 = Date.parse("2026-12-01T14:00:00Z");
+  const m = (origen: MensajeEval["origen"], min: number, texto: string, usuarioId: number | null = null): MensajeEval => ({ origen, usuarioId, texto, fecha: new Date(t0 + min * 60_000) });
+  const asesora = (x: MensajeEval) => x.origen === "asesora";
+  test("mide la espera real aunque el bot haya contestado antes", () => {
+    const r = tiemposRespuesta([m("paciente", 0, "hola"), m("bot", 0, "te paso"), m("paciente", 5, "?"), m("asesora", 12, "Hola", 7), m("paciente", 20, "ok"), m("asesora", 24, "Listo", 7)], asesora);
+    expect(r.primera).toBe(12);
+    expect(r.promedio).toBe(8);
+  });
+  test("puntúa mejor una atención cordial y completa, y explica por qué", () => {
+    const buena = puntuarPorReglas(["Hola Ana, con mucho gusto. Tengo el martes 9 a las 3:00 p. m., ¿te queda bien?", "Quedó agendada. Gracias por escribirnos."], ["Quiero cita"]);
+    const mala = puntuarPorReglas(["no sé", "ya le dije"], ["Quiero cita", "?", "hola", "nadie", "?"]);
+    expect(buena.cortesia + buena.claridad + buena.exactitud).toBeGreaterThan(mala.cortesia + mala.claridad + mala.exactitud + 4);
+    expect(mala.justificacion.length).toBeGreaterThan(10);
+  });
+  test("alerta por molestia, lenguaje, demora, desatención y urgencia sin escalar", () => {
+    const o = { escalada: true, abierta: true, umbralPrimeraMin: 10, umbralDesatencionMin: 30, ahora: new Date(t0 + 200 * 60_000) };
+    const tipos = (ms: MensajeEval[], x = {}) => detectarAlertas(ms, { ...o, ...x }).map((a) => a.tipo);
+    expect(tipos([m("paciente", 0, "Pésima atención"), m("asesora", 40, "ya le dije que espere", 7), m("paciente", 60, "?")])).toEqual(["molestia", "lenguaje", "demora", "desatencion"]);
+    expect(tipos([m("paciente", 0, "No puedo respirar"), m("bot", 0, "hola")], { escalada: false })).toEqual(["urgencia"]);
+    expect(tipos([m("paciente", 0, "Hola"), m("asesora", 2, "Hola, con gusto", 7)])).toEqual([]);
+  });
+});
+
+test.describe("planes, perfiles y utilidades", () => {
+  test("Avanzado por defecto con los 11 módulos; Esencial, sólo los 7 primeros", () => {
+    const m = Object.keys(MODULOS) as (keyof typeof MODULOS)[];
+    expect(m).toHaveLength(11);
+    expect(planDe(undefined)).toBe("AVANZADO");
+    expect(m.filter((x) => incluye("ESENCIAL", x))).toHaveLength(7);
+    expect(m.every((x) => incluye("AVANZADO", x))).toBe(true);
+    expect([PLANES.ESENCIAL.mes, PLANES.ESENCIAL.anio, PLANES.AVANZADO.mes, PLANES.AVANZADO.anio]).toEqual([299000, 2990000, 490000, 4900000]);
+    expect(MODULO_DE.supervision).toBe("supervision");
+  });
+  test("el auditor mira pero no toca", () => {
+    for (const p of ["auditoria", "pacientes", "historia", "supervision", "consumo", "facturaElectronica"] as const) expect(puede("auditor", p), p).toBe(true);
+    for (const p of ["editarPaciente", "operarAgenda", "agendar", "consultar", "clinico", "consentimientos", "caja", "inventario", "emitirFactura", "configuracion", "usuarios", "chat", "gestionarSupervision"] as const) expect(puede("auditor", p), p).toBe(false);
+    expect(ROLES).toHaveLength(5);
+  });
+  test("celulares y CSV seguros", () => {
+    expect([normalizarCelular("300 123 4567"), normalizarCelular("+57 300 123 4567"), normalizarCelular("605 555 0100")]).toEqual(["573001234567", "573001234567", null]);
+    expect(csv([["=1+1", "a;b", -5]])).toBe("\uFEFF'=1+1;\"a;b\";-5\r\n");
+  });
+});

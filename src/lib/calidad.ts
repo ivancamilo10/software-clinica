@@ -10,7 +10,7 @@ import { exigirCupo, generarJSON, MODELO_TEXTO } from "./ia";
 import { modo } from "./modos";
 import { moduloActivo } from "./plan";
 
-const { waConversaciones, waMensajes, waEventos, evaluacionesChat, alertasCalidad, resumenesCalidad, usuarios } = schema;
+const { waConversaciones, waMensajes, evaluacionesChat, alertasCalidad, resumenesCalidad, usuarios } = schema;
 
 const INSTRUCCIONES = `Evalúas la calidad de atención de una asesora (o de un asistente automático) de una consulta de dermatología en WhatsApp.
 Da de 1 a 5: cortesia (trato, saludo, empatía), claridad (se entiende, sin ambigüedad) y exactitud (contesta lo que se preguntó, sin inventar ni dar consejo médico).

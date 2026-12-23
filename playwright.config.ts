@@ -8,10 +8,14 @@ import { defineConfig, devices } from "@playwright/test";
  *   npx playwright test agenda  → sólo un archivo
  *   npx playwright show-report  → informe HTML del último run
  */
-const PUERTO = 3200;
+/** Para correr partes en paralelo: cada una con su puerto y su base (PGlite admite un solo proceso). */
+const PUERTO = Number(process.env.PW_PUERTO ?? 3200);
+const DIR = process.env.PW_DIR ?? "./.data/e2e";
+/** PW_COMPILADO=1 usa el .next ya compilado. */
+const compilar = process.env.PW_COMPILADO ? "" : "npx next build && ";
 /** Si el Chromium instalado no es el de esta versión de Playwright (p. ej. en un contenedor): PW_CHROMIUM=/ruta/chromium. */
 const launchOptions = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
-const env = { PGLITE_DIR: "./.data/e2e", DATABASE_URL: "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e", IA_MODO: "simulada" };
+const env = { PGLITE_DIR: DIR, DATABASE_URL: "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e", INTEGRACIONES_MODO: "sandbox", CRON_SECRET: "cron-e2e", ALMACEN: "bd" };
 
 export default defineConfig({
   testDir: "./e2e",
@@ -20,7 +24,8 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: [["list"], ["html", { open: "never" }]],
+  outputDir: `./test-results/${PUERTO}`,
+  reporter: [["list"], ["html", { open: "never", outputFolder: PUERTO === 3200 ? "playwright-report" : `playwright-report/${PUERTO}` }]],
   use: {
     baseURL: `http://localhost:${PUERTO}`,
     locale: "es-CO",
@@ -30,11 +35,11 @@ export default defineConfig({
     launchOptions,
   },
   projects: [
-    { name: "logica", testMatch: /logica\.spec\.ts/ },
-    { name: "chromium", testIgnore: /logica\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+    { name: "logica", testMatch: /(logica|base|plataforma-logica)\.spec\.ts/ },
+    { name: "chromium", testIgnore: /(logica|base|plataforma-logica)\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: {
-    command: `npx tsx e2e/preparar-db.ts && npx next build && npx next start -p ${PUERTO}`,
+  webServer: process.argv.includes("--project=logica") ? undefined : {
+    command: `npx tsx e2e/preparar-db.ts && ${compilar}npx next start -p ${PUERTO}`,
     url: `http://localhost:${PUERTO}/login`,
     timeout: 300_000,
     reuseExistingServer: false,

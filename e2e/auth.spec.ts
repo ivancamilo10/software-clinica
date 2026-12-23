@@ -26,7 +26,7 @@ test.describe("ingreso y sesión", () => {
     for (const siguiente of ["https://ejemplo.com", "//ejemplo.com", "/\\ejemplo.com", "/%5Cejemplo.com"]) {
       await page.context().clearCookies();
       await ingresar(page, "recepcion", siguiente);
-      expect(new URL(page.url()).host, `siguiente=${siguiente}`).toBe("localhost:3200");
+      expect(new URL(page.url()).host, `siguiente=${siguiente}`).toBe(`localhost:${process.env.PW_PUERTO ?? 3200}`);
     }
   });
 

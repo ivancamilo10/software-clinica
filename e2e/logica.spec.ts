@@ -33,9 +33,10 @@ test.describe("permisos por rol", () => {
   test("el médico no maneja dinero", () => {
     for (const p of ["caja", "egresos", "convenios", "facturacion", "honorarios", "packs"] as const) expect(puede("medico", p)).toBe(false);
   });
-  test("administración y auditoría son exclusivas del administrador", () => {
-    for (const p of ["auditoria", "usuarios", "profesionales", "organizacion"] as const) expect(ROLES.filter((r) => puede(r, p))).toEqual(["admin"]);
-    expect(ROLES.filter(veTodasLasSedes)).toEqual(["admin"]);
+  test("la administración es exclusiva del administrador; la auditoría también la lee el auditor", () => {
+    for (const p of ["usuarios", "profesionales", "organizacion", "configuracion"] as const) expect(ROLES.filter((r) => puede(r, p))).toEqual(["admin"]);
+    expect(ROLES.filter((r) => puede(r, "auditoria"))).toEqual(["admin", "auditor"]);
+    expect(ROLES.filter(veTodasLasSedes)).toEqual(["admin", "auditor"]);
   });
 });
 

@@ -32,6 +32,7 @@ async function cargarConsulta() {
   const [dra] = await db.insert(profesionales).values({ nombre: "Dra. Angélica Gnecco", especialidadId: esp.id }).returning({ id: profesionales.id });
   await db.insert(profesionalSedes).values({ profesionalId: dra.id, sedeId: sede.id });
   await db.insert(horarios).values(CONSULTA.dias.map((diaSemana) => ({ profesionalId: dra.id, sedeId: sede.id, diaSemana, horaInicio: CONSULTA.desde, horaFin: CONSULTA.hasta })));
+  await db.insert(schema.salas).values({ sedeId: sede.id, nombre: "Consultorio 1" }).onConflictDoNothing();
   console.log("✔ Consulta cargada: Dra. Angélica Gnecco, sede Riomar, lunes a viernes 09:00–18:30.");
 }
 

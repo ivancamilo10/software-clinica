@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { CheckCircle2 } from "lucide-react";
 import { getSolicitudPorToken } from "@/lib/solicitudes";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Firma tu consentimiento", robots: { 
 
 /** Página pública a la que llega el paciente desde WhatsApp. Muestra sólo lo necesario: nada de su historia clínica. */
 export default async function FirmarPage({ params }: PageProps<"/firmar/[token]">) {
+  await connection();
   const { token } = await params;
   const [s, clinica] = await Promise.all([getSolicitudPorToken(token), getNombreClinica()]);
   if (!s) notFound();

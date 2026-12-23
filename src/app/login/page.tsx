@@ -48,7 +48,7 @@ const MARCAS = Array.from({ length: 180 }, (_, i) => i);
 /** La lente del dermatoscopio: es la misma escala con la que se lee el día al entrar. */
 function Lente() {
   return (
-    <svg viewBox="-500 -500 1000 1000" aria-hidden className="absolute -right-[38%] top-1/2 h-[135%] -translate-y-1/2">
+    <svg viewBox="-500 -500 1000 1000" aria-hidden className="absolute left-1/2 top-1/2 w-[min(112%,calc(100dvh*1.05))] -translate-x-1/2 -translate-y-1/2">
       <circle r={470} fill="none" stroke="#f2c14e" strokeOpacity={0.55} strokeWidth={2} />
       {MARCAS.map((i) => (
         <line key={i} x1={0} x2={0} y1={-462} y2={i % 15 === 0 ? -415 : i % 5 === 0 ? -436 : -450} stroke="#f2c14e" strokeOpacity={i % 15 === 0 ? 0.95 : 0.5} strokeWidth={i % 15 === 0 ? 3.5 : 1.5} transform={`rotate(${i * 2})`} />
@@ -75,8 +75,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       </section>
       <section className="relative hidden overflow-hidden bg-brand text-white lg:block">
         <Lente />
-        <div className="relative flex h-full flex-col justify-center py-14 pl-[26%] pr-14">
-          <h2 className="max-w-[15ch] text-[44px] font-semibold leading-[1.1]">La piel cuenta una historia. Aquí queda bien escrita.</h2>
+        <div className="relative mx-auto flex h-full max-w-[26rem] flex-col justify-center py-14">
+          <h2 className="max-w-[15ch] text-[40px] font-semibold leading-[1.1]">La piel cuenta una historia. Aquí queda bien escrita.</h2>
           <p className="mt-5 max-w-[42ch] text-lg text-white/85">Agenda, historia clínica, consentimientos, facturas y WhatsApp de la consulta, en un solo lugar.</p>
         </div>
       </section>

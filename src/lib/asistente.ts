@@ -235,7 +235,12 @@ async function iniciarAgenda(conv: Conversacion): Promise<Respuesta[]> {
 }
 
 async function elegirServicio(conv: Conversacion): Promise<Respuesta[]> {
-  const opciones = await db.select({ id: servicios.id, nombre: servicios.nombre }).from(servicios).where(and(eq(servicios.activo, true), eq(servicios.agendableWhatsapp, true))).orderBy(asc(servicios.codigo)).limit(9);
+  const opciones = await db.select({ id: servicios.id, nombre: servicios.nombre }).from(servicios).where(and(
+        eq(servicios.activo, true),
+        eq(servicios.agendableWhatsapp, true),
+        // Sólo lo que alguien con horario puede atender: no se ofrece un servicio sin quién lo haga.
+        sql`exists (select 1 from profesionales p join horarios h on h.profesional_id = p.id where p.activo and (${servicios.especialidadId} is null or p.especialidad_id = ${servicios.especialidadId}))`,
+      )).orderBy(asc(servicios.codigo)).limit(9);
   if (opciones.length <= 1) return ofrecerHuecos(conv, opciones[0]?.id ?? null, opciones[0]?.nombre ?? "Consulta", []);
   await guardar(conv.id, { flujo: "servicio", opciones });
   return [{ intencion: "agendar", texto: `¿Qué servicio necesitas?\n${lista(opciones.map((o) => o.nombre))}\n\nResponde con el número.` }];

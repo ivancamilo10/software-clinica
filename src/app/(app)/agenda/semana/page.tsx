@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { listProfesionales } from "@/lib/queries";
 import { getSemana } from "@/lib/disponibilidad";
 import { LinkButton, PageHeader } from "@/components/ui";
 import { VistaToggle } from "@/components/vista-toggle";
@@ -50,7 +49,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
   const filtro = leerFiltros(sp, u);
   const { profesionalId } = filtro;
 
-  const [{ dias }, pros] = await Promise.all([getSemana(lunes, sede.id, filtro), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
+  const { dias } = await getSemana(lunes, sede.id, filtro);
 
   // Rango de horas visible: de la primera franja/turno a la última (mínimo 7–19).
   const minutos = dias.flatMap((d) => [

@@ -23,10 +23,13 @@ export default async function NuevoConsentimientoPage({ params, searchParams }: 
   const deCita = turno && turno.pacienteId === Number(id) ? turno : null;
   const servicio = deCita?.servicioId ? (await serviciosConSalas()).find((x) => x.id === deCita.servicioId) : undefined;
   const plantillaId = (typeof sp.plantilla === "string" ? Number(sp.plantilla) || undefined : undefined) ?? servicio?.plantillaConsentimientoId ?? undefined;
+  // Desde la cámara (?tipo=imagenes) se abre directo el texto de fotos.
+  const deTipo = !plantillaId && typeof sp.tipo === "string" ? (await listPlantillas({ soloActivas: true })).filter((t) => t.tipo === sp.tipo) : [];
+  const elegidaId = plantillaId ?? (deTipo.length === 1 ? deTipo[0].id : undefined);
   const [data, plantilla, plantillas, clinica] = await Promise.all([
     getPaciente(Number(id)),
-    plantillaId ? getPlantilla(plantillaId) : null,
-    plantillaId ? [] : listPlantillas({ soloActivas: true }),
+    elegidaId ? getPlantilla(elegidaId) : null,
+    elegidaId ? [] : listPlantillas({ soloActivas: true }),
     getNombreClinica(),
   ]);
   if (!data) notFound();

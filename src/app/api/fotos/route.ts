@@ -2,7 +2,7 @@
  * Subida de fotos clínicas desde la cámara. Exige sesión con permiso "fotos", un consentimiento fotográfico
  * aceptado y una imagen JPEG válida. La imagen y su miniatura se guardan en base64 con una huella SHA-256.
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getSesion } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const foto = fd.get("foto");
   const mini = fd.get("miniatura");
 
-  if (!Number.isInteger(pacienteId) || pacienteId <= 0) return Response.json({ error: "Elige el cliente al que pertenece la foto." }, { status: 400 });
+  if (!Number.isInteger(pacienteId) || pacienteId <= 0) return Response.json({ error: "Elige el paciente al que pertenece la foto." }, { status: 400 });
   if (!["antes", "despues", "otra"].includes(tipo)) return Response.json({ error: "Indica si la foto es de antes, después u otra." }, { status: 400 });
   if (!(foto instanceof File) || !(mini instanceof File)) return Response.json({ error: "Falta la foto." }, { status: 400 });
   if (foto.size > MAX_FOTO_BYTES || mini.size > 300_000) return Response.json({ error: "La foto es demasiado pesada." }, { status: 413 });
@@ -42,12 +42,16 @@ export async function POST(req: Request) {
     db.select({ id: schema.pacientes.id }).from(schema.pacientes).where(eq(schema.pacientes.id, pacienteId)),
     consentimientoFotos(pacienteId),
   ]);
-  if (!p) return Response.json({ error: "Cliente no encontrado." }, { status: 404 });
+  if (!p) return Response.json({ error: "Paciente no encontrado." }, { status: 404 });
   if (!consentimiento) {
-    return Response.json({ error: "Este cliente no tiene firmado el consentimiento fotográfico. Fírmalo primero desde su ficha.", sinConsentimiento: true }, { status: 409 });
+    return Response.json({ error: "Este paciente no tiene firmado el consentimiento fotográfico. Fírmalo primero desde su ficha.", sinConsentimiento: true }, { status: 409 });
   }
 
   const datos = bufFoto.toString("base64");
+  // Si la red se cortó después de guardar, el reintento trae la misma imagen: no se duplica.
+  const f = schema.fotosPaciente;
+  const [repetida] = await db.select({ id: f.id }).from(f).where(and(eq(f.pacienteId, pacienteId), eq(f.bytes, bufFoto.length), eq(f.datos, datos), eq(f.tipo, tipo)));
+  if (repetida) return Response.json({ ok: true, id: repetida.id });
   const fecha = new Date();
   const [nueva] = await db
     .insert(schema.fotosPaciente)

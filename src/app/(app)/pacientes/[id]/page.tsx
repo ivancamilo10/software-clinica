@@ -363,7 +363,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
               {fotos.length === 0 && <Empty>Sin fotos.</Empty>}
               {fotos.length > 0 && (
                 <div className="grid grid-cols-2 gap-2">
-                  {fotos.map((f) => (
+                  {fotos.slice(0, 6).map((f) => (
                     <a key={f.id} href={`/api/fotos/${f.id}`} target="_blank" rel="noreferrer" className="group relative block overflow-hidden rounded-lg bg-well">
                       {/* eslint-disable-next-line @next/next/no-img-element -- miniatura protegida por sesión */}
                       <img src={`/api/fotos/${f.id}?m=1`} alt={`${nombreTipoFoto(f.tipo)} · ${f.zona ?? "foto"}`} loading="lazy" className="aspect-[4/3] w-full object-cover transition group-hover:scale-105" />
@@ -376,7 +376,12 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
                   ))}
                 </div>
               )}
-              <Link href={permisoFotos ? `/fotos?paciente=${p.id}` : `/pacientes/${p.id}/consentimiento`} className="btn-ghost w-full justify-center text-xs">
+              {fotos.length > 0 && (
+                <Link href={`/pacientes/${p.id}/fotos`} className="btn-ghost w-full text-xs">
+                  Comparar antes y después
+                </Link>
+              )}
+              <Link href={permisoFotos ? `/fotos?paciente=${p.id}` : `/pacientes/${p.id}/consentimiento?tipo=imagenes`} className="btn-ghost w-full justify-center text-xs">
                 {permisoFotos ? "Tomar foto" : "Firmar consentimiento fotográfico"}
               </Link>
             </div>

@@ -83,6 +83,18 @@ h2,
     background-position: 200% 0;
   }
 }
+@keyframes destello {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.destello {
+  animation: destello 0.35s ease-out forwards;
+}
+
 @keyframes aparecer {
   from {
     opacity: 0;
@@ -167,6 +179,12 @@ h2,
     background: var(--color-brand-600);
   }
 
+  .ficha-foto {
+    @apply inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-well px-4 text-[15px] font-semibold text-ink transition-colors hover:bg-brand-50;
+  }
+  .ficha-foto[aria-pressed="true"] {
+    @apply bg-brand text-white;
+  }
   .btn-ghost {
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-4 text-[15px] font-semibold text-ink transition-colors
       hover:text-brand;

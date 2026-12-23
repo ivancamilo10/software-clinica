@@ -31,6 +31,11 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
           <ArrowLeft size={15} /> Volver a la ficha
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          {c.tipo === "imagenes" && c.decision === "acepta" && puede(u.rol, "fotos") && (
+            <Link href={`/fotos?paciente=${c.pacienteId}`} className="btn-primary">
+              Tomar las fotos
+            </Link>
+          )}
           {pdfId && (
             <a href={`/documentos/${pdfId}?descargar`} className="btn-ghost">
               Descargar PDF

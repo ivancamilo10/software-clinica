@@ -2,87 +2,242 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, Search, Send, X } from "@/components/iconos";
+import { AlertTriangle, Camera, CheckCircle2, ImagePlus, LoaderCircle, RefreshCw, Search, X } from "@/components/iconos";
+import { ComparadorFotos } from "@/components/comparador-fotos";
 import { buscarPacientes, type PacienteEncontrado } from "@/lib/buscar-actions";
+import { datosFotos, type DatosFotos } from "@/lib/fotos-actions";
+import { claveZona, ZONAS_FOTO, type FotoClinica } from "@/lib/zonas-foto";
 
 type Tipo = "antes" | "despues" | "otra";
-type Captura = { foto: Blob; miniatura: Blob; url: string };
+type Toma = {
+  clave: string;
+  paciente: PacienteEncontrado;
+  tipo: Tipo;
+  zona: string;
+  nota: string;
+  foto: Blob;
+  miniatura: Blob;
+  url: string;
+  estado: "espera" | "subiendo" | "lista" | "error";
+  error?: string;
+  sinRed?: boolean;
+  id?: number;
+};
 
 const TIPOS: { v: Tipo; l: string }[] = [
   { v: "antes", l: "Antes" },
   { v: "despues", l: "Después" },
   { v: "otra", l: "Otra" },
 ];
+const nombreTipo = (t: Tipo) => TIPOS.find((x) => x.v === t)!.l;
 
-/** Reduce la imagen (lado mayor 1600 px) y arma una miniatura de 360 px, ambas JPEG. */
-async function prepararImagen(origen: CanvasImageSource, ancho: number, alto: number): Promise<Captura> {
+/** Las fotos clínicas no se borran: este margen permite descartar una movida antes de que entre a la ficha. */
+const MARGEN_DESHACER = 4_000;
+
+/** Reduce la imagen (lado mayor 1600 px) y arma una miniatura de 360 px, ambas JPEG. Con `proporcion` recorta al centro, como se ve en pantalla. */
+async function prepararImagen(origen: CanvasImageSource, ancho: number, alto: number, proporcion?: number) {
+  let w = ancho;
+  let h = alto;
+  if (proporcion) {
+    if (ancho / alto > proporcion) w = alto * proporcion;
+    else h = ancho / proporcion;
+  }
   const hacer = (maxLado: number, calidad: number) =>
     new Promise<Blob>((ok, fallo) => {
-      const k = Math.min(1, maxLado / Math.max(ancho, alto));
+      const k = Math.min(1, maxLado / Math.max(w, h));
       const c = document.createElement("canvas");
-      c.width = Math.round(ancho * k);
-      c.height = Math.round(alto * k);
-      c.getContext("2d")!.drawImage(origen, 0, 0, c.width, c.height);
+      c.width = Math.round(w * k);
+      c.height = Math.round(h * k);
+      c.getContext("2d")!.drawImage(origen, (ancho - w) / 2, (alto - h) / 2, w, h, 0, 0, c.width, c.height);
       c.toBlob((b) => (b ? ok(b) : fallo(new Error("No se pudo procesar la imagen."))), "image/jpeg", calidad);
     });
   const [foto, miniatura] = await Promise.all([hacer(1600, 0.85), hacer(360, 0.7)]);
   return { foto, miniatura, url: URL.createObjectURL(foto) };
 }
 
-export function CamaraFotos({ inicial }: { inicial: PacienteEncontrado | null }) {
+/** La última foto «antes» de esa zona: sirve de guía para repetir el encuadre. */
+const fotoGuia = (fotos: FotoClinica[], zona: string) => fotos.find((f) => f.tipo === "antes" && claveZona(f.zona) === claveZona(zona)) ?? null;
+
+export function CamaraFotos({ inicial, datosIniciales, deHoy }: { inicial: PacienteEncontrado | null; datosIniciales: DatosFotos | null; deHoy: (PacienteEncontrado & { hora: string })[] }) {
   const video = useRef<HTMLVideoElement>(null);
+  const visor = useRef<HTMLDivElement>(null);
   const flujo = useRef<MediaStream | null>(null);
-  const archivo = useRef<HTMLInputElement>(null);
+  const galeria = useRef<HTMLInputElement>(null);
+  const camaraNativa = useRef<HTMLInputElement>(null);
   const [camara, setCamara] = useState<"apagada" | "encendiendo" | "lista" | "error">("apagada");
   const [frontal, setFrontal] = useState(false);
-  const [captura, setCaptura] = useState<Captura | null>(null);
+  const [disparos, setDisparos] = useState(0);
 
-  const [cliente, setCliente] = useState<PacienteEncontrado | null>(inicial);
+  const [paciente, setPaciente] = useState<PacienteEncontrado | null>(inicial);
+  const [datos, setDatos] = useState<DatosFotos | null>(datosIniciales);
   const [texto, setTexto] = useState("");
   const [opciones, setOpciones] = useState<PacienteEncontrado[]>([]);
-  const [tipo, setTipo] = useState<Tipo>("antes");
   const [zona, setZona] = useState("");
+  const [otraZona, setOtraZona] = useState(false);
+  const [tipo, setTipo] = useState<Tipo>("antes");
   const [nota, setNota] = useState("");
+  const [conGuia, setConGuia] = useState(true);
+  const [aviso, setAviso] = useState<string | null>(null);
 
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<{ texto: string; sinConsentimiento?: boolean } | null>(null);
-  const [enviadas, setEnviadas] = useState<{ n: number; cliente: string } | null>(null);
+  const [tomas, setTomas] = useState<Toma[]>([]);
+  const enEspera = useRef(new Map<string, { toma: Toma; reloj: ReturnType<typeof setTimeout> }>());
+  const pacienteActual = useRef(inicial?.id ?? 0);
 
-  const apagar = useCallback(() => {
-    flujo.current?.getTracks().forEach((t) => t.stop());
-    flujo.current = null;
-    setCamara("apagada");
-  }, []);
+  /* ───────────── Subida ───────────── */
 
-  const encender = useCallback(
-    async (usarFrontal: boolean) => {
-      flujo.current?.getTracks().forEach((t) => t.stop());
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setCamara("error");
-        return;
-      }
-      setCamara("encendiendo");
+  const cambiar = useCallback((clave: string, c: Partial<Toma>) => setTomas((ts) => ts.map((t) => (t.clave === clave ? { ...t, ...c } : t))), []);
+
+  const subir = useCallback(
+    async (t: Toma) => {
+      const espera = enEspera.current.get(t.clave);
+      if (espera) clearTimeout(espera.reloj);
+      enEspera.current.delete(t.clave);
+      cambiar(t.clave, { estado: "subiendo", error: undefined, sinRed: false });
+      const fd = new FormData();
+      fd.set("pacienteId", String(t.paciente.id));
+      fd.set("tipo", t.tipo);
+      fd.set("zona", t.zona);
+      fd.set("nota", t.nota);
+      fd.set("foto", t.foto, "foto.jpg");
+      fd.set("miniatura", t.miniatura, "mini.jpg");
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: usarFrontal ? "user" : { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
-        flujo.current = s;
-        if (video.current) {
-          video.current.srcObject = s;
-          await video.current.play().catch(() => {});
-        }
-        setCamara("lista");
+        const r = await fetch("/api/fotos", { method: "POST", body: fd });
+        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; id?: number; error?: string };
+        cambiar(t.clave, r.ok && j.ok ? { estado: "lista", id: j.id } : { estado: "error", error: j.error ?? "No se pudo subir la foto." });
       } catch {
-        setCamara("error");
+        cambiar(t.clave, { estado: "error", sinRed: true, error: "Sin internet. Sube sola cuando vuelva la conexión." });
       }
     },
-    [],
+    [cambiar],
   );
 
-  useEffect(() => () => flujo.current?.getTracks().forEach((t) => t.stop()), []);
+  const agregar = (imagen: { foto: Blob; miniatura: Blob; url: string }) => {
+    if (!paciente) return;
+    const toma: Toma = { clave: crypto.randomUUID(), paciente, tipo, zona: zona.trim(), nota: nota.trim(), estado: "espera", ...imagen };
+    enEspera.current.set(toma.clave, { toma, reloj: setTimeout(() => void subir(toma), MARGEN_DESHACER) });
+    setTomas((ts) => [toma, ...ts]);
+    setNota("");
+    setAviso(null);
+  };
 
-  // Búsqueda de cliente mientras se escribe
+  const deshacer = (t: Toma) => {
+    const espera = enEspera.current.get(t.clave);
+    if (!espera) return; // ya salió
+    clearTimeout(espera.reloj);
+    enEspera.current.delete(t.clave);
+    URL.revokeObjectURL(t.url);
+    setTomas((ts) => ts.filter((x) => x.clave !== t.clave));
+  };
+
+  // Al salir de la pantalla no se pierde nada: lo que esperaba sube de una vez.
+  useEffect(() => {
+    const pendientes = enEspera.current;
+    return () => {
+      for (const { toma } of [...pendientes.values()]) void subir(toma);
+      flujo.current?.getTracks().forEach((p) => p.stop());
+    };
+  }, [subir]);
+
+  // Cerrar la pestaña sí las perdería: se avisa. Y al volver internet se reintenta solo.
+  useEffect(() => {
+    const sinSubir = tomas.filter((t) => t.estado !== "lista");
+    if (!sinSubir.length) return;
+    const antesDeCerrar = (e: BeforeUnloadEvent) => e.preventDefault();
+    const conRed = () => sinSubir.filter((t) => t.sinRed).forEach((t) => void subir(t));
+    window.addEventListener("beforeunload", antesDeCerrar);
+    window.addEventListener("online", conRed);
+    return () => {
+      window.removeEventListener("beforeunload", antesDeCerrar);
+      window.removeEventListener("online", conRed);
+    };
+  }, [tomas, subir]);
+
+  /* ───────────── Cámara ───────────── */
+
+  const encender = async (usarFrontal: boolean) => {
+    flujo.current?.getTracks().forEach((t) => t.stop());
+    if (!navigator.mediaDevices?.getUserMedia) return setCamara("error");
+    setCamara("encendiendo");
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: usarFrontal ? "user" : { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      flujo.current = s;
+      if (video.current) {
+        video.current.srcObject = s;
+        await video.current.play().catch(() => {});
+      }
+      setCamara("lista");
+    } catch {
+      setCamara("error");
+    }
+  };
+
+  const tomar = async () => {
+    const v = video.current;
+    const caja = visor.current;
+    if (!v?.videoWidth || !caja) return;
+    setDisparos((n) => n + 1);
+    navigator.vibrate?.(40);
+    agregar(await prepararImagen(v, v.videoWidth, v.videoHeight, caja.clientWidth / caja.clientHeight));
+  };
+
+  const desdeArchivos = async (lista: FileList | null, entrada: HTMLInputElement) => {
+    let malas = 0;
+    for (const f of [...(lista ?? [])]) {
+      try {
+        const bmp = await createImageBitmap(f);
+        agregar(await prepararImagen(bmp, bmp.width, bmp.height));
+      } catch {
+        malas++;
+      }
+    }
+    entrada.value = "";
+    if (malas) setAviso("No se pudo leer una imagen. Usa fotos JPG o PNG.");
+  };
+
+  /* ───────────── Paciente y zona ───────────── */
+
+  const suyas = tomas.filter((t) => t.paciente.id === paciente?.id);
+  // Las que ya tenía más las guardadas ahora: así también sirven de guía si el «después» es el mismo día.
+  const fotos: FotoClinica[] = [...suyas.flatMap((t) => (t.id ? [{ id: t.id, tipo: t.tipo, zona: t.zona, fecha: "hoy" }] : [])), ...(datos?.fotos ?? [])];
+
+  const elegirZona = (z: string) => {
+    setZona(z);
+    // Si ya hay un «antes» de esa zona, lo que sigue es el «después».
+    setTipo(z && fotoGuia(fotos, z) ? "despues" : "antes");
+    if (z && camara === "apagada") void encender(frontal);
+  };
+
+  const elegirPaciente = async (p: PacienteEncontrado) => {
+    pacienteActual.current = p.id;
+    setPaciente(p);
+    setDatos(null);
+    setOpciones([]);
+    setTexto("");
+    setZona("");
+    setOtraZona(false);
+    setAviso(null);
+    try {
+      const d = await datosFotos(p.id);
+      if (pacienteActual.current === p.id) setDatos(d);
+    } catch {
+      if (pacienteActual.current !== p.id) return;
+      setPaciente(null);
+      setAviso("No se pudo abrir la ficha. Revisa tu internet y vuelve a elegir al paciente.");
+    }
+  };
+
+  const soltarPaciente = () => {
+    pacienteActual.current = 0;
+    flujo.current?.getTracks().forEach((t) => t.stop());
+    setCamara("apagada");
+    setPaciente(null);
+    setDatos(null);
+    setZona("");
+  };
+
   useEffect(() => {
     const q = texto.trim();
-    if (cliente || q.length < 2) return;
+    if (q.length < 2) return;
     let vigente = true;
     const t = setTimeout(async () => {
       const r = await buscarPacientes(q);
@@ -92,227 +247,265 @@ export function CamaraFotos({ inicial }: { inicial: PacienteEncontrado | null })
       vigente = false;
       clearTimeout(t);
     };
-  }, [texto, cliente]);
+  }, [texto]);
 
-  const tomar = async () => {
-    const v = video.current;
-    if (!v || !v.videoWidth) return;
-    setError(null);
-    setCaptura(await prepararImagen(v, v.videoWidth, v.videoHeight));
-    apagar();
-  };
+  const deOtros = tomas.filter((t) => t.paciente.id !== paciente?.id && t.estado !== "lista");
+  const zonasUsadas = [...new Map([...fotos, ...suyas].filter((f) => f.zona).map((f) => [claveZona(f.zona), f.zona!])).values()];
+  const zonas = [...zonasUsadas, ...ZONAS_FOTO.filter((z) => !zonasUsadas.some((u) => claveZona(u) === claveZona(z)))];
+  const guia = tipo === "despues" && zona ? fotoGuia(fotos, zona) : null;
+  const listo = !!paciente && !!datos?.autorizado && !!zona.trim();
+  const recien = suyas.find((t) => t.tipo === "despues" && fotoGuia(fotos, t.zona));
+  const guiaReciente = recien && fotoGuia(fotos, recien.zona);
 
-  const desdeArchivo = async (f: File | undefined) => {
-    if (!f) return;
-    setError(null);
-    try {
-      const bmp = await createImageBitmap(f);
-      setCaptura(await prepararImagen(bmp, bmp.width, bmp.height));
-      apagar();
-    } catch {
-      setError({ texto: "No se pudo leer esa imagen. Usa una foto JPG o PNG." });
-    }
-  };
+  /* ───────────── Paso 1: el paciente ───────────── */
 
-  const repetir = () => {
-    if (captura) URL.revokeObjectURL(captura.url);
-    setCaptura(null);
-    setError(null);
-    void encender(frontal);
-  };
-
-  const enviar = async () => {
-    if (!captura || !cliente) return;
-    setEnviando(true);
-    setError(null);
-    try {
-      const fd = new FormData();
-      fd.set("pacienteId", String(cliente.id));
-      fd.set("tipo", tipo);
-      fd.set("zona", zona);
-      fd.set("nota", nota);
-      fd.set("foto", captura.foto, "foto.jpg");
-      fd.set("miniatura", captura.miniatura, "mini.jpg");
-      const r = await fetch("/api/fotos", { method: "POST", body: fd });
-      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; sinConsentimiento?: boolean };
-      if (!r.ok || !j.ok) {
-        setError({ texto: j.error ?? "No se pudo subir la foto.", sinConsentimiento: j.sinConsentimiento });
-        return;
-      }
-      URL.revokeObjectURL(captura.url);
-      setCaptura(null);
-      setEnviadas((e) => ({ n: (e?.cliente === cliente.nombre ? e.n : 0) + 1, cliente: cliente.nombre }));
-      setNota("");
-      // Después de una foto "antes" lo habitual es seguir con otra del mismo cliente; se deja todo listo.
-      void encender(frontal);
-    } catch {
-      setError({ texto: "Sin conexión. Revisa tu internet e intenta de nuevo." });
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  return (
-    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-      {/* Cámara */}
-      <section className="space-y-3">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-ink shadow-[var(--shadow-float)]">
-          {captura ? (
-            // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob)
-            <img src={captura.url} alt="Foto tomada" className="size-full object-contain" />
-          ) : (
-            <video ref={video} playsInline muted className={`size-full object-cover ${frontal ? "-scale-x-100" : ""} ${camara === "lista" ? "" : "invisible"}`} />
-          )}
-          {!captura && camara !== "lista" && (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center text-white/90">
-              {camara === "encendiendo" ? (
-                <LoaderCircle className="animate-spin" size={32} />
-              ) : camara === "error" ? (
-                <p className="max-w-xs text-sm">No se pudo abrir la cámara. Permite el acceso en el navegador, o elige una foto de tu galería.</p>
-              ) : (
-                <button type="button" onClick={() => void encender(frontal)} className="btn-primary h-14 px-8">
-                  <Camera size={22} /> Abrir cámara
-                </button>
-              )}
-            </div>
-          )}
-          {camara === "lista" && !captura && (
-            <button
-              type="button"
-              onClick={() => {
-                setFrontal((f) => !f);
-                void encender(!frontal);
-              }}
-              aria-label="Cambiar de cámara"
-              className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-black/50 text-white backdrop-blur"
-            >
-              <RefreshCw size={18} />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {captura ? (
-            <button type="button" onClick={repetir} className="btn-ghost">
-              <RotateCcw size={18} /> Repetir foto
-            </button>
-          ) : (
-            <button type="button" onClick={tomar} disabled={camara !== "lista"} className="btn-primary h-14 flex-1 justify-center text-base disabled:opacity-50">
-              <Camera size={22} /> Tomar foto
-            </button>
-          )}
-          <button type="button" onClick={() => archivo.current?.click()} className="btn-ghost">
-            <ImagePlus size={18} /> Elegir de la galería
-          </button>
-          <input ref={archivo} type="file" accept="image/*" className="hidden" onChange={(e) => void desdeArchivo(e.target.files?.[0])} />
-        </div>
-      </section>
-
-      {/* Datos y envío */}
-      <section className="space-y-5">
-        <div className="card space-y-3 p-5">
-          <h2 className="section-title">1. ¿De qué cliente es?</h2>
-          {cliente ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-3">
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{cliente.nombre}</span>
-                <span className="block text-xs text-muted">
-                  {cliente.tipoDocumento} {cliente.documento}
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setCliente(null);
-                  setTexto("");
-                  setOpciones([]);
-                }}
-                aria-label="Cambiar de cliente"
-                className="grid size-9 place-items-center rounded-lg text-muted hover:bg-white hover:text-brand"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          ) : (
-            <div className="relative">
-              <label className="relative block">
-                <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-faint" />
-                <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o cédula del cliente…" autoComplete="off" className="input pl-11" aria-label="Buscar cliente" />
-              </label>
-              {texto.trim().length >= 2 && (
-                <ul className="flotante absolute inset-x-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto p-1.5" role="listbox">
-                  {opciones.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        onClick={() => {
-                          setCliente(p);
-                          setOpciones([]);
-                        }}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-brand-50"
-                      >
-                        <span className="truncate font-semibold">{p.nombre}</span>
-                        <span className="shrink-0 text-xs text-muted">
-                          {p.tipoDocumento} {p.documento}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                  {opciones.length === 0 && <li className="px-3 py-2 text-sm text-muted">Ningún cliente coincide.</li>}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="card space-y-3 p-5">
-          <h2 className="section-title">2. ¿Antes o después?</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {TIPOS.map((t) => (
-              <button
-                key={t.v}
-                type="button"
-                onClick={() => setTipo(t.v)}
-                aria-pressed={tipo === t.v}
-                className={`h-12 rounded-xl text-[15px] font-semibold transition ${tipo === t.v ? "bg-brand text-white " : "bg-well text-ink/70 hover:bg-brand-50 hover:text-brand"}`}
-              >
-                {t.l}
-              </button>
-            ))}
-          </div>
-          <label className="flex flex-col gap-1.5">
-            <span className="label">Zona o tratamiento</span>
-            <input value={zona} onChange={(e) => setZona(e.target.value)} maxLength={120} placeholder="Ej. Rostro · bioestimulación" className="input" />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="label">Nota (opcional)</span>
-            <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={1000} className="input" />
-          </label>
-        </div>
-
-        {error && (
-          <div role="alert" className="space-y-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-danger">
-            <p>{error.texto}</p>
-            {error.sinConsentimiento && cliente && (
-              <Link href={`/pacientes/${cliente.id}/consentimiento`} className="inline-block font-semibold underline">
-                Firmar el consentimiento fotográfico
-              </Link>
-            )}
-          </div>
-        )}
-        {enviadas && !error && (
-          <p role="status" className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-            <CheckCircle2 size={18} /> {enviadas.n === 1 ? "1 foto subida" : `${enviadas.n} fotos subidas`} a la ficha de {enviadas.cliente}.
+  if (!paciente) {
+    return (
+      <div className="max-w-3xl space-y-6">
+        {aviso && (
+          <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-danger">
+            {aviso}
           </p>
         )}
+        <Tira tomas={deOtros} conPaciente onDeshacer={deshacer} onReintentar={subir} />
+        <section className="card space-y-4 p-5">
+          <h2 className="section-title">¿A quién le vas a tomar la foto?</h2>
+          <label className="relative block">
+            <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-faint" />
+            <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o cédula" autoComplete="off" className="input h-13 pl-11 text-base" aria-label="Buscar paciente" />
+          </label>
+          {texto.trim().length >= 2 ? (
+            <Personas lista={opciones} vacio="Ningún paciente coincide." onElegir={elegirPaciente} />
+          ) : (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted">Con cita hoy</h3>
+              <Personas lista={deHoy} vacio="Hoy no hay citas en esta sede. Busca al paciente por su nombre." onElegir={elegirPaciente} />
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
 
-        <button type="button" onClick={enviar} disabled={!captura || !cliente || enviando} className="btn-primary h-14 w-full justify-center text-base">
-          {enviando ? <LoaderCircle size={20} className="animate-spin" /> : <Send size={20} />}
-          {!captura ? "Primero toma la foto" : !cliente ? "Elige el cliente" : "Enviar a la ficha del cliente"}
-        </button>
-      </section>
+  /* ───────────── Pasos 2 y 3: zona y fotos ───────────── */
+
+  return (
+    <div className="space-y-5">
+      <div className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <p className="min-w-0">
+          <span className="block truncate text-lg font-bold">{paciente.nombre}</span>
+          <span className="block text-sm text-muted">
+            {paciente.tipoDocumento} {paciente.documento}
+          </span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {!!(datos?.fotos.length || suyas.length) && (
+            <Link href={`/pacientes/${paciente.id}/fotos`} className="btn-ghost">
+              Ver sus fotos
+            </Link>
+          )}
+          <button type="button" onClick={soltarPaciente} className="btn-ghost">
+            <X size={16} /> Otro paciente
+          </button>
+        </div>
+      </div>
+      <Tira tomas={deOtros} conPaciente onDeshacer={deshacer} onReintentar={subir} />
+
+      {!datos ? (
+        <p className="flex items-center gap-2 text-muted">
+          <LoaderCircle size={18} className="animate-spin" /> Abriendo su ficha…
+        </p>
+      ) : !datos.autorizado ? (
+        <section className="card max-w-2xl space-y-3 p-6">
+          <h2 className="section-title">Falta que autorice las fotos</h2>
+          <p>{paciente.nombre} no tiene firmado el consentimiento fotográfico. Se firma aquí mismo, con el dedo, y vuelves a la cámara.</p>
+          <Link href={`/pacientes/${paciente.id}/consentimiento?tipo=imagenes`} className="btn-primary">
+            Firmar el consentimiento fotográfico
+          </Link>
+        </section>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+          <section className="space-y-5">
+            <div className="card space-y-3 p-5">
+              <h2 className="section-title">¿Qué zona?</h2>
+              <div className="flex flex-wrap gap-2">
+                {zonas.map((z) => (
+                  <button key={z} type="button" aria-pressed={!otraZona && claveZona(zona) === claveZona(z)} onClick={() => { setOtraZona(false); elegirZona(z); }} className="ficha-foto">
+                    {z}
+                  </button>
+                ))}
+                <button type="button" aria-pressed={otraZona} onClick={() => { setOtraZona(true); elegirZona(""); }} className="ficha-foto">
+                  Otra zona
+                </button>
+              </div>
+              {otraZona && (
+                <input autoFocus value={zona} onChange={(e) => setZona(e.target.value)} onBlur={() => zona.trim() && elegirZona(zona)} maxLength={120} placeholder="Ej. Cicatriz en el brazo derecho" className="input" aria-label="Escribe la zona" />
+              )}
+            </div>
+            {zona && (
+              <div className="card space-y-3 p-5">
+                <h2 className="section-title">¿Antes o después?</h2>
+                <div className="grid grid-cols-3 gap-2">
+                  {TIPOS.map((t) => (
+                    <button key={t.v} type="button" onClick={() => setTipo(t.v)} aria-pressed={tipo === t.v} className="ficha-foto h-12 justify-center">
+                      {t.l}
+                    </button>
+                  ))}
+                </div>
+                {guia && (
+                  <label className="flex cursor-pointer items-center gap-3 text-sm">
+                    <input type="checkbox" checked={conGuia} onChange={(e) => setConGuia(e.target.checked)} className="size-5 accent-brand" />
+                    <span>Mostrar encima la foto de antes ({guia.fecha}), para repetir el mismo encuadre</span>
+                  </label>
+                )}
+                <details>
+                  <summary className="cursor-pointer text-sm font-semibold text-brand">Agregar una nota a la próxima foto</summary>
+                  <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={1000} className="input mt-2" aria-label="Nota" />
+                </details>
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <div ref={visor} className="relative aspect-[3/4] max-h-[70dvh] w-full overflow-hidden rounded-2xl bg-ink sm:aspect-[4/3]">
+              <video ref={video} playsInline muted className={`size-full object-cover ${frontal ? "-scale-x-100" : ""} ${camara === "lista" ? "" : "invisible"}`} />
+              {guia && conGuia && camara === "lista" && (
+                // eslint-disable-next-line @next/next/no-img-element -- foto protegida por sesión
+                <img src={`/api/fotos/${guia.id}`} alt="Guía: foto de antes" className={`pointer-events-none absolute inset-0 size-full object-cover opacity-35 ${frontal ? "-scale-x-100" : ""}`} />
+              )}
+              {disparos > 0 && <span key={disparos} aria-hidden className="destello pointer-events-none absolute inset-0 bg-white" />}
+              {camara !== "lista" && (
+                <div className="absolute inset-0 grid place-items-center p-6 text-center text-white/90">
+                  {!zona ? (
+                    <p className="max-w-xs text-lg font-semibold">Toca una zona y se abre la cámara</p>
+                  ) : camara === "encendiendo" ? (
+                    <LoaderCircle className="animate-spin" size={32} />
+                  ) : (
+                    <div className="max-w-xs space-y-4">
+                      {camara === "error" && <p className="text-sm">No se pudo abrir la cámara aquí. Permite el acceso en el navegador o usa la cámara del celular.</p>}
+                      <button type="button" onClick={() => void encender(frontal)} className="btn-primary">
+                        <Camera size={20} /> Abrir la cámara
+                      </button>
+                      {camara === "error" && (
+                        <button type="button" onClick={() => camaraNativa.current?.click()} className="btn-ghost">
+                          Usar la cámara del celular
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              {camara === "lista" && (
+                <button type="button" onClick={() => { setFrontal(!frontal); void encender(!frontal); }} aria-label="Cambiar de cámara" className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-black/50 text-white">
+                  <RefreshCw size={18} />
+                </button>
+              )}
+              {camara === "lista" && zona && (
+                <span className="absolute left-3 top-3 rounded-lg bg-black/55 px-3 py-1.5 text-sm font-semibold text-white">
+                  {zona}, {nombreTipo(tipo).toLowerCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => void tomar()} disabled={camara !== "lista" || !listo} className="btn-primary h-16 flex-1 text-lg disabled:opacity-50">
+                <Camera size={24} /> Tomar foto
+              </button>
+              <button type="button" onClick={() => galeria.current?.click()} disabled={!listo} className="btn-ghost h-16 disabled:opacity-50">
+                <ImagePlus size={18} /> Subir de la galería
+              </button>
+            </div>
+            <input ref={galeria} data-galeria type="file" accept="image/*" multiple disabled={!listo} className="hidden" onChange={(e) => void desdeArchivos(e.target.files, e.target)} />
+            <input ref={camaraNativa} type="file" accept="image/*" capture="environment" disabled={!listo} className="hidden" onChange={(e) => void desdeArchivos(e.target.files, e.target)} />
+            {aviso && (
+              <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-danger">
+                {aviso}
+              </p>
+            )}
+            <Tira tomas={suyas} onDeshacer={deshacer} onReintentar={subir} />
+            {suyas.length === 0 && <p className="text-sm text-muted">Cada foto se guarda sola en la ficha. Si sale movida, tienes unos segundos para deshacerla.</p>}
+          </section>
+
+          {recien && guiaReciente && (
+            <section className="card space-y-4 p-5 lg:col-span-2">
+              <div>
+                <h2 className="section-title">Así cambió: {recien.zona}</h2>
+                <p className="text-sm text-muted">Arrastra la línea para mostrárselo al paciente.</p>
+              </div>
+              <ComparadorFotos key={recien.clave} zona={recien.zona} antes={[{ src: `/api/fotos/${guiaReciente.id}`, etiqueta: guiaReciente.fecha }]} despues={[{ src: recien.url, etiqueta: "Ahora" }]} />
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Personas({ lista, vacio, onElegir }: { lista: (PacienteEncontrado & { hora?: string })[]; vacio: string; onElegir: (p: PacienteEncontrado) => void }) {
+  if (!lista.length) return <p className="text-sm text-muted">{vacio}</p>;
+  return (
+    <ul className="grid gap-2 sm:grid-cols-2">
+      {lista.map((p) => (
+        <li key={p.id}>
+          <button type="button" onClick={() => onElegir(p)} className="flex min-h-16 w-full items-center gap-3 rounded-xl bg-well px-4 py-2 text-left transition hover:bg-brand-50">
+            {p.hora && <span className="shrink-0 font-bold text-brand">{p.hora}</span>}
+            <span className="min-w-0">
+              <span className="block truncate font-semibold">{p.nombre}</span>
+              <span className="block text-xs text-muted">
+                {p.tipoDocumento} {p.documento}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Las fotos recién tomadas y si ya están en la ficha. */
+function Tira({ tomas, conPaciente = false, onDeshacer, onReintentar }: { tomas: Toma[]; conPaciente?: boolean; onDeshacer: (t: Toma) => void; onReintentar: (t: Toma) => void }) {
+  if (!tomas.length) return null;
+  const guardadas = tomas.filter((t) => t.estado === "lista").length;
+  return (
+    <div className="space-y-2">
+      <p role="status" className="text-sm font-semibold text-success">
+        {guardadas > 0 && (guardadas === 1 ? "1 foto guardada en la ficha" : `${guardadas} fotos guardadas en la ficha`)}
+      </p>
+      <ul className="flex gap-3 overflow-x-auto pb-2">
+        {tomas.map((t) => (
+          <li key={t.clave} className="card w-36 shrink-0 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local */}
+            <img src={t.url} alt={`${nombreTipo(t.tipo)}, ${t.zona}`} className="aspect-square w-full object-cover" />
+            <div className="space-y-1 p-2 text-xs">
+              <p className="truncate font-semibold">{conPaciente ? t.paciente.nombre : `${t.zona}, ${nombreTipo(t.tipo).toLowerCase()}`}</p>
+              {t.estado === "espera" && (
+                <button type="button" onClick={() => onDeshacer(t)} className="min-h-9 w-full rounded-lg bg-well font-semibold text-brand">
+                  Deshacer
+                </button>
+              )}
+              {t.estado === "subiendo" && (
+                <p className="flex min-h-9 items-center gap-1.5 text-muted">
+                  <LoaderCircle size={14} className="animate-spin" /> Guardando…
+                </p>
+              )}
+              {t.estado === "lista" && (
+                <p className="flex min-h-9 items-center gap-1.5 font-semibold text-success">
+                  <CheckCircle2 size={14} /> En la ficha
+                </p>
+              )}
+              {t.estado === "error" && (
+                <>
+                  <p className="flex gap-1 text-danger">
+                    <AlertTriangle size={14} className="shrink-0" /> {t.error}
+                  </p>
+                  <button type="button" onClick={() => onReintentar(t)} className="min-h-9 w-full rounded-lg bg-well font-semibold text-brand">
+                    Reintentar
+                  </button>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

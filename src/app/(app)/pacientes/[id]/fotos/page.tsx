@@ -1,0 +1,62 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { ArrowLeft, Camera } from "@/components/iconos";
+import { requerir } from "@/lib/auth";
+import { fmtFecha } from "@/lib/fechas";
+import { getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
+import { getPaciente } from "@/lib/queries";
+import { porZona } from "@/lib/zonas-foto";
+import { ComparadorFotos } from "@/components/comparador-fotos";
+import { Empty, PageHeader } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Antes y después" };
+
+export default async function FotosPacientePage({ params }: PageProps<"/pacientes/[id]/fotos">) {
+  await requerir("fotos");
+  const id = Number((await params).id);
+  const [data, fotos] = await Promise.all([getPaciente(id), getFotosPaciente(id)]);
+  if (!data) notFound();
+  const p = data.paciente;
+  return (
+    <div className="max-w-5xl space-y-6">
+      <Link href={`/pacientes/${id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+        <ArrowLeft size={15} /> Ficha
+      </Link>
+      <PageHeader
+        title="Antes y después"
+        subtitle={`${p.nombres} ${p.apellidos}`}
+        action={
+          <Link href={`/fotos?paciente=${id}`} className="btn-primary">
+            <Camera size={18} /> Tomar foto
+          </Link>
+        }
+      />
+      {!fotos.length && <Empty>Aún no tiene fotos.</Empty>}
+      {porZona(fotos).map((g) => {
+        const lados = (tipo: string) => g.fotos.filter((f) => f.tipo === tipo).map((f) => ({ src: `/api/fotos/${f.id}`, etiqueta: `${fmtFecha(f.fecha)}${f.nota ? `, ${f.nota.slice(0, 40)}` : ""}` }));
+        const antes = lados("antes").reverse(); // la primera: muestra todo el cambio
+        const despues = lados("despues");
+        return (
+          <section key={g.zona} className="card space-y-4 p-5">
+            <h2 className="section-title">{g.zona}</h2>
+            {antes.length && despues.length ? <ComparadorFotos zona={g.zona} antes={antes} despues={despues} /> : <p className="text-sm text-muted">{antes.length ? "Cuando tomes la foto de después, aquí podrás compararlas." : "Falta una foto de antes para comparar."}</p>}
+            <ul className="flex gap-2 overflow-x-auto">
+              {g.fotos.map((f) => (
+                <li key={f.id} className="w-28 shrink-0">
+                  <a href={`/api/fotos/${f.id}`} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- miniatura protegida por sesión */}
+                    <img src={`/api/fotos/${f.id}?m=1`} alt={`${nombreTipoFoto(f.tipo)}, ${fmtFecha(f.fecha)}`} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                    <span className="mt-1 block text-xs text-muted">
+                      {nombreTipoFoto(f.tipo)}, {fmtFecha(f.fecha)}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

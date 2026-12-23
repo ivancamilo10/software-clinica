@@ -1,17 +1,19 @@
 import Link from "next/link";
 
-/** Interruptor Día / Semana de la agenda. */
-export function VistaToggle({ actual, dia, semana, profesional }: { actual: "dia" | "semana"; dia: string; semana: string; profesional?: number }) {
-  const p = profesional ? `&profesional=${profesional}` : "";
-  const cls = (on: boolean) => `rounded-full px-4 py-1.5 text-xs font-semibold transition ${on ? "bg-brand text-white shadow-[var(--shadow-brand)]" : "text-muted hover:text-ink"}`;
+/** Vistas de la agenda: día, semana y mes. Conserva los filtros elegidos (`qs`). */
+export function VistaToggle({ actual, fecha, qs = "" }: { actual: "dia" | "semana" | "mes"; fecha: string; qs?: string }) {
+  const vistas = [
+    { v: "dia", l: "Día", href: `/agenda?fecha=${fecha}${qs}` },
+    { v: "semana", l: "Semana", href: `/agenda/semana?semana=${fecha}${qs}` },
+    { v: "mes", l: "Mes", href: `/agenda/mes?mes=${fecha.slice(0, 7)}${qs}` },
+  ];
   return (
-    <div className="flex items-center rounded-full bg-card p-1 border border-white shadow-[var(--shadow-soft)]">
-      <Link href={`/agenda?fecha=${dia}${p}`} className={cls(actual === "dia")}>
-        Día
-      </Link>
-      <Link href={`/agenda/semana?semana=${semana}${p}`} className={cls(actual === "semana")}>
-        Semana
-      </Link>
-    </div>
+    <nav aria-label="Vista de la agenda" className="flex items-center rounded-lg bg-well p-1">
+      {vistas.map((x) => (
+        <Link key={x.v} href={x.href} aria-current={x.v === actual ? "page" : undefined} className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors ${x.v === actual ? "bg-card text-brand shadow-[var(--shadow-soft)]" : "text-muted hover:text-ink"}`}>
+          {x.l}
+        </Link>
+      ))}
+    </nav>
   );
 }

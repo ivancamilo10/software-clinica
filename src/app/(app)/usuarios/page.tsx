@@ -20,6 +20,7 @@ const ROL_CLS = {
   medico: "bg-brand-50 text-brand",
   recepcion: "bg-amber-50 text-amber-700",
   contador: "bg-emerald-50 text-emerald-700",
+  auditor: "bg-well text-ink",
 } as const;
 
 export default async function UsuariosPage() {
@@ -56,7 +57,7 @@ export default async function UsuariosPage() {
                   <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-lg hover:bg-well [&::-webkit-details-marker]:hidden" title="Sedes">
                     <Building2 size={15} strokeWidth={1.6} />
                   </summary>
-                  <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl bg-card p-4 border border-white shadow-[var(--shadow-float)]">
+                  <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl bg-card p-4 shadow-[var(--shadow-float)]">
                     <ActionForm action={actualizarSedesUsuario} className="space-y-3">
                       <input type="hidden" name="id" value={u.id} />
                       <p className="label">Sedes donde trabaja</p>
@@ -71,7 +72,7 @@ export default async function UsuariosPage() {
                 <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-lg hover:bg-well [&::-webkit-details-marker]:hidden" title="Restablecer contraseña">
                   <KeyRound size={15} strokeWidth={1.6} />
                 </summary>
-                <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl bg-card p-4 border border-white shadow-[var(--shadow-float)]">
+                <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl bg-card p-4 shadow-[var(--shadow-float)]">
                   <ActionForm action={restablecerPassword} className="space-y-3">
                     <input type="hidden" name="id" value={u.id} />
                     <Field label="Nueva contraseña" hint="Se cerrarán sus sesiones abiertas.">
@@ -100,7 +101,7 @@ export default async function UsuariosPage() {
                       ))}
                     </select>
                   </Field>
-                  <Field label="Ficha de profesional" hint="Obligatoria si el rol es Médico.">
+                  <Field label="Ficha de profesional" hint="Obligatoria si el perfil es clínico; la ficha debe tener registro profesional.">
                     <select name="profesionalId" className="input" defaultValue={u.profesionalId ?? ""}>
                       <option value="">— Ninguna —</option>
                       {pros.map(({ p }) => (
@@ -143,15 +144,18 @@ export default async function UsuariosPage() {
             </thead>
             <tbody>
               {[
-                ["Sedes", "Todas", "Las asignadas", "Las asignadas", "Las asignadas"],
-                ["Panel", "✔", "✔", "✔", "✔"],
-                ["Agenda", "✔", "✔ (su agenda)", "✔", "—"],
-                ["Dar turnos", "✔", "—", "✔", "—"],
-                ["Datos del paciente", "✔", "✔", "✔", "—"],
-                ["Historia clínica (leer)", "✔", "✔", "—", "—"],
-                ["Escribir consultas", "—", "✔ firmadas con su nombre", "—", "—"],
-                ["Caja", "✔", "—", "✔", "✔"],
-                ["Profesionales, usuarios, sedes", "✔", "—", "—", "—"],
+                ["Sedes", "Todas", "Las asignadas", "Las asignadas", "Las asignadas", "Todas"],
+                ["Agenda", "✔", "✔ (su agenda)", "✔", "—", "Ver"],
+                ["Dar y mover citas", "✔", "—", "✔", "—", "—"],
+                ["Datos del paciente", "✔", "✔", "✔", "—", "Ver"],
+                ["Historia clínica (leer)", "Por emergencia", "✔ sus pacientes", "—", "—", "Por emergencia"],
+                ["Escribir y firmar consultas", "—", "✔ con su registro", "—", "—", "—"],
+                ["Consentimientos", "✔", "✔", "✔", "—", "Ver"],
+                ["Chat de WhatsApp", "✔", "—", "✔", "—", "—"],
+                ["Caja", "✔", "—", "✔", "✔", "—"],
+                ["Factura electrónica", "✔", "—", "✔", "✔", "Ver"],
+                ["Calidad, consumo y auditoría", "✔", "—", "—", "Consumo", "Ver"],
+                ["Usuarios y configuración", "✔", "—", "—", "—", "—"],
               ].map(([m, ...v]) => (
                 <tr key={m} className="border-t border-line/60">
                   <td className="py-2 font-medium">{m}</td>
@@ -184,10 +188,10 @@ export default async function UsuariosPage() {
               ))}
             </select>
           </Field>
-          <Field label="Sedes *" hint="No aplica al Administrador: ve todas.">
+          <Field label="Sedes *" hint="No aplica al administrador ni al auditor: ven todas.">
             <SedesCheckboxes sedes={sedes} marcadas={sedes.length === 1 ? [sedes[0].id] : []} />
           </Field>
-          <Field label="Ficha de profesional" hint="Obligatoria si el rol es Médico.">
+          <Field label="Ficha de profesional" hint="Obligatoria si el perfil es clínico; la ficha debe tener registro profesional.">
             <select name="profesionalId" className="input" defaultValue="">
               <option value="">— Ninguna —</option>
               {pros.map(({ p }) => (

@@ -8,13 +8,13 @@ import type { ActionState } from "@/lib/action-state";
  * Botón "Editar" que despliega su formulario en un panel flotante.
  * Al guardar con éxito, el ActionForm de adentro cierra el panel solo.
  */
-export function Editar({ children, titulo, ancho = "w-80" }: { children: React.ReactNode; titulo: string; ancho?: string }) {
+export function Editar({ children, titulo, ancho = "w-80", etiqueta = "Editar" }: { children: React.ReactNode; titulo: string; ancho?: string; etiqueta?: string }) {
   return (
     <details className="relative">
       <summary className="btn-accion list-none [&::-webkit-details-marker]:hidden" title={titulo}>
-        <Pencil size={13} strokeWidth={1.8} /> Editar
+        <Pencil size={13} strokeWidth={1.8} /> {etiqueta}
       </summary>
-      <div className={`absolute right-0 z-30 mt-2 ${ancho} max-w-[calc(100vw-2rem)] rounded-xl border border-white bg-card p-4 text-left shadow-[var(--shadow-float)]`}>
+      <div className={`absolute right-0 z-30 mt-2 ${ancho} max-w-[calc(100vw-2rem)] rounded-xl bg-card p-4 text-left shadow-[var(--shadow-float)]`}>
         <p className="mb-3 text-sm font-semibold">{titulo}</p>
         {children}
       </div>

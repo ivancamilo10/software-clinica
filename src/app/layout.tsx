@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Commissioner } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const commissioner = Commissioner({
+  variable: "--font-commissioner",
   subsets: ["latin"],
+  axes: ["FLAR", "VOLM"],
 });
 
 export const metadata: Metadata = {
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${inter.variable} h-full antialiased`}>
+    <html lang="es" className={`${commissioner.variable} h-full antialiased`}>
       <body className="min-h-full font-sans" suppressHydrationWarning>{children}</body>
     </html>
   );

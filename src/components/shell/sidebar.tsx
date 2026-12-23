@@ -3,26 +3,27 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag } from "@phosphor-icons/react";
+import { SquaresFour, CalendarCheck, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Gauge, Door, BookOpen } from "@phosphor-icons/react";
 import { puede, type Rol } from "@/lib/permisos";
 
-/** Menú agrupado por área de trabajo, con el nombre siempre visible junto al icono. */
+/** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
 const grupos = [
   {
-    titulo: "Atención",
+    titulo: "Hoy",
     items: [
-      { href: "/", label: "Panel", icon: SquaresFour, permiso: "panel" },
-      { href: "/tareas", label: "Tareas", icon: ListChecks, permiso: "tareas" },
+      { href: "/", label: "Mi día", icon: SquaresFour, permiso: "panel" },
       { href: "/agenda", label: "Agenda", icon: CalendarCheck, permiso: "agenda" },
       { href: "/chat", label: "Chat de WhatsApp", icon: ChatsCircle, permiso: "chat" },
+      { href: "/tareas", label: "Tareas", icon: ListChecks, permiso: "tareas" },
+      { href: "/guia", label: "Guía", icon: BookOpen, permiso: "guia" },
     ],
   },
   {
     titulo: "Pacientes",
     items: [
       { href: "/pacientes", label: "Pacientes", icon: UserFocus, permiso: "pacientes" },
-      { href: "/fotos", label: "Fotos", icon: Camera, permiso: "fotos" },
       { href: "/historias", label: "Historias clínicas", icon: ClipboardText, permiso: "historia" },
+      { href: "/fotos", label: "Fotos", icon: Camera, permiso: "fotos" },
       { href: "/presupuestos", label: "Presupuestos", icon: FileText, permiso: "presupuestos" },
       { href: "/packs", label: "Paquetes", icon: Diamond, permiso: "packs" },
     ],
@@ -39,30 +40,40 @@ const grupos = [
     titulo: "Finanzas",
     items: [
       { href: "/caja", label: "Caja", icon: Wallet, permiso: "caja" },
+      { href: "/factura-electronica", label: "Factura electrónica", icon: Receipt, permiso: "facturaElectronica" },
+      { href: "/facturacion", label: "Facturación EPS", icon: Bank, permiso: "facturacion" },
       { href: "/convenios", label: "Convenios y tarifas", icon: Handshake, permiso: "convenios" },
-      { href: "/facturacion", label: "Facturación EPS", icon: Receipt, permiso: "facturacion" },
       { href: "/honorarios", label: "Honorarios", icon: Coins, permiso: "honorarios" },
+    ],
+  },
+  {
+    titulo: "Cómo vamos",
+    items: [
+      { href: "/indicadores", label: "Indicadores", icon: ChartBar, permiso: "indicadores" },
+      { href: "/supervision", label: "Calidad de atención", icon: Star, permiso: "supervision" },
+      { href: "/encuestas", label: "Satisfacción", icon: Smiley, permiso: "encuestas" },
+      { href: "/consumo", label: "Consumo por uso", icon: Gauge, permiso: "consumo" },
+      { href: "/auditoria", label: "Auditoría", icon: Scroll, permiso: "auditoria" },
     ],
   },
   {
     titulo: "Configuración",
     items: [
-      { href: "/disponibilidad", label: "Disponibilidad", icon: HourglassMedium, permiso: "disponibilidad" },
+      { href: "/salas", label: "Salas y servicios", icon: Door, permiso: "salas" },
+      { href: "/disponibilidad", label: "Horarios", icon: HourglassMedium, permiso: "disponibilidad" },
       { href: "/recordatorios", label: "Recordatorios", icon: BellRinging, permiso: "recordatorios" },
+      { href: "/consentimientos", label: "Consentimientos", icon: PenNib, permiso: "plantillas" },
       { href: "/profesionales", label: "Profesionales", icon: Stethoscope, permiso: "profesionales" },
       { href: "/usuarios", label: "Usuarios", icon: Key, permiso: "usuarios" },
       { href: "/organizacion", label: "Organización", icon: Buildings, permiso: "organizacion" },
-      { href: "/consentimientos", label: "Consentimientos", icon: PenNib, permiso: "plantillas" },
-      { href: "/encuestas", label: "Satisfacción", icon: Smiley, permiso: "encuestas" },
-      { href: "/auditoria", label: "Auditoría", icon: Scroll, permiso: "auditoria" },
     ],
   },
 ] as const;
 
-export function Sidebar({ rol, variant }: { rol: Rol; variant: "rail" | "bar" }) {
+export function Sidebar({ rol, variant, ocultos = [], esperan = 0 }: { rol: Rol; variant: "rail" | "bar"; ocultos?: string[]; esperan?: number }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-  const visibles = grupos.map((g) => ({ ...g, items: g.items.filter((i) => puede(rol, i.permiso)) })).filter((g) => g.items.length);
+  const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  const visibles = grupos.map((g) => ({ ...g, items: g.items.filter((i) => puede(rol, i.permiso) && !ocultos.includes(i.permiso)) })).filter((g) => g.items.length);
 
   if (variant === "bar") {
     // Móvil: barra inferior deslizable, con el nombre corto bajo cada icono.
@@ -74,7 +85,7 @@ export function Sidebar({ rol, variant }: { rol: Rol; variant: "rail" | "bar" })
             href={href}
             data-active={isActive(href)}
             aria-current={isActive(href) ? "page" : undefined}
-            className="flex w-[72px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold text-muted transition active:scale-95 data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:shadow-[var(--shadow-brand)]"
+            className="flex w-[72px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold text-muted transition active:scale-95 data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:"
           >
             <Icon size={22} weight="duotone" />
             <span className="w-full truncate text-center">{label.split(" ")[0]}</span>
@@ -84,15 +95,15 @@ export function Sidebar({ rol, variant }: { rol: Rol; variant: "rail" | "bar" })
     );
   }
 
-  return <NavLateral grupos={visibles} isActive={isActive} />;
+  return <NavLateral grupos={visibles} isActive={isActive} esperan={esperan} />;
 }
 
 type GrupoVisible = { titulo: string; items: readonly { href: string; label: string; icon: React.ElementType }[] };
 
 /** Grupos plegables: quedan abiertos el del lugar donde estás y los de uso diario; el resto se abre con un clic. */
-function NavLateral({ grupos, isActive }: { grupos: GrupoVisible[]; isActive: (href: string) => boolean }) {
+function NavLateral({ grupos, isActive, esperan }: { grupos: GrupoVisible[]; isActive: (href: string) => boolean; esperan: number }) {
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
-  const abierto = (g: GrupoVisible) => abiertos[g.titulo] ?? (g.items.some((i) => isActive(i.href)) || g.titulo === "Atención" || g.titulo === "Pacientes" || g.titulo === "Productos");
+  const abierto = (g: GrupoVisible) => abiertos[g.titulo] ?? (g.items.some((i) => isActive(i.href)) || g.titulo === "Hoy" || g.titulo === "Pacientes" || grupos.length <= 4);
   return (
     <nav aria-label="Principal" className="space-y-1">
       {grupos.map((g) => (
@@ -101,7 +112,7 @@ function NavLateral({ grupos, isActive }: { grupos: GrupoVisible[]; isActive: (h
             type="button"
             aria-expanded={abierto(g)}
             onClick={() => setAbiertos((a) => ({ ...a, [g.titulo]: !abierto(g) }))}
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-bold text-faint transition hover:text-ink"
+            className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:text-ink"
           >
             {g.titulo}
             <CaretDown size={13} weight="bold" className={`transition ${abierto(g) ? "" : "-rotate-90"}`} />
@@ -114,10 +125,15 @@ function NavLateral({ grupos, isActive }: { grupos: GrupoVisible[]; isActive: (h
                     href={href}
                     data-active={isActive(href)}
                     aria-current={isActive(href) ? "page" : undefined}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-white hover:text-ink data-[active=true]:bg-brand data-[active=true]:text-white data-[active=true]:shadow-[var(--shadow-brand)]"
+                    className="relative flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] text-ink transition-colors before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full hover:bg-well data-[active=true]:bg-brand-50 data-[active=true]:font-semibold data-[active=true]:text-brand data-[active=true]:before:bg-oro-claro"
                   >
-                    <Icon size={20} weight="duotone" className="shrink-0" />
+                    <Icon size={20} className="shrink-0" />
                     <span className="truncate">{label}</span>
+                    {href === "/chat" && esperan > 0 && (
+                      <span className="ml-auto rounded-full bg-danger px-2 text-xs font-semibold leading-5 text-white" title="Esperan a una persona">
+                        {esperan}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}

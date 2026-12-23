@@ -3,6 +3,8 @@ import { Stethoscope } from "lucide-react";
 import { cambiarEstadoTurno } from "@/lib/actions";
 import type { EstadoTurno } from "@/db/schema";
 
+export { AccionTurno } from "./accion-turno";
+
 /** Botón que cambia el estado de un turno (Confirmar, Llegó, Ausente, Cancelar…). */
 export function EstadoBtn({ id, estado, label, icon, subtle }: { id: number; estado: EstadoTurno; label: string; icon: React.ReactNode; subtle?: boolean }) {
   return (
@@ -25,7 +27,7 @@ export function AtenderBtn({ pacienteId, turnoId, profesionalId }: { pacienteId:
   return (
     <Link
       href={`/pacientes/${pacienteId}/consulta?turno=${turnoId}&profesional=${profesionalId}`}
-      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-[var(--shadow-brand)] hover:bg-brand-600"
+      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white  hover:bg-brand-600"
     >
       <Stethoscope size={14} /> Atender
     </Link>

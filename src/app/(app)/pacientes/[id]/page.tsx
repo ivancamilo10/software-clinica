@@ -18,6 +18,13 @@ import { imc } from "@/lib/hc-plantilla";
 import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
 import { consentimientoFotos, getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
 import { ESTADOS_PRESUPUESTO, listPresupuestos } from "@/lib/presupuestos";
+import { archivarHistoria } from "@/lib/hc-actions";
+import { getLineaTiempo } from "@/lib/linea-tiempo";
+import { solicitudesPendientes } from "@/lib/solicitudes";
+import { moduloActivo } from "@/lib/plan";
+import { LineaTiempo } from "@/components/linea-tiempo";
+import { Fototipo } from "@/components/fototipo";
+import { SolicitudPendiente } from "@/components/solicitud-pendiente";
 import { edad, fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
@@ -29,10 +36,13 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
 
   // Todo lo que no depende de lo demás se pide a la vez: la pantalla espera a la consulta más lenta, no a la suma.
   // La historia se adelanta sólo para roles que podrían verla; si no hay acceso, se descarta sin mostrarse.
-  const verConsent = puede(u.rol, "consentimientos");
+  const verConsent = puede(u.rol, "verConsentimientos");
+  const firmaConsent = puede(u.rol, "consentimientos");
+  const verFacturas = puede(u.rol, "facturaElectronica");
+  const verChat = puede(u.rol, "chat") && moduloActivo("whatsapp");
   const verFotos = puede(u.rol, "fotos");
   const verPresupuestos = puede(u.rol, "presupuestos");
-  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos, fotos, permisoFotos, presupuestosPaciente] = await Promise.all([
+  const [data, acceso, historiaPrevia, turnos, pagos, susPacks, catalogo, firmados, autorizaDatos, fotos, permisoFotos, presupuestosPaciente, solicitudes, sucesos] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     puede(u.rol, "historia") ? getHistoria(pacienteId) : null,
@@ -45,6 +55,9 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
     verFotos ? getFotosPaciente(pacienteId) : [],
     verFotos ? consentimientoFotos(pacienteId) : null,
     verPresupuestos ? listPresupuestos({ pacienteId }) : [],
+    verConsent ? solicitudesPendientes(pacienteId) : [],
+    // Lo clínico entra sólo si ya se comprobó el acceso; se vuelve a comprobar aquí porque corre en paralelo.
+    accesoHC(u, pacienteId).then((a) => getLineaTiempo(pacienteId, { clinico: a.ok, facturas: verFacturas, chat: verChat, consentimientos: verConsent })),
   ]);
   if (!data) notFound();
   const { paciente: p } = data;
@@ -96,6 +109,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             <h1 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">{nombre}</h1>
             <p className="text-sm text-muted">
               {p.tipoDocumento} {p.documento} · {edad(p.fechaNacimiento) ?? "—"} años · {data.cobertura ?? "Particular"}
+              {p.archivadoEn && <span className="pill ml-2 bg-well text-ink">En archivo pasivo</span>}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -114,10 +128,14 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
                 Ficha dermatológica
               </Link>
             )}
-            <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
-              <Pencil size={13} strokeWidth={1.8} /> Editar
-            </Link>
-            <Eliminar action={eliminarPaciente} id={p.id} nombre={`${p.nombres} ${p.apellidos}`} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
+            {puede(u.rol, "editarPaciente") && (
+              <>
+                <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
+                  <Pencil size={13} strokeWidth={1.8} /> Editar
+                </Link>
+                <Eliminar action={eliminarPaciente} id={p.id} nombre={`${p.nombres} ${p.apellidos}`} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
+              </>
+            )}
           </div>
         </div>
 
@@ -126,6 +144,8 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             <AlertTriangle size={16} /> Alergias: {p.alergias}
           </p>
         )}
+
+        {p.fototipo && <Fototipo valor={p.fototipo} />}
 
         {acceso.ok && acceso.via === "emergencia" && (
           <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
@@ -179,14 +199,15 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
               <ol className="space-y-4">
                 {historia.map((fila, i) => {
                   const { c, profesional } = fila;
-                  const enmienda = u.profesionalId === c.profesionalId && (
+                  const enmienda = puede(u.rol, "consultar") && u.profesionalId === c.profesionalId && (
                     <details className="mt-4 print:hidden">
-                      <summary className="cursor-pointer text-xs font-semibold text-brand">Agregar enmienda</summary>
+                      <summary className="cursor-pointer text-xs font-semibold text-brand">Agregar nota aclaratoria</summary>
                       <ActionForm action={crearEnmienda} className="mt-3 space-y-3">
                         <input type="hidden" name="consultaId" value={c.id} />
                         <input name="motivo" className="input" placeholder="Motivo (p. ej. dosis mal digitada)" required minLength={5} maxLength={200} />
                         <textarea name="texto" className="input" placeholder="Corrección o información agregada" required minLength={5} />
-                        <SubmitButton>Firmar enmienda</SubmitButton>
+                        <p className="text-xs text-muted">La consulta original no cambia. La nota queda debajo, firmada con tu nombre, registro y hora.</p>
+                        <SubmitButton>Firmar nota aclaratoria</SubmitButton>
                       </ActionForm>
                     </details>
                   );
@@ -248,6 +269,11 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
             </ActionForm>
           </section>
         )}
+
+        <section className="space-y-4">
+          <h2 className="section-title">Todo lo que ha pasado</h2>
+          <LineaTiempo sucesos={sucesos} />
+        </section>
       </div>
 
       <aside className="space-y-6">
@@ -255,12 +281,23 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           <h2 className="section-title">Datos del paciente</h2>
           <div className="card space-y-2 p-3 text-sm">
             <Row k="Teléfono" v={p.telefono} />
+            <Row k="WhatsApp" v={p.telefonoWhatsapp} />
             <Row k="Correo" v={p.email} />
             <Row k="Dirección" v={p.direccion} />
             <Row k="Nacimiento" v={p.fechaNacimiento} />
             <Row k="Grupo sanguíneo" v={p.grupoSanguineo} />
             <Row k="N.º afiliado" v={p.numeroAfiliado} />
+            <Row k="Municipio" v={p.municipio} />
+            <Row k="Ocupación" v={p.ocupacion} />
+            <Row k="En emergencia, llamar a" v={p.emergenciaNombre && [p.emergenciaNombre, p.emergenciaParentesco && `(${p.emergenciaParentesco})`, p.emergenciaTelefono].filter(Boolean).join(" ")} />
+            {p.fechaRetencionMinima && <Row k="Historia: conservar hasta" v={p.fechaRetencionMinima} />}
           </div>
+          {puede(u.rol, "configuracion") && p.ultimaAtencion && (
+            <form action={archivarHistoria}>
+              <input type="hidden" name="id" value={p.id} />
+              <button className="text-[13px] font-semibold text-brand hover:underline">{p.archivadoEn ? "Reactivar historia" : "Pasar a archivo pasivo"}</button>
+            </form>
+          )}
         </section>
 
         {verConsent && (
@@ -285,9 +322,14 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
                   <span className={`pill text-[10px] ${c.decision === "acepta" && !c.revocadoEn ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-danger"}`}>{c.revocadoEn ? "Revocado" : c.decision === "acepta" ? "Acepta" : "No acepta"}</span>
                 </Link>
               ))}
-              <Link href={`/pacientes/${p.id}/consentimiento`} className="btn-ghost w-full justify-center text-xs">
-                Firmar consentimiento
-              </Link>
+              {solicitudes.map((x) => (
+                <SolicitudPendiente key={x.s.id} id={x.s.id} token={x.s.token} titulo={x.titulo} pacienteId={p.id} plantillaId={x.s.plantillaId} turnoId={x.s.turnoId} procedimiento={x.s.procedimiento} enviado={x.s.enviadoEn ? fmtFechaHora(x.s.enviadoEn) : null} vence={fmtFecha(x.s.venceEn)} />
+              ))}
+              {firmaConsent && (
+                <Link href={`/pacientes/${p.id}/consentimiento`} className="btn-ghost w-full justify-center">
+                  Firmar consentimiento
+                </Link>
+              )}
             </div>
           </section>
         )}

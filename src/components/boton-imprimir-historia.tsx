@@ -31,6 +31,9 @@ export function BotonImprimirHistoria({ pacienteId }: { pacienteId: number }) {
       >
         <Printer size={16} strokeWidth={1.8} /> Imprimir o guardar PDF
       </button>
+      <a href={`/pacientes/${pacienteId}/historia/pdf?para=${encodeURIComponent(destinatario)}`} className="btn-ghost">
+        Descargar PDF
+      </a>
     </div>
   );
 }

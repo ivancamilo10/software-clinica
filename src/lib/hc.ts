@@ -99,26 +99,6 @@ export async function auditarLecturaDiferida(u: Quien, pacienteId: number, via: 
   );
 }
 
-/** Última consulta firmada del paciente (resumen para el médico antes de atender). */
-export async function getUltimaConsulta(pacienteId: number) {
-  const [fila] = await db
-    .select({
-      fecha: consultas.fecha,
-      motivo: consultas.motivo,
-      diagnostico: consultas.diagnostico,
-      codigoCie10: consultas.codigoCie10,
-      tratamiento: consultas.tratamiento,
-      receta: consultas.receta,
-      control: consultas.control,
-      profesional: profesionales.nombre,
-    })
-    .from(consultas)
-    .innerJoin(profesionales, eq(consultas.profesionalId, profesionales.id))
-    .where(eq(consultas.pacienteId, pacienteId))
-    .orderBy(desc(consultas.fecha))
-    .limit(1);
-  return fila ?? null;
-}
 
 /** Historia clínica del paciente: consultas con su verificación de integridad y sus enmiendas. */
 export async function getHistoria(pacienteId: number) {

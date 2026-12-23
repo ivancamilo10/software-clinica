@@ -4,15 +4,16 @@ import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, CalendarOff, Search } from "lucide-react";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { listProfesionales } from "@/lib/queries";
+import { getTurno, listProfesionales } from "@/lib/queries";
+import { salasCompatibles } from "@/lib/salas";
 import { pacientePorId } from "@/lib/buscar-actions";
 import { BuscadorPaciente } from "@/components/buscador-paciente";
 import { getDisponibilidad, proximoConHorario } from "@/lib/disponibilidad";
 import { servicioPorDefecto, serviciosPara } from "@/lib/tarifas";
 import { crearTurno } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { Empty, Field, PageHeader } from "@/components/ui";
-import { fmtDiaISO, hoyISO, sumarDias } from "@/lib/fechas";
+import { Aviso, Empty, Field, PageHeader } from "@/components/ui";
+import { fmtDiaISO, fmtFechaHora, hoyISO, sumarDias } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Nuevo turno" };
 
@@ -22,29 +23,40 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
   const sede = await requerirSede();
   const sp = await searchParams;
   const hoy = hoyISO();
+  // Mover una cita: misma persona, mismo servicio y profesional; sólo cambia la hora.
+  const vieja = Number(sp.reprogramar) ? await getTurno(Number(sp.reprogramar)) : null;
+  const reprogramar = vieja && vieja.sedeId === sede.id && ["pendiente", "confirmado", "ausente", "cancelado"].includes(vieja.estado) ? vieja : null;
   const fecha = typeof sp.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) && sp.fecha >= hoy ? sp.fecha : hoy;
-  const pacienteSel = typeof sp.paciente === "string" ? sp.paciente : "";
+  const pacienteSel = reprogramar ? String(reprogramar.pacienteId) : typeof sp.paciente === "string" ? sp.paciente : "";
   const [pacInicial, pros] = await Promise.all([pacientePorId(Number(pacienteSel)), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
   // Si en la sede sólo atiende una persona, no hace falta elegirla.
-  const profesionalId = Number(sp.profesional) || (pros.length === 1 ? pros[0].p.id : undefined);
+  const profesionalId = Number(sp.profesional) || reprogramar?.profesionalId || (pros.length === 1 ? pros[0].p.id : undefined);
   const pro = pros.find(({ p }) => p.id === profesionalId);
-  const [disp, svs, svDefecto] = pro
-    ? await Promise.all([getDisponibilidad(pro.p.id, sede.id, fecha), serviciosPara(pro.p.especialidadId), servicioPorDefecto(pro.p.especialidadId)])
-    : [null, [], null];
+  const [svs, svDefecto] = pro ? await Promise.all([serviciosPara(pro.p.especialidadId), servicioPorDefecto(pro.p.especialidadId)]) : [[], null];
+  // El servicio define cuánto dura la cita y en qué salas se puede hacer.
+  const servicioId = Number(sp.servicio) || reprogramar?.servicioId || svDefecto || undefined;
+  const servicio = svs.find((s) => s.id === servicioId);
+  const [disp, salas] = pro ? await Promise.all([getDisponibilidad(pro.p.id, sede.id, fecha, servicio?.duracion), salasCompatibles(sede.id, servicio?.id)]) : [null, []];
 
   const sinHorario = pro && disp && !disp.bloqueo && disp.slots.length === 0 ? await proximoConHorario(pro.p.id, sede.id, fecha) : null;
 
-  const url = (f: string) => `/agenda/nuevo?fecha=${f}&profesional=${profesionalId ?? ""}&paciente=${pacienteSel}`;
+  const url = (f: string) => `/agenda/nuevo?fecha=${f}&profesional=${profesionalId ?? ""}&paciente=${pacienteSel}${servicioId ? `&servicio=${servicioId}` : ""}${reprogramar ? `&reprogramar=${reprogramar.id}` : ""}`;
   const libres = disp?.slots.filter((s) => s.estado === "libre").length ?? 0;
 
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader title="Nuevo turno" subtitle={`Reserva una cita en ${sede.nombre}. Sólo se ofrecen huecos dentro del horario del profesional.`} />
+      <PageHeader title={reprogramar ? "Reprogramar cita" : "Nuevo turno"} subtitle={`En ${sede.nombre}. Sólo se ofrecen horas dentro del horario del profesional.`} />
+      {reprogramar && (
+        <Aviso>
+          Vas a mover la cita de <b>{pacInicial?.nombre}</b> del {fmtFechaHora(reprogramar.inicio)}. Al reservar la nueva hora, la anterior queda libre y marcada como reprogramada.
+        </Aviso>
+      )}
 
       {/* Paso 1: elegir profesional y día (GET: no guarda nada) */}
       {/* key: al cambiar de día con las flechas, los campos deben mostrar el día nuevo */}
-      <form key={`${fecha}-${profesionalId ?? ""}`} action="/agenda/nuevo" className="card flex flex-wrap items-end gap-4 p-5">
+      <form key={`${fecha}-${profesionalId ?? ""}-${servicioId ?? ""}`} action="/agenda/nuevo" className="card flex flex-wrap items-end gap-4 p-5">
         <input type="hidden" name="paciente" value={pacienteSel} />
+        {reprogramar && <input type="hidden" name="reprogramar" value={reprogramar.id} />}
         <Field label="Profesional *">
           <select name="profesional" className="input min-w-64" defaultValue={profesionalId ?? ""} required>
             <option value="">Selecciona…</option>
@@ -55,6 +67,17 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
             ))}
           </select>
         </Field>
+        {svs.length > 0 && (
+          <Field label="Servicio">
+            <select name="servicio" className="input min-w-64" defaultValue={servicioId ?? ""}>
+              {svs.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nombre}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Día *">
           <input type="date" name="fecha" min={hoy} defaultValue={fecha} className="input w-44" required />
         </Field>
@@ -67,12 +90,13 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
         <ActionForm action={crearTurno} className="card space-y-6 p-6">
           <input type="hidden" name="profesionalId" value={pro.p.id} />
           <input type="hidden" name="duracion" value={disp.duracion} />
+          {reprogramar && <input type="hidden" name="reprogramar" value={reprogramar.id} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="section-title">{pro.p.nombre}</h2>
               <p className="mt-1 text-sm text-muted first-letter:uppercase">
-                {fmtDiaISO(fecha)} · turnos de {disp.duracion} min · {libres} libres
+                {fmtDiaISO(fecha)} · {disp.duracion} min · {libres} libres
               </p>
             </div>
             <div className="flex items-center gap-1 rounded-full bg-well p-1">
@@ -118,7 +142,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                 {disp.slots.map((s) => (
                   <label
                     key={s.valor}
-                    className={`relative cursor-pointer rounded-xl px-2 py-2.5 text-center text-sm font-semibold transition has-[:checked]:bg-brand has-[:checked]:text-white has-[:checked]:no-underline has-[:checked]:shadow-[var(--shadow-brand)] ${
+                    className={`relative cursor-pointer rounded-xl px-2 py-2.5 text-center text-sm font-semibold transition has-[:checked]:bg-brand has-[:checked]:text-white has-[:checked]:no-underline has-[:checked]: ${
                       s.estado === "libre"
                         ? "bg-white shadow-[var(--shadow-soft)] hover:text-brand"
                         : s.estado === "ocupado"
@@ -146,7 +170,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                   <BuscadorPaciente inicial={pacInicial} required />
                 </Field>
                 <Field label="Servicio" hint="Lo que se cobrará en caja según el plan del paciente.">
-                  <select name="servicioId" className="input" defaultValue={svDefecto ?? ""}>
+                  <select name="servicioId" className="input" defaultValue={servicioId ?? ""}>
                     <option value="">Sin definir</option>
                     {svs.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -156,8 +180,20 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                   </select>
                 </Field>
               </div>
+              {salas.length > 0 && (
+                <Field label="Sala" hint="Si no eliges, se asigna una libre que sirva para el servicio.">
+                  <select name="salaId" className="input" defaultValue="">
+                    <option value="">Asignar automáticamente</option>
+                    {salas.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <Field label="Motivo">
-                <input name="motivo" className="input" placeholder="Ej. control de presión arterial" />
+                <input name="motivo" defaultValue={reprogramar?.motivo ?? ""} className="input" placeholder="Ej. control de manchas" />
               </Field>
               <Field label="Notas internas">
                 <textarea name="notas" className="input" placeholder="Ej. traer exámenes de laboratorio" />
@@ -166,7 +202,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                 <label className="inline-flex items-center gap-2 text-sm font-medium">
                   <input type="checkbox" name="sobreturno" className="size-4 accent-[var(--color-brand)]" /> Es un sobreturno
                 </label>
-                <SubmitButton>Reservar turno</SubmitButton>
+                <SubmitButton>{reprogramar ? "Mover la cita" : "Reservar turno"}</SubmitButton>
               </div>
             </>
           )}

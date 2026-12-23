@@ -53,9 +53,6 @@ export function textoMensaje(tipo: string, d: Datos, base: string) {
 
 /* ───────────── Proveedor de envío ───────────── */
 
-/** ¿Algún canal está en modo de prueba? (para avisarlo en pantalla) */
-export const modoSimulacion = () => modo("whatsapp") === "sandbox" || modo("correo") === "sandbox";
-
 /** WhatsApp usa el mismo adaptador del chat; el correo, Resend. Sin configurar devuelve el motivo: no se finge el envío. */
 async function enviar(canal: "email" | "whatsapp", destino: string, texto: string, pacienteId: number): Promise<{ simulado: boolean }> {
   if (canal === "whatsapp") {

@@ -81,7 +81,7 @@ export async function liquidar(servicioId: number, pacienteId: number, fecha: st
 /** Servicios que puede prestar un profesional de esa especialidad (los suyos y los generales). */
 export async function serviciosPara(especialidadId: number) {
   return db
-    .select({ id: servicios.id, codigo: servicios.codigo, nombre: servicios.nombre, especialidadId: servicios.especialidadId })
+    .select({ id: servicios.id, codigo: servicios.codigo, duracion: servicios.duracion, nombre: servicios.nombre, especialidadId: servicios.especialidadId })
     .from(servicios)
     .where(and(eq(servicios.activo, true), or(eq(servicios.especialidadId, especialidadId), isNull(servicios.especialidadId))))
     .orderBy(sql`${servicios.especialidadId} is null`, asc(servicios.codigo));

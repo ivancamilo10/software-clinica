@@ -5,7 +5,8 @@ import { ClipboardCheck, Plus } from "lucide-react";
 import { crearConsulta } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { IaConsulta, type EstadoIA } from "@/components/ia-consulta";
-import { CIE10, codigoCie10De, nombreCie10 } from "@/lib/cie10";
+import { codigoCie10De, nombreCie10 } from "@/lib/cie10";
+import { CampoCie10, type Dx } from "@/components/buscador-cie10";
 import { CAUSAS_EXTERNAS, EXAMEN_FISICO_BLANCO, EXAMEN_FISICO_NORMAL, FINALIDADES, imc, REVISION_SISTEMAS_NORMAL, TIPOS_DIAGNOSTICO } from "@/lib/hc-plantilla";
 
 type Props = {
@@ -16,6 +17,9 @@ type Props = {
   /** Último control: sirve para pre-llenar "tipo de diagnóstico" y recordar de qué se trató. */
   profesional: string;
   ia: EstadoIA;
+  /** Hay borradores de IA de este médico para este paciente que aún no ha revisado. */
+  borradorPendiente: boolean;
+  hayCuestionario: boolean;
 };
 
 const CLAVE = (id: number) => `hc-borrador-${id}`;
@@ -60,10 +64,13 @@ function Seccion({ n, titulo, sub, children, abierta = true }: { n: number; titu
   );
 }
 
-export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, profesional, ia }: Props) {
+export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, profesional, ia, borradorPendiente, hayCuestionario }: Props) {
   const formRef = useRef<HTMLDivElement>(null);
   const [pesoTalla, setPesoTalla] = useState<{ peso?: number; talla?: number }>({});
   const [recuperado, setRecuperado] = useState(false);
+  const [conIA, setConIA] = useState(borradorPendiente);
+  const [cie, setCie] = useState("");
+  const [dx, setDx] = useState("");
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const guardando = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -71,6 +78,8 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
   const campo = (nombre: string) => form()?.elements.namedItem(nombre) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
   const poner = (nombre: string, valor: string) => {
     const el = campo(nombre);
+    if (nombre === "codigoCie10") return setCie(valor);
+    if (nombre === "diagnostico") return setDx(valor);
     if (!el) return;
     el.value = valor;
     el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -78,6 +87,7 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
 
   /* El dictado nunca pisa lo escrito: en textos largos se agrega al final; en campos de una línea sólo si están vacíos. */
   const alDictar = (campos: Record<string, string>) => {
+    setConIA(true);
     for (const [nombre, valor] of Object.entries(campos)) {
       const el = campo(nombre);
       if (!el || !valor.trim()) continue;
@@ -105,7 +115,9 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
         if (Date.now() - en > 24 * 3_600_000) return localStorage.removeItem(CLAVE(pacienteId));
         for (const [k, v] of Object.entries(datos)) {
           const el = campo(k);
-          if (el && !el.value) el.value = v;
+          if (k === "codigoCie10") setCie(v);
+          else if (k === "diagnostico") setDx(v);
+          else if (k !== "iaRevisada" && el && !el.value) el.value = v; // la revisión de la IA se vuelve a declarar siempre
         }
         setRecuperado(true);
         setPesoTalla({ peso: Number(datos.peso) || undefined, talla: Number(datos.talla) || undefined });
@@ -135,23 +147,15 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
     temporizador.current = setTimeout(guardarBorrador, 4000);
   };
 
-  const alCodigo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const nombre = nombreCie10(e.target.value);
-    const dx = campo("diagnostico");
-    if (nombre && dx && !dx.value) poner("diagnostico", nombre);
-  };
-  const alDiagnostico = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const codigo = codigoCie10De(e.target.value);
-    const c = campo("codigoCie10");
-    if (codigo && c && !c.value) poner("codigoCie10", codigo);
+  const elegirDx = (d: Dx) => {
+    setCie(d.codigo);
+    setDx(d.nombre.slice(0, 200));
   };
 
   const [relacionado, setRelacionado] = useState("");
-  const agregarRelacionado = () => {
-    const texto = relacionado.trim();
-    if (!texto) return;
-    const codigo = CIE10.find(([c, n]) => texto.toUpperCase() === c || texto.toLowerCase() === n.toLowerCase());
-    const linea = codigo ? `${codigo[0]} — ${codigo[1]}` : texto;
+  const agregarRelacionado = (d?: Dx) => {
+    const linea = d ? `${d.codigo} — ${d.nombre}` : relacionado.trim();
+    if (!linea) return;
     const actual = campo("diagnosticosRelacionados")?.value ?? "";
     poner("diagnosticosRelacionados", actual ? `${actual.replace(/\s+$/, "")}\n${linea}` : linea);
     setRelacionado("");
@@ -187,7 +191,7 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
         </p>
       )}
 
-      <IaConsulta pacienteId={pacienteId} estado={ia} alDictar={alDictar} />
+      <IaConsulta pacienteId={pacienteId} turnoId={turnoId} estado={ia} alDictar={alDictar} hayCuestionario={hayCuestionario} alDescartar={() => setConIA(false)} conBorrador={conIA} />
 
       <ActionForm action={crearConsulta} className="space-y-4" >
         <FormEvents onSubmit={alEnviar} />
@@ -199,7 +203,10 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
             <input name="motivo" className="input" defaultValue={motivoInicial ?? ""} required maxLength={200} autoFocus />
           </Campo>
           <Campo titulo="Enfermedad actual" ayuda="Inicio, evolución, síntomas asociados, tratamientos previos.">
-            <textarea name="anamnesis" className="input min-h-28" />
+            <textarea name="enfermedadActual" className="input min-h-28" />
+          </Campo>
+          <Campo titulo="Anamnesis" ayuda="Interrogatorio: hábitos, exposición solar, rutina de piel, embarazo o lactancia.">
+            <textarea name="anamnesis" className="input min-h-24" />
           </Campo>
         </Seccion>
 
@@ -268,27 +275,47 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
         </Seccion>
 
         <Seccion n={4} titulo="Análisis y diagnóstico">
+          <Campo titulo="Evolución" ayuda="En controles: cómo ha respondido desde la última consulta.">
+            <textarea name="evolucion" className="input min-h-20" />
+          </Campo>
           <Campo titulo="Análisis / impresión clínica">
             <textarea name="analisis" className="input min-h-24" />
           </Campo>
           <div className="grid gap-4 sm:grid-cols-[150px_1fr]">
-            <Campo titulo="Código CIE-10" ayuda="Ej. I10, J06.9">
-              <input name="codigoCie10" list="cie10-codigos" className="input uppercase" pattern="[A-Za-z][0-9]{2}(\.[0-9]{1,2})?" onChange={alCodigo} autoComplete="off" />
+            <Campo suelto titulo="Código CIE-10" ayuda="Escribe el código o el nombre.">
+              <CampoCie10
+                name="codigoCie10"
+                mostrar="codigo"
+                aria-label="Código CIE-10"
+                className="input uppercase"
+                pattern="[A-Za-z][0-9]{2}(\.[0-9]{1,2})?"
+                title="Un código como I10 o J06.9"
+                valor={cie}
+                onValor={(v) => {
+                  setCie(v);
+                  const nombre = nombreCie10(v);
+                  if (nombre && !dx) setDx(nombre);
+                }}
+                onElegir={elegirDx}
+              />
             </Campo>
-            <Campo titulo="Diagnóstico principal">
-              <input name="diagnostico" list="cie10-nombres" className="input" maxLength={200} onChange={alDiagnostico} autoComplete="off" />
+            <Campo suelto titulo="Diagnóstico principal">
+              <CampoCie10
+                name="diagnostico"
+                mostrar="nombre"
+                aria-label="Diagnóstico principal"
+                className="input"
+                maxLength={200}
+                valor={dx}
+                onValor={(v) => {
+                  setDx(v);
+                  const codigo = codigoCie10De(v);
+                  if (codigo && !cie) setCie(codigo);
+                }}
+                onElegir={elegirDx}
+              />
             </Campo>
           </div>
-          <datalist id="cie10-codigos">
-            {CIE10.map(([c, n]) => (
-              <option key={c} value={c} label={n} />
-            ))}
-          </datalist>
-          <datalist id="cie10-nombres">
-            {CIE10.map(([c, n]) => (
-              <option key={c} value={n} label={c} />
-            ))}
-          </datalist>
           <div className="grid gap-4 sm:grid-cols-3">
             <Campo titulo="Tipo de diagnóstico">
               <select name="tipoDiagnostico" className="input" defaultValue="">
@@ -323,22 +350,24 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           </div>
           <Campo suelto titulo="Diagnósticos relacionados" ayuda="Uno por línea. Escribe un código o nombre y pulsa «Agregar».">
             <div className="flex gap-2">
-              <input
-                className="input"
-                list="cie10-nombres"
-                value={relacionado}
-                onChange={(e) => setRelacionado(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
-                    e.preventDefault();
-                    agregarRelacionado();
-                  }
-                }}
-                placeholder="Buscar diagnóstico…"
-                autoComplete="off"
-                aria-label="Buscar diagnóstico relacionado"
-              />
-              <button type="button" onClick={agregarRelacionado} className="btn-ghost shrink-0">
+              <div className="flex-1">
+                <CampoCie10
+                  mostrar="nombre"
+                  className="input"
+                  placeholder="Buscar diagnóstico…"
+                  aria-label="Buscar diagnóstico relacionado"
+                  valor={relacionado}
+                  onValor={setRelacionado}
+                  onElegir={agregarRelacionado}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
+                      e.preventDefault();
+                      agregarRelacionado();
+                    }
+                  }}
+                />
+              </div>
+              <button type="button" onClick={() => agregarRelacionado()} className="btn-ghost shrink-0">
                 <Plus size={15} /> Agregar
               </button>
             </div>
@@ -372,11 +401,20 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           </Campo>
         </Seccion>
 
-        <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-2xl bg-card/95 p-3 shadow-[var(--shadow-soft)] ring-1 ring-line/70 backdrop-blur sm:bottom-4">
+        {conIA && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-oro-50 px-4 py-3 text-sm">
+            <input type="checkbox" name="iaRevisada" required className="mt-0.5 size-4" />
+            <span>
+              <b className="font-semibold">Revisé y corregí lo que sugirió la IA.</b> Lo que firmo es mi criterio profesional. Sin esta revisión, la consulta no se puede guardar.
+            </span>
+          </label>
+        )}
+
+        <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-lg bg-card p-3 shadow-[var(--shadow-float)] sm:bottom-4">
           <p className="hidden items-center gap-2 pl-2 text-xs font-medium text-muted md:flex">
             <ClipboardCheck size={15} className="shrink-0 text-brand" />
             <span>
-              Al guardar queda firmada: ya no se edita, sólo se enmienda. <kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Ctrl</kbd>+<kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Enter</kbd> guarda.
+              Al guardar queda firmada: ya no se edita, sólo se aclara con una nota. <kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Ctrl</kbd>+<kbd className="rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold">Enter</kbd> guarda.
             </span>
           </p>
           <div className="ml-auto">

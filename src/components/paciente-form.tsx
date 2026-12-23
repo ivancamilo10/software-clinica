@@ -3,6 +3,7 @@ import { guardarPaciente } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field } from "@/components/ui";
 import { planesParaSelect } from "@/lib/tarifas";
+import { SelectorFototipo } from "@/components/fototipo";
 
 export async function PacienteForm({ p }: { p?: Paciente }) {
   const planes = await planesParaSelect();
@@ -53,15 +54,43 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
       <fieldset className="card space-y-4 p-6">
         <legend className="section-title mb-2">Contacto y cobertura</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Teléfono">
-            <input name="telefono" type="tel" className="input" defaultValue={p?.telefono ?? ""} />
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Teléfono">
+              <input name="telefono" type="tel" className="input" defaultValue={p?.telefono ?? ""} />
+            </Field>
+            <Field label="WhatsApp" hint="Sólo si es otro número.">
+              <input name="telefonoWhatsapp" type="tel" className="input" defaultValue={p?.telefonoWhatsapp ?? ""} />
+            </Field>
+          </div>
           <Field label="Correo">
             <input name="email" type="email" className="input" defaultValue={p?.email ?? ""} />
           </Field>
           <Field label="Dirección">
             <input name="direccion" className="input" defaultValue={p?.direccion ?? ""} />
           </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Municipio">
+              <input name="municipio" className="input" defaultValue={p?.municipio ?? (p ? "" : "Barranquilla")} />
+            </Field>
+            <Field label="Código DANE" hint="Lo pide la factura.">
+              <input name="municipioCodigo" inputMode="numeric" className="input" defaultValue={p?.municipioCodigo ?? (p ? "" : "08001")} pattern="\d{5}" title="5 dígitos" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Ocupación">
+              <input name="ocupacion" className="input" defaultValue={p?.ocupacion ?? ""} />
+            </Field>
+            <Field label="Estado civil">
+              <select name="estadoCivil" className="input" defaultValue={p?.estadoCivil ?? ""}>
+                <option value="">—</option>
+                <option value="soltero">Soltero(a)</option>
+                <option value="casado">Casado(a)</option>
+                <option value="union_libre">Unión libre</option>
+                <option value="separado">Separado(a)</option>
+                <option value="viudo">Viudo(a)</option>
+              </select>
+            </Field>
+          </div>
           <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3">
             <Field label="EPS / plan" hint="Define cuánto paga el paciente en caja.">
               <select name="planId" className="input" defaultValue={p?.planId ?? ""}>
@@ -98,7 +127,23 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
       </fieldset>
 
       <fieldset className="card space-y-4 p-6">
+        <legend className="section-title mb-2">Contacto de emergencia</legend>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Nombre">
+            <input name="emergenciaNombre" className="input" defaultValue={p?.emergenciaNombre ?? ""} />
+          </Field>
+          <Field label="Parentesco">
+            <input name="emergenciaParentesco" className="input" defaultValue={p?.emergenciaParentesco ?? ""} placeholder="Ej. madre" />
+          </Field>
+          <Field label="Teléfono de emergencia">
+            <input name="emergenciaTelefono" type="tel" className="input" defaultValue={p?.emergenciaTelefono ?? ""} />
+          </Field>
+        </div>
+      </fieldset>
+
+      <fieldset className="card space-y-4 p-6">
         <legend className="section-title mb-2">Datos clínicos básicos</legend>
+        <SelectorFototipo valor={p?.fototipo ?? null} />
         <div className="grid gap-4 sm:grid-cols-[160px_1fr]">
           <Field label="Grupo sanguíneo">
             <select name="grupoSanguineo" className="input" defaultValue={p?.grupoSanguineo ?? ""}>

@@ -1,161 +1,165 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, DoorOpen, UserX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Check, DoorOpen, FileSignature, MessageCircle, Play, UserX, X } from "lucide-react";
 import { getAgenda, listProfesionales } from "@/lib/queries";
-import { AtenderBtn, EstadoBtn } from "@/components/turno-botones";
-import { Avatar, Empty, EstadoBadge, LinkButton, PageHeader } from "@/components/ui";
-import { fmtDiaISO, fmtHora, hoyISO, sumarDias } from "@/lib/fechas";
+import { AccionTurno, AtenderBtn, EstadoBtn } from "@/components/turno-botones";
+import { Avatar, Empty, ESTADOS, EstadoBadge, Fichas, LinkButton, PageHeader } from "@/components/ui";
+import { aMinutos, fmtDiaISO, fmtHora, horaHHMM, hoyISO, sumarDias } from "@/lib/fechas";
 import type { EstadoTurno } from "@/db/schema";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { puede } from "@/lib/permisos";
+import { listSalas } from "@/lib/salas";
+import { moduloActivo } from "@/lib/plan";
+import { mandarCuestionario } from "@/lib/chat-actions";
+import { mandarIndicaciones } from "@/lib/salas-actions";
 import { VistaToggle } from "@/components/vista-toggle";
 import { AgendaCuadricula } from "@/components/agenda-cuadricula";
+import { FiltrosAgenda, leerFiltros, qsFiltros } from "@/components/filtros-agenda";
 
 export const metadata: Metadata = { title: "Agenda" };
+
+const ORIGEN: Record<string, string> = { portal: "Web", whatsapp: "WhatsApp" };
 
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   await connection(); // la fecha de "hoy" se calcula por request
   const u = await requerir("agenda");
   const sede = await requerirSede();
   const sp = await searchParams;
-  const fecha = typeof sp.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) ? sp.fecha : hoyISO();
-  // Un médico ve por defecto sólo su propia agenda ("Todos" usa profesional=todos).
-  const profesionalId =
-    typeof sp.profesional === "string" ? Number(sp.profesional) || undefined : u.rol === "medico" ? (u.profesionalId ?? undefined) : undefined;
-  const lista = sp.vista === "lista";
+  const hoy = hoyISO();
+  const fecha = typeof sp.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) ? sp.fecha : hoy;
+  const filtro = leerFiltros(sp, u);
+  const vista = sp.vista === "lista" || sp.vista === "salas" ? sp.vista : "profesionales";
   const puedeAgendar = puede(u.rol, "agendar");
+  const opera = puede(u.rol, "operarAgenda");
   const puedeAtender = (proId: number) => puede(u.rol, "consultar") && u.profesionalId === proId;
-  const [turnos, pros] = await Promise.all([getAgenda(fecha, sede.id, profesionalId), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
+  const [turnos, pros, salas] = await Promise.all([getAgenda(fecha, sede.id, filtro), listProfesionales({ soloActivos: true, sedeId: sede.id }), listSalas(sede.id)]);
 
-  const q = (f: string, p?: number | "todos") => `/agenda?fecha=${f}${p ? `&profesional=${p}` : ""}${lista ? "&vista=lista" : ""}`;
-  const columnas: { id: number; nombre: string; especialidad?: string }[] = pros.filter(({ p }) => !profesionalId || p.id === profesionalId).map(({ p, especialidad }) => ({ id: p.id, nombre: p.nombre, especialidad }));
-  // Un profesional desactivado con citas ese día sigue apareciendo: sus turnos no se pueden perder de vista.
-  for (const t of turnos) if (!columnas.some((c) => c.id === t.profesionalId)) columnas.push({ id: t.profesionalId, nombre: t.profesional });
-  const resumen = (e: EstadoTurno) => turnos.filter((t) => t.estado === e).length;
+  const qs = qsFiltros(filtro);
+  const url = (f: string, v: string = vista) => `/agenda?fecha=${f}${qs}${v === "profesionales" ? "" : `&vista=${v}`}`;
+  // Columnas por profesional o por sala. Una cita de alguien desactivado o sin sala también se muestra: no se puede perder de vista.
+  const porSala = vista === "salas";
+  const columnas: { id: number; nombre: string; especialidad?: string }[] = porSala
+    ? salas.filter(({ s }) => !filtro.salaId || s.id === filtro.salaId).map(({ s }) => ({ id: s.id, nombre: s.nombre, especialidad: s.descripcion ?? undefined }))
+    : pros.filter(({ p }) => !filtro.profesionalId || p.id === filtro.profesionalId).map(({ p, especialidad }) => ({ id: p.id, nombre: p.nombre, especialidad }));
+  const enColumnas = turnos.map((t) => ({ ...t, columnaId: porSala ? (t.salaId ?? 0) : t.profesionalId }));
+  for (const t of enColumnas) if (!columnas.some((c) => c.id === t.columnaId)) columnas.push({ id: t.columnaId, nombre: porSala ? (t.sala ?? "Sin sala") : t.profesional });
+  const cuenta = (e: EstadoTurno) => turnos.filter((t) => t.estado === e).length;
 
   return (
     <div>
-      <PageHeader
-        title="Agenda"
-        subtitle={`Turnos del día, sala de espera y estado de cada cita · ${sede.nombre}`}
-        action={puedeAgendar && <LinkButton href={`/agenda/nuevo?fecha=${fecha}`}>Nuevo turno</LinkButton>}
-      />
+      <PageHeader title="Agenda" subtitle={sede.nombre} action={puedeAgendar && <LinkButton href={`/agenda/nuevo?fecha=${fecha >= hoy ? fecha : hoy}`}>Nuevo turno</LinkButton>} />
 
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <VistaToggle actual="dia" dia={fecha} semana={fecha} profesional={profesionalId} />
-        <Link href={`/agenda?fecha=${fecha}${profesionalId ? `&profesional=${profesionalId}` : ""}${lista ? "" : "&vista=lista"}`} className="btn-ghost">
-          {lista ? "Ver cuadrícula" : "Ver lista con acciones"}
-        </Link>
-        {/* Selector de fecha estilo píldora */}
-        <div className="flex items-center gap-1 rounded-full bg-card p-1 border border-white shadow-[var(--shadow-soft)]">
-          <Link
-            href={q(sumarDias(fecha, -1), profesionalId)}
-            className="grid size-8 place-items-center rounded-full hover:bg-well"
-            aria-label="Día anterior"
-          >
-            <ArrowLeft size={15} strokeWidth={1.6} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <VistaToggle actual="dia" fecha={fecha} qs={qs} />
+        <div className="flex items-center gap-1">
+          <Link href={url(sumarDias(fecha, -1))} className="btn-circle !size-10" aria-label="Día anterior">
+            <ArrowLeft size={16} />
           </Link>
-          <span className="min-w-48 px-2 text-center text-sm font-medium first-letter:uppercase">{fmtDiaISO(fecha)}</span>
-          <Link
-            href={q(sumarDias(fecha, 1), profesionalId)}
-            className="grid size-8 place-items-center rounded-full hover:bg-well"
-            aria-label="Día siguiente"
-          >
-            <ArrowRight size={15} strokeWidth={1.6} />
+          <span className="min-w-52 px-1 text-center font-semibold first-letter:uppercase">{fmtDiaISO(fecha)}</span>
+          <Link href={url(sumarDias(fecha, 1))} className="btn-circle !size-10" aria-label="Día siguiente">
+            <ArrowRight size={16} />
           </Link>
         </div>
-        {fecha !== hoyISO() && (
-          <Link href={q(hoyISO(), profesionalId)} className="btn-ghost">
-            <CalendarDays size={15} strokeWidth={1.6} /> Hoy
+        {fecha !== hoy && (
+          <Link href={url(hoy)} className="btn-ghost">
+            Hoy
           </Link>
         )}
         <form action="/agenda" className="flex items-center gap-2">
-          <input type="hidden" name="profesional" value={profesionalId ?? ""} />
-          {lista && <input type="hidden" name="vista" value="lista" />}
+          <input type="hidden" name="profesional" value={filtro.profesionalId ?? "todos"} />
+          {vista !== "profesionales" && <input type="hidden" name="vista" value={vista} />}
           <input type="date" name="fecha" defaultValue={fecha} className="input h-10 w-40" aria-label="Ir a fecha" />
-          <button className="btn-ghost">Ir</button>
+          <button className="btn-accion">Ir</button>
         </form>
       </div>
 
-      <div className="mb-6 flex flex-wrap gap-2">
-        <Link
-          href={q(fecha, "todos")}
-          className={`pill px-3.5 py-2 text-xs ${!profesionalId ? "bg-brand text-white" : "bg-card text-ink shadow-[var(--shadow-soft)]"}`}
-        >
-          Todos
-        </Link>
-        {pros.map(({ p }) => (
-          <Link
-            key={p.id}
-            href={q(fecha, p.id)}
-            className={`pill px-3.5 py-2 text-xs ${profesionalId === p.id ? "bg-brand text-white" : "bg-card text-ink shadow-[var(--shadow-soft)]"}`}
-          >
-            {p.nombre}
-          </Link>
-        ))}
-      </div>
+      <FiltrosAgenda base="/agenda" oculto={{ fecha, ...(vista !== "profesionales" && { vista }) }} sedeId={sede.id} filtro={filtro} />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {(["pendiente", "confirmado", "en_sala", "atendido", "ausente"] as EstadoTurno[]).map((e) => (
-          <div key={e} className="card flex items-center justify-between p-3">
-            <EstadoBadge estado={e} />
-            <span className="text-lg font-bold">{resumen(e)}</span>
-          </div>
-        ))}
-      </div>
-
-      {!lista && <AgendaCuadricula turnos={turnos} columnas={columnas} />}
-      {lista && <section className="card p-2">
-        {turnos.length === 0 && <Empty>No hay turnos para este día.</Empty>}
-        <ul className="divide-y divide-line/60">
-          {turnos.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-4 px-3 py-3">
-              <div className="w-14 text-center">
-                <p className="text-base font-bold tabular-nums">{fmtHora(t.inicio)}</p>
-                <p className="text-[11px] text-muted">{t.duracion} min</p>
-              </div>
-              <Avatar name={t.paciente} />
-              <div className="min-w-48 flex-1">
-                <Link href={`/pacientes/${t.pacienteId}`} className="text-sm font-semibold hover:text-brand">
-                  {t.paciente}
-                </Link>
-                <p className="text-xs text-muted">
-                  {t.motivo ?? "Consulta"} · {t.profesional}
-                  {t.sobreturno && <span className="ml-1.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-danger">SOBRETURNO</span>}
-                  {t.packVendidoId && (
-                    <Link href={`/packs/${t.packVendidoId}`} className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700" title="Sesión de un paquete prepagado: no se cobra">
-                      PAQUETE
-                    </Link>
-                  )}
-                  {t.origen === "portal" && (
-                    <span className="ml-1.5 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand" title="Reservado por el paciente en el portal web">
-                      WEB
-                    </span>
-                  )}
-                </p>
-              </div>
-              <EstadoBadge estado={t.estado} />
-              <div className="flex flex-wrap items-center gap-1.5">
-                {t.estado === "pendiente" && <EstadoBtn id={t.id} estado="confirmado" label="Confirmar" icon={<Check size={14} />} />}
-                {(t.estado === "pendiente" || t.estado === "confirmado") && (
-                  <EstadoBtn id={t.id} estado="en_sala" label="Llegó" icon={<DoorOpen size={14} />} />
-                )}
-                {puedeAtender(t.profesionalId) && t.estado !== "atendido" && t.estado !== "cancelado" && !t.tieneConsulta && (
-                  <AtenderBtn pacienteId={t.pacienteId} turnoId={t.id} profesionalId={t.profesionalId} />
-                )}
-                {(t.estado === "pendiente" || t.estado === "confirmado") && (
-                  <>
-                    <EstadoBtn id={t.id} estado="ausente" label="Ausente" icon={<UserX size={14} />} subtle />
-                    <EstadoBtn id={t.id} estado="cancelado" label="Cancelar" icon={<X size={14} />} subtle />
-                  </>
-                )}
-              </div>
-            </li>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Fichas
+          etiqueta="Forma de ver el día"
+          actual={vista}
+          opciones={[
+            { v: "profesionales", l: "Por profesional", href: url(fecha, "profesionales") },
+            ...(salas.length ? [{ v: "salas", l: "Por sala", href: url(fecha, "salas") }] : []),
+            { v: "lista", l: "Lista con acciones", href: url(fecha, "lista") },
+          ]}
+        />
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+          {(["pendiente", "confirmado", "en_sala", "en_atencion", "atendido", "ausente"] as EstadoTurno[]).map((e) => (
+            <span key={e} className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ background: ESTADOS[e].color }} />
+              {ESTADOS[e].label} <b className="font-semibold text-ink">{cuenta(e)}</b>
+            </span>
           ))}
-        </ul>
-      </section>}
+        </p>
+      </div>
+
+      {vista !== "lista" && <AgendaCuadricula turnos={enColumnas} columnas={columnas} ahora={fecha === hoy ? aMinutos(horaHHMM(new Date())) : undefined} />}
+      {vista === "lista" && (
+        <section className="card px-2">
+          {turnos.length === 0 && <Empty>No hay citas para este día con estos filtros.</Empty>}
+          <ul className="divide-y divide-line">
+            {turnos.map((t) => {
+              const porVenir = t.estado === "pendiente" || t.estado === "confirmado";
+              return (
+                <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3.5">
+                  <div className="w-14">
+                    <p className="font-semibold tabular-nums">{fmtHora(t.inicio)}</p>
+                    <p className="text-[13px] text-muted">{t.duracion} min</p>
+                  </div>
+                  <Avatar name={t.paciente} />
+                  <div className="min-w-52 flex-1">
+                    <Link href={`/pacientes/${t.pacienteId}`} className="font-semibold hover:text-brand">
+                      {t.paciente}
+                    </Link>
+                    <p className="text-[13px] text-muted">{[t.servicio ?? t.motivo ?? "Consulta", t.profesional, t.sala].filter(Boolean).join(", ")}</p>
+                    <p className="mt-0.5 flex flex-wrap gap-1.5">
+                      {t.sobreturno && <span className="pill bg-rose-50 text-danger">Sobreturno</span>}
+                      {t.packVendidoId && (
+                        <Link href={`/packs/${t.packVendidoId}`} className="pill bg-emerald-50 text-emerald-800" title="Sesión de un paquete prepagado: no se cobra">
+                          Paquete
+                        </Link>
+                      )}
+                      {ORIGEN[t.origen] && <span className="pill bg-well text-ink">Agendó por {ORIGEN[t.origen]}</span>}
+                      {t.exigeConsentimiento && (
+                        <Link href={`/pacientes/${t.pacienteId}/consentimiento?turno=${t.id}`} className={`pill ${t.consentimientoFirmado ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
+                          <FileSignature size={12} /> {t.consentimientoFirmado ? "Consentimiento firmado" : "Falta consentimiento"}
+                        </Link>
+                      )}
+                      {t.cuestionario && <span className="pill bg-well text-ink">Cuestionario {t.cuestionario === "completa" ? "respondido" : t.cuestionario === "omitida" ? "omitido" : "enviado"}</span>}
+                    </p>
+                  </div>
+                  <EstadoBadge estado={t.estado} />
+                  {opera && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {t.estado === "pendiente" && <EstadoBtn id={t.id} estado="confirmado" label="Confirmar" icon={<Check size={14} />} />}
+                      {porVenir && <EstadoBtn id={t.id} estado="en_sala" label="Llegó" icon={<DoorOpen size={14} />} />}
+                      {t.estado === "en_sala" && <EstadoBtn id={t.id} estado="en_atencion" label="Pasó a consulta" icon={<Play size={14} />} />}
+                      {puedeAtender(t.profesionalId) && !["atendido", "cancelado", "reprogramado"].includes(t.estado) && !t.tieneConsulta && <AtenderBtn pacienteId={t.pacienteId} turnoId={t.id} profesionalId={t.profesionalId} />}
+                      {puedeAgendar && ["pendiente", "confirmado", "ausente"].includes(t.estado) && (
+                        <Link href={`/agenda/nuevo?reprogramar=${t.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-muted hover:bg-well hover:text-ink">
+                          <CalendarClock size={14} /> Reprogramar
+                        </Link>
+                      )}
+                      {porVenir && moduloActivo("ia") && !t.cuestionario && t.inicio > new Date() && <AccionTurno action={mandarCuestionario} turnoId={t.id} label="Enviar cuestionario" icon={<MessageCircle size={14} />} />}
+                      {t.estado === "atendido" && <AccionTurno action={mandarIndicaciones} turnoId={t.id} label="Enviar indicaciones" icon={<MessageCircle size={14} />} />}
+                      {porVenir && (
+                        <>
+                          <EstadoBtn id={t.id} estado="ausente" label="No asistió" icon={<UserX size={14} />} subtle />
+                          <EstadoBtn id={t.id} estado="cancelado" label="Cancelar" icon={<X size={14} />} subtle />
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

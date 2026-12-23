@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, startTransition, useActionState, useContext, useEffect, useRef } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { ActionState } from "@/lib/action-state";
 
 const Pendiente = createContext(false);
@@ -19,22 +19,25 @@ export function ActionForm({
   children,
   className = "",
   limpiar = false,
+  exito,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   children: React.ReactNode;
   className?: string;
   /** Vacía el formulario al guardar (altas repetidas: evita registrar dos veces lo mismo). */
   limpiar?: boolean;
+  /** Mensaje al terminar bien (si la acción no lleva a otra página). */
+  exito?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, { error: null });
   const ref = useRef<HTMLFormElement>(null);
-  const inicial = useRef(state);
+  const [inicial] = useState(state);
   // Guardado con éxito dentro de un panel "Editar" → se cierra el panel.
   useEffect(() => {
-    if (state === inicial.current || state.error) return;
+    if (state === inicial || state.error) return;
     ref.current?.closest("details")?.removeAttribute("open");
     if (limpiar) ref.current?.reset();
-  }, [state, limpiar]);
+  }, [state, limpiar, inicial]);
   return (
     <form
       ref={ref}
@@ -51,6 +54,11 @@ export function ActionForm({
           {state.error}
         </p>
       )}
+      {exito && !pending && !state.error && state !== inicial && (
+        <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          {exito}
+        </p>
+      )}
       <Pendiente.Provider value={pending}>{children}</Pendiente.Provider>
     </form>
   );
@@ -61,9 +69,9 @@ export function SubmitButton({ children }: { children: React.ReactNode }) {
   const { pending } = useFormStatus();
   const enviando = enContexto || pending;
   return (
-    <button type="submit" className="btn-primary min-w-48" disabled={enviando}>
+    <button type="submit" className="btn-primary min-w-36" disabled={enviando}>
       {children}
-      {enviando ? <LoaderCircle size={16} className="animate-spin" /> : <ArrowRight size={16} strokeWidth={1.8} />}
+      {enviando && <LoaderCircle size={16} className="animate-spin" />}
     </button>
   );
 }

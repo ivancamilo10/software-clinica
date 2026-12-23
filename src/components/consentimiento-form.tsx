@@ -1,29 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { firmarConsentimiento } from "@/lib/consentimientos-actions";
+import { firmarConsentimiento, firmarPorEnlace } from "@/lib/consentimientos-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { FirmaPad } from "@/components/firma-pad";
 import { renderizarTexto, type VariablesTexto } from "@/lib/consentimiento-texto";
 
 type Props = {
-  pacienteId: number;
-  plantillaId: number;
+  /** Desde el enlace personal del paciente: el token reemplaza a la sesión y se verifica el documento. */
+  token?: string;
+  pacienteId?: number;
+  plantillaId?: number;
+  turnoId?: number;
+  procedimientoInicial?: string | null;
   texto: string;
   esProcedimiento: boolean;
   variables: Omit<VariablesTexto, "procedimiento">;
 };
 
-export function ConsentimientoForm({ pacienteId, plantillaId, texto, esProcedimiento, variables }: Props) {
-  const [procedimiento, setProcedimiento] = useState("");
+export function ConsentimientoForm({ token, pacienteId, plantillaId, turnoId, procedimientoInicial, texto, esProcedimiento, variables }: Props) {
+  const [procedimiento, setProcedimiento] = useState(procedimientoInicial ?? "");
   const [relacion, setRelacion] = useState<"paciente" | "representante">("paciente");
 
   return (
-    <ActionForm action={firmarConsentimiento} className="space-y-6">
-      <input type="hidden" name="pacienteId" value={pacienteId} />
-      <input type="hidden" name="plantillaId" value={plantillaId} />
+    <ActionForm action={token ? firmarPorEnlace : firmarConsentimiento} className="space-y-6">
+      {token ? (
+        <input type="hidden" name="token" value={token} />
+      ) : (
+        <>
+          <input type="hidden" name="pacienteId" value={pacienteId} />
+          <input type="hidden" name="plantillaId" value={plantillaId} />
+          {turnoId && <input type="hidden" name="turnoId" value={turnoId} />}
+        </>
+      )}
 
-      {esProcedimiento && (
+      {esProcedimiento && !token && (
         <label className="flex flex-col gap-1.5">
           <span className="label">Procedimiento *</span>
           <input name="procedimiento" className="input" value={procedimiento} onChange={(e) => setProcedimiento(e.target.value)} maxLength={200} required placeholder="Ej. Infiltración de rodilla" />
@@ -83,8 +94,16 @@ export function ConsentimientoForm({ pacienteId, plantillaId, texto, esProcedimi
 
       <label className="flex items-start gap-3 text-sm font-medium">
         <input type="checkbox" name="lectura" required className="mt-1" />
-        Se leyó el texto completo al firmante (o lo leyó él mismo) y se resolvieron sus dudas antes de firmar.
+        {token ? "Leí el texto completo, lo entendí y sé que puedo resolver mis dudas con el profesional antes del procedimiento." : "Se leyó el texto completo al firmante (o lo leyó él mismo) y se resolvieron sus dudas antes de firmar."}
       </label>
+
+      {token && (
+        <label className="flex max-w-xs flex-col gap-1.5">
+          <span className="label">Últimos 4 dígitos del documento del paciente</span>
+          <input name="verificacion" className="input" required minLength={4} maxLength={4} inputMode="numeric" autoComplete="off" />
+          <span className="text-[13px] text-muted">Así confirmamos que el enlace llegó a la persona correcta.</span>
+        </label>
+      )}
 
       <div className="flex justify-end">
         <SubmitButton>Firmar y guardar</SubmitButton>

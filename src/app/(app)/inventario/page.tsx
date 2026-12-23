@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { getMovimientos, getPorVencer, getProductosConStock, TIPOS_MOVIMIENTO, TIPOS_PRODUCTO } from "@/lib/inventario";
@@ -39,8 +40,18 @@ export default async function InventarioPage() {
                   <option value="insumo">Insumo</option>
                 </select>
               </Field>
-              <Field label="Código">
+              <Field label="SKU o código">
                 <input name="codigo" className="input" maxLength={30} />
+              </Field>
+              <Field label="Categoría">
+                <input name="categoria" className="input" maxLength={60} placeholder="Ej. Protección solar" />
+              </Field>
+              <Field label="IVA incluido en el precio">
+                <select name="ivaPorcentaje" className="input" defaultValue={0}>
+                  <option value={0}>Sin IVA</option>
+                  <option value={5}>5 %</option>
+                  <option value={19}>19 %</option>
+                </select>
               </Field>
               <Field label="Precio de venta">
                 <input name="precio" type="number" min={0} step={500} defaultValue={0} className="input" />
@@ -55,9 +66,6 @@ export default async function InventarioPage() {
                 <input name="stockMinimo" type="number" min={0} defaultValue={0} className="input" />
               </Field>
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="exentoIva" defaultChecked /> Exento de IVA
-            </label>
             <SubmitButton>Guardar producto</SubmitButton>
           </ActionForm>
         </Desplegable>
@@ -107,7 +115,8 @@ export default async function InventarioPage() {
                     <span className="block text-[15px] font-semibold">{p.nombre}</span>
                     <span className="block text-xs text-muted">
                       {TIPOS_PRODUCTO[p.tipo as keyof typeof TIPOS_PRODUCTO]}
-                      {p.codigo && ` · ${p.codigo}`} · {p.exentoIva ? "Exento de IVA" : "Con IVA"}
+                      {p.categoria && `, ${p.categoria}`}
+                      {p.codigo && `, SKU ${p.codigo}`}, {p.exentoIva ? "sin IVA" : `IVA ${p.ivaPorcentaje} % incluido`}
                     </span>
                   </span>
                   <span className="text-sm font-semibold tabular-nums">{p.tipo === "venta" ? fmtMoneda(p.precio) : "Insumo"}</span>
@@ -131,6 +140,9 @@ export default async function InventarioPage() {
                       <SubmitButton>Sumar</SubmitButton>
                     </ActionForm>
                   </details>
+                  <Link href={`/inventario/${p.id}`} className="btn-accion">
+                    Kardex
+                  </Link>
                   <details className="open:w-full">
                     <summary className="btn-accion w-fit list-none">Editar</summary>
                     <ActionForm action={editarProducto} className="mt-3 grid items-end gap-3 sm:grid-cols-2">
@@ -140,6 +152,19 @@ export default async function InventarioPage() {
                       </div>
                       <Field label="Nombre">
                         <input name="nombre" className="input" defaultValue={p.nombre} required />
+                      </Field>
+                      <Field label="SKU o código">
+                        <input name="codigo" className="input" defaultValue={p.codigo ?? ""} maxLength={30} />
+                      </Field>
+                      <Field label="Categoría">
+                        <input name="categoria" className="input" defaultValue={p.categoria ?? ""} maxLength={60} />
+                      </Field>
+                      <Field label="IVA incluido en el precio">
+                        <select name="ivaPorcentaje" className="input" defaultValue={p.exentoIva ? 0 : p.ivaPorcentaje}>
+                          <option value={0}>Sin IVA</option>
+                          <option value={5}>5 %</option>
+                          <option value={19}>19 %</option>
+                        </select>
                       </Field>
                       <Field label="Precio de venta">
                         <input name="precio" type="number" min={0} defaultValue={Number(p.precio)} className="input" />
@@ -202,7 +227,8 @@ export default async function InventarioPage() {
                 <select name="tipo" className="input" defaultValue="salida">
                   <option value="entrada">Entrada (compra)</option>
                   <option value="salida">Consumo en procedimiento</option>
-                  <option value="ajuste">Ajuste (+/−)</option>
+                  <option value="ajuste">Ajuste de conteo (+/−)</option>
+                  <option value="baja">Baja (vencido, dañado, perdido)</option>
                 </select>
               </Field>
               <Field label="Cantidad">

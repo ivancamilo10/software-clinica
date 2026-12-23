@@ -28,7 +28,7 @@ function Formulario({ p }: { p?: Awaited<ReturnType<typeof listPlantillas>>[numb
           <input name="nombre" className="input" defaultValue={p?.nombre} required minLength={4} maxLength={120} />
         </Field>
       </div>
-      <Field label="Texto" hint="Variables: {{paciente}}, {{documento}}, {{clinica}}, {{procedimiento}} y {{fecha}}. Al cambiar el texto sube la versión; lo ya firmado no se altera.">
+      <Field label="Texto" hint="Variables: {{paciente}}, {{documento}}, {{clinica}}, {{procedimiento}}, {{profesional}} y {{fecha}}. Al cambiar el texto sube la versión; lo ya firmado no se altera.">
         <textarea name="texto" className="input min-h-64 font-mono text-[13px]" defaultValue={p?.texto} required minLength={40} />
       </Field>
       <SubmitButton>{p ? "Guardar cambios" : "Crear consentimiento"}</SubmitButton>

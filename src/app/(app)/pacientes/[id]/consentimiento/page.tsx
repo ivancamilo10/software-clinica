@@ -3,11 +3,14 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { FileSignature } from "lucide-react";
 import { requerir } from "@/lib/auth";
-import { getPaciente } from "@/lib/queries";
+import { getPaciente, getTurno } from "@/lib/queries";
+import { serviciosConSalas } from "@/lib/salas";
+import { solicitarFirma } from "@/lib/consentimientos-actions";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { getNombreClinica, getPlantilla, listPlantillas } from "@/lib/consentimientos";
 import { nombreTipo } from "@/lib/consentimiento-texto";
 import { fmtFecha } from "@/lib/fechas";
-import { PageHeader } from "@/components/ui";
+import { Field, PageHeader } from "@/components/ui";
 import { ConsentimientoForm } from "@/components/consentimiento-form";
 
 export const metadata: Metadata = { title: "Consentimiento informado" };
@@ -15,7 +18,11 @@ export const metadata: Metadata = { title: "Consentimiento informado" };
 export default async function NuevoConsentimientoPage({ params, searchParams }: PageProps<"/pacientes/[id]/consentimiento">) {
   await requerir("consentimientos");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const plantillaId = typeof sp.plantilla === "string" ? Number(sp.plantilla) || undefined : undefined;
+  // Desde una cita: se propone el consentimiento que exige su servicio, con el procedimiento ya escrito.
+  const turno = typeof sp.turno === "string" ? await getTurno(Number(sp.turno) || 0) : null;
+  const deCita = turno && turno.pacienteId === Number(id) ? turno : null;
+  const servicio = deCita?.servicioId ? (await serviciosConSalas()).find((x) => x.id === deCita.servicioId) : undefined;
+  const plantillaId = (typeof sp.plantilla === "string" ? Number(sp.plantilla) || undefined : undefined) ?? servicio?.plantillaConsentimientoId ?? undefined;
   const [data, plantilla, plantillas, clinica] = await Promise.all([
     getPaciente(Number(id)),
     plantillaId ? getPlantilla(plantillaId) : null,
@@ -48,13 +55,31 @@ export default async function NuevoConsentimientoPage({ params, searchParams }: 
           ))}
         </section>
       ) : (
+        <>
+          <details className="card mb-6 p-4">
+            <summary className="cursor-pointer font-semibold text-brand">¿El paciente no está aquí? Envíale el enlace para firmar desde su celular</summary>
+            <ActionForm action={solicitarFirma} exito="Enlace enviado por WhatsApp. Lo verás como pendiente en la ficha hasta que firme." className="mt-4 space-y-3">
+              <input type="hidden" name="pacienteId" value={p.id} />
+              <input type="hidden" name="plantillaId" value={elegida.id} />
+              {deCita && <input type="hidden" name="turnoId" value={deCita.id} />}
+              {elegida.tipo === "procedimiento" && (
+                <Field label="Procedimiento">
+                  <input name="procedimiento" className="input" defaultValue={servicio?.nombre} required maxLength={200} />
+                </Field>
+              )}
+              <SubmitButton>Enviar por WhatsApp</SubmitButton>
+            </ActionForm>
+          </details>
         <ConsentimientoForm
           pacienteId={p.id}
           plantillaId={elegida.id}
+          turnoId={deCita?.id}
+          procedimientoInicial={servicio?.nombre}
           texto={elegida.texto}
           esProcedimiento={elegida.tipo === "procedimiento"}
           variables={{ paciente: `${p.nombres} ${p.apellidos}`, documento: `${p.tipoDocumento} ${p.documento}`, clinica, fecha: fmtFecha(new Date()) }}
         />
+        </>
       )}
     </div>
   );

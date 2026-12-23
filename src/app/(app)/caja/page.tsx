@@ -13,7 +13,7 @@ import { BuscadorPaciente } from "@/components/buscador-paciente";
 import { crearPago, marcarPagado } from "@/lib/actions";
 import { cobrarTurno } from "@/lib/convenios-actions";
 import { liquidar, servicioPorDefecto } from "@/lib/tarifas";
-import { Empty, Field, PageHeader, StatCard } from "@/components/ui";
+import { Empty, Field, Cifra, PageHeader } from "@/components/ui";
 import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { fmtFecha, fmtMoneda, horaHHMM, hoyISO } from "@/lib/fechas";
@@ -63,7 +63,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
           title="Caja"
           subtitle={`Cobros de consultas, pagos de aseguradoras y saldos pendientes · ${sede.nombre}`}
           action={
-            <div className="flex items-center gap-1 rounded-full bg-card p-1 border border-white shadow-[var(--shadow-soft)]">
+            <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
               <Link href={`/caja?mes=${mover(mes, -1)}`} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Mes anterior">
                 <ArrowLeft size={15} strokeWidth={1.6} />
               </Link>
@@ -133,14 +133,10 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
         </Link>
 
         <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-          <StatCard icon={Wallet} label={productos > 0 ? "Cobrado (con productos)" : "Cobrado en el mes"} value={fmtMoneda(cobrado)} tone="brand" />
-          <StatCard icon={Wallet} label="Pendiente de cobro" value={<span className="text-danger">{fmtMoneda(pendiente)}</span>} />
-          <StatCard icon={TrendingDown} label="Egresos del mes" value={fmtMoneda(gastos.total)} />
-          <StatCard
-            icon={Landmark}
-            label="Resultado (cobrado − egresos)"
-            value={<span className={cobrado - gastos.total < 0 ? "text-danger" : ""}>{fmtMoneda(cobrado - gastos.total)}</span>}
-          />
+          <Cifra k={productos > 0 ? "Cobrado (con productos)" : "Cobrado en el mes"} v={fmtMoneda(cobrado)} />
+          <Cifra k="Pendiente de cobro" v={fmtMoneda(pendiente)} tono={pendiente > 0 ? "alerta" : undefined} />
+          <Cifra k="Egresos del mes" v={fmtMoneda(gastos.total)} />
+          <Cifra k="Resultado (cobrado − egresos)" v={fmtMoneda(cobrado - gastos.total)} tono={cobrado - gastos.total < 0 ? "alerta" : undefined} />
         </div>
 
         {puede(u.rol, "exportar") && (
@@ -193,7 +189,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
                             <option value="transferencia">Transferencia</option>
                           </select>
                         )}
-                        <button className="h-8 whitespace-nowrap rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-[var(--shadow-brand)]">
+                        <button className="h-8 whitespace-nowrap rounded-lg bg-brand px-3 text-xs font-semibold text-white ">
                           {liq.paciente > 0 ? `Cobrar ${fmtMoneda(liq.paciente)}` : "Registrar (sin copago)"}
                         </button>
                       </form>

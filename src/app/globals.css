@@ -1,39 +1,43 @@
 @import "tailwindcss";
 
 /*
- * Sistema de diseño "premium" — base de la referencia "My Heart / Welcome Back",
- * afinada: radios contenidos (8–12 px), bordes nítidos hechos con sombra en anillo,
- * texto con más peso y contraste, y movimiento suave (respeta "reducir movimiento").
+ * Identidad: la mesa de trabajo de una dermatóloga.
+ * - Ciruela vascular: lo que se puede hacer (botones, enlaces, selección).
+ * - Dorado del logo: sólo "ahora" (la hora actual, dónde estás, lo que está en curso). No se usa de adorno.
+ * - Superficies planas con borde de 1 px; la sombra queda para lo que de verdad flota.
+ * - Commissioner con remates (eje FLAR) en títulos, que recuerdan el monograma GA; sin remates en el texto.
  */
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-commissioner), ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #f7fafc; /* fondo de página */
-  --color-frame: #f0f6f9; /* marco de la app */
-  --color-card: #ffffff; /* tarjetas */
-  --color-well: #eef4f7; /* pozos internos (gráficos, campos) */
-  --color-line: #dbe6ec;
-  --color-ink: #0f2433; /* texto principal */
-  --color-muted: #51697a; /* texto secundario (más contraste) */
-  --color-faint: #8aa0b0;
+  --color-canvas: #f6f5f8; /* porcelana */
+  --color-frame: #f6f5f8;
+  --color-card: #ffffff;
+  --color-well: #f0eef3;
+  --color-line: #e2dee7;
+  --color-ink: #2a1f30; /* berenjena */
+  --color-muted: #62566a;
+  --color-faint: #82778a;
 
-  --color-brand: #0e7c8c;
-  --color-brand-600: #0b6573;
-  --color-brand-700: #084e5a;
-  --color-brand-50: #e6f5f7;
+  --color-brand: #6a2546; /* ciruela */
+  --color-brand-600: #571c39;
+  --color-brand-700: #43152c;
+  --color-brand-50: #f7edf2;
+  --color-oro: #a87410;
+  --color-oro-claro: #f2c14e;
+  --color-oro-50: #fdf5e0;
 
-  --color-danger: #e5364a;
-  --color-success: #0f9f65;
-  --color-warning: #f59e0b;
+  --color-danger: #c02c26;
+  --color-success: #0f7a52;
+  --color-warning: #b45309;
 
-  /* Anillo de 1 px + sombras en capas: el "borde con sombra" de las tarjetas */
-  --ring-line: 0 0 0 1px rgb(15 36 51 / 0.07);
-  --shadow-soft: 0 0 0 1px rgb(15 36 51 / 0.06), 0 1px 2px rgb(15 36 51 / 0.05), 0 6px 16px -6px rgb(15 36 51 / 0.1);
-  --shadow-hover: 0 0 0 1px rgb(15 36 51 / 0.08), 0 2px 4px rgb(15 36 51 / 0.05), 0 14px 32px -10px rgb(15 36 51 / 0.18);
-  --shadow-float: 0 0 0 1px rgb(15 36 51 / 0.07), 0 4px 8px -2px rgb(15 36 51 / 0.06), 0 24px 48px -12px rgb(15 36 51 / 0.22);
-  --shadow-brand: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 1px rgb(8 78 90 / 0.9), 0 6px 16px -6px rgb(14 124 140 / 0.6);
-  --shadow-inset: inset 0 1px 2px rgb(15 36 51 / 0.05);
-  --shadow-focus: 0 0 0 4px rgb(14 124 140 / 0.14);
+  --ring-line: 0 0 0 1px var(--color-line);
+  --shadow-soft: 0 0 0 1px var(--color-line);
+  --shadow-hover: 0 0 0 1px #cbbfcb;
+  --shadow-float: 0 0 0 1px var(--color-line), 0 18px 40px -16px rgb(42 31 48 / 0.35);
+  --shadow-brand: 0 0 0 0 transparent;
+  --shadow-inset: 0 0 0 0 transparent;
+  --shadow-focus: 0 0 0 3px rgb(106 37 70 / 0.18);
 
   --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -42,25 +46,27 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  scroll-behavior: smooth;
 }
 
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
-  /* Inter: dígitos tabulares y formas más limpias */
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
-  letter-spacing: -0.006em;
+  font-variation-settings: "FLAR" 0, "VOLM" 0;
+}
+h1,
+h2,
+.con-remate {
+  font-variation-settings: "FLAR" 100, "VOLM" 20;
+  text-wrap: balance;
 }
 
 ::selection {
-  background: rgb(14 124 140 / 0.16);
+  background: rgb(106 37 70 / 0.16);
 }
 
-/* Barras de desplazamiento finas y discretas */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(15 36 51 / 0.18) transparent;
+  scrollbar-color: rgb(42 31 48 / 0.2) transparent;
 }
 
 :focus-visible {
@@ -68,17 +74,7 @@ body {
   outline-offset: 2px;
 }
 
-/* ───────── Movimiento ───────── */
-@keyframes entrada {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
+/* ───────── Movimiento: sólo responde a lo que hace la persona ───────── */
 @keyframes brillo {
   from {
     background-position: -200% 0;
@@ -90,23 +86,22 @@ body {
 @keyframes aparecer {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-4px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-
-/* Cada página entra con un leve deslizamiento, sección por sección */
-.pagina > * > * {
-  animation: entrada 0.5s var(--ease-suave) both;
+/* El único momento con movimiento propio: la aguja de la lente gira hasta la hora actual al abrir el día. */
+@keyframes aguja {
+  from {
+    transform: rotate(calc(var(--angulo) - 60deg));
+  }
+  to {
+    transform: rotate(var(--angulo));
+  }
 }
-.pagina > * > *:nth-child(2) { animation-delay: 50ms; }
-.pagina > * > *:nth-child(3) { animation-delay: 100ms; }
-.pagina > * > *:nth-child(4) { animation-delay: 150ms; }
-.pagina > * > *:nth-child(5) { animation-delay: 200ms; }
-.pagina > * > *:nth-child(n + 6) { animation-delay: 250ms; }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -121,35 +116,30 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-xl bg-card;
+    @apply rounded-[10px] bg-card;
     box-shadow: var(--shadow-soft);
-    transition:
-      box-shadow 0.25s var(--ease-suave),
-      transform 0.25s var(--ease-suave);
   }
   a.card:hover,
   .card-hover:hover {
-    box-shadow: var(--shadow-hover);
-    transform: translateY(-2px);
+    box-shadow: 0 0 0 1px var(--color-brand);
   }
 
   .well {
     @apply rounded-lg bg-well;
-    box-shadow: var(--shadow-inset), var(--ring-line);
   }
 
   /* Botón pequeño de acción en filas y tarjetas (Editar, Eliminar) */
   .btn-accion {
-    @apply inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-white px-4 text-[14px] font-semibold text-ink/70 transition
+    @apply inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-white px-3.5 text-[14px] font-semibold text-ink/70 transition
       hover:text-brand active:scale-[0.97] disabled:opacity-50;
     box-shadow: var(--shadow-soft);
   }
   .btn-accion:hover {
-    box-shadow: 0 0 0 1px rgb(14 124 140 / 0.45), 0 4px 12px -6px rgb(14 124 140 / 0.4);
+    box-shadow: 0 0 0 1px var(--color-brand);
   }
   details[open] > summary.btn-accion {
     @apply text-brand;
-    box-shadow: 0 0 0 1px rgb(14 124 140 / 0.5);
+    box-shadow: 0 0 0 1px var(--color-brand);
   }
   details[open] > summary.btn-accion + * {
     animation: aparecer 0.2s var(--ease-suave) both;
@@ -157,7 +147,7 @@ body {
 
   /* Botón cuadrado redondeado (campana, flechas) */
   .btn-circle {
-    @apply grid size-12 shrink-0 place-items-center rounded-xl bg-card text-ink transition
+    @apply grid size-11 shrink-0 place-items-center rounded-lg bg-card text-ink transition
       hover:text-brand active:scale-95;
     box-shadow: var(--shadow-soft);
   }
@@ -170,18 +160,16 @@ body {
   }
 
   .btn-primary {
-    @apply inline-flex h-[3.25rem] cursor-pointer items-center justify-center gap-2.5 rounded-xl px-6 text-base font-semibold tracking-[-0.01em] text-white transition
-      active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
-    background: linear-gradient(180deg, #1aa3a6 0%, var(--color-brand) 55%, var(--color-brand-600) 100%);
-    box-shadow: var(--shadow-brand);
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-5 text-[15px] font-semibold text-white transition-colors
+      disabled:cursor-not-allowed disabled:opacity-55;
   }
   .btn-primary:hover {
-    background: linear-gradient(180deg, #158f92 0%, var(--color-brand-600) 60%, var(--color-brand-700) 100%);
+    background: var(--color-brand-600);
   }
 
   .btn-ghost {
-    @apply inline-flex h-[3.25rem] cursor-pointer items-center justify-center gap-2 rounded-xl bg-card px-5 text-base font-semibold text-ink transition
-      hover:text-brand active:scale-[0.98];
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-card px-4 text-[15px] font-semibold text-ink transition-colors
+      hover:text-brand;
     box-shadow: var(--shadow-soft);
   }
   .btn-ghost:hover {
@@ -190,36 +178,26 @@ body {
 
   /* Ícono en cuadro (tarjetas de métricas) */
   .icon-tile {
-    @apply grid size-12 place-items-center rounded-xl bg-well text-ink;
-    box-shadow: var(--ring-line);
+    @apply grid size-11 shrink-0 place-items-center rounded-lg bg-well text-ink;
   }
   .icon-tile[data-tone="brand"] {
-    @apply text-white;
-    background: linear-gradient(180deg, #1aa3a6, var(--color-brand-600));
-    box-shadow: var(--shadow-brand);
+    @apply bg-brand-50 text-brand;
   }
 
-  /* Título de sección con punto azul: "• Heart Conditions" */
   .section-title {
-    @apply flex items-center gap-2 text-[16px] font-semibold tracking-[-0.015em] text-ink;
-  }
-  .section-title::before {
-    content: "";
-    @apply size-1.5 rounded-full bg-brand;
-    box-shadow: 0 0 0 3px rgb(14 124 140 / 0.15);
+    @apply flex items-center gap-2 text-[18px] font-semibold leading-snug text-ink;
   }
 
   .label {
-    @apply text-[13px] font-semibold tracking-[-0.005em] text-ink/70;
+    @apply text-[13px] font-medium text-muted;
   }
 
   .input {
-    @apply h-12 w-full rounded-xl bg-white px-4 text-[15px] font-medium text-ink outline-none transition placeholder:font-normal placeholder:text-faint;
-    border: 1px solid var(--color-line);
-    box-shadow: 0 1px 2px rgb(15 36 51 / 0.04);
+    @apply h-11 w-full rounded-lg bg-white px-3.5 text-[15px] text-ink outline-none transition placeholder:font-normal placeholder:text-faint;
+    border: 1px solid #cfc8d6;
   }
   .input:hover {
-    border-color: #c3d3dd;
+    border-color: #a99db3;
   }
   .input:focus,
   .input:focus-visible {
@@ -237,7 +215,7 @@ body {
   select.input {
     @apply cursor-pointer pr-10;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236e6455' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2362566a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     background-size: 16px;
@@ -260,7 +238,6 @@ body {
 
   .pill {
     @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
   }
 
   .fila {
@@ -268,13 +245,12 @@ body {
   }
   .fila:hover {
     @apply bg-well;
-    box-shadow: var(--ring-line);
   }
 
   /* Esqueleto de carga con brillo */
   .esqueleto {
     @apply rounded-xl;
-    background: linear-gradient(90deg, #e3edf2 0%, #f4f8fa 40%, #e3edf2 80%) 0 0 / 200% 100%;
+    background: linear-gradient(90deg, #e9e5ed 0%, #f6f4f8 40%, #e9e5ed 80%) 0 0 / 200% 100%;
     animation: brillo 1.6s linear infinite;
   }
 
@@ -286,15 +262,9 @@ body {
   }
 }
 
-/* Pantalla de ingreso: paleta clínica (azul profundo y verde azulado) en lugar del dorado de la marca. */
-.tema-clinico .btn-primary {
-  background: linear-gradient(180deg, #1aa3a6 0%, #0f7c8a 60%, #0b5f73 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 6px 16px -6px rgb(15 124 138 / 0.6);
-}
-.tema-clinico .btn-primary:hover {
-  background: linear-gradient(180deg, #158f92 0%, #0b6c7a 60%, #094c5e 100%);
-}
-.tema-clinico .input:focus {
-  border-color: #0f7c8a;
-  box-shadow: 0 0 0 4px rgb(15 124 138 / 0.15);
+/* Impresión: tinta sobre papel */
+@media print {
+  body {
+    background: white;
+  }
 }

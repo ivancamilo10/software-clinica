@@ -4,28 +4,32 @@ import { requerir } from "@/lib/auth";
 import { Pencil, Search } from "lucide-react";
 import { Eliminar } from "@/components/ui/crud";
 import { eliminarPaciente } from "@/lib/crud-actions";
-import { listPacientes } from "@/lib/queries";
-import { Avatar, Empty, LinkButton, PageHeader } from "@/components/ui";
+import { puede } from "@/lib/permisos";
+import { listPacientes, PACIENTES_POR_PAGINA } from "@/lib/queries";
+import { Avatar, Empty, LinkButton, PageHeader, Paginas } from "@/components/ui";
 import { edad, fmtFecha } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Pacientes" };
 
 export default async function PacientesPage({ searchParams }: PageProps<"/pacientes">) {
-  await requerir("pacientes");
+  const u = await requerir("pacientes");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
-  const lista = await listPacientes(q || undefined);
+  const pagina = Math.max(1, Number(sp.pagina) || 1);
+  const archivados = sp.archivados === "1";
+  const { lista, total } = await listPacientes(q || undefined, pagina, archivados);
+  const edita = puede(u.rol, "editarPaciente");
 
   return (
     <div>
       <PageHeader
         title="Pacientes"
-        subtitle={`${lista.length} ${q ? "resultados" : "pacientes registrados"}`}
-        action={<LinkButton href="/pacientes/nuevo">Nuevo paciente</LinkButton>}
+        subtitle={`${total} ${q ? "resultados" : archivados ? "historias en archivo" : "pacientes registrados"}`}
+        action={edita && <LinkButton href="/pacientes/nuevo">Nuevo paciente</LinkButton>}
       />
 
       <form className="mb-6 flex max-w-md items-center gap-2" role="search">
-        <input name="q" defaultValue={q} placeholder="Nombre, apellido o documento…" className="input" aria-label="Buscar paciente" />
+        <input name="q" defaultValue={q} placeholder="Nombre, documento o celular…" className="input" aria-label="Buscar paciente" />
         <button className="btn-circle" aria-label="Buscar">
           <Search size={16} strokeWidth={1.6} />
         </button>
@@ -57,14 +61,24 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
             <span className="text-sm">{p.cobertura ?? "Particular"}</span>
             <span className="text-sm text-muted">{p.ultimaVisita ? fmtFecha(new Date(p.ultimaVisita)) : "Sin visitas"}</span>
             <span className="flex w-[190px] items-center justify-end gap-2">
-              <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
-                <Pencil size={13} strokeWidth={1.8} /> Editar
-              </Link>
-              <Eliminar action={eliminarPaciente} id={p.id} nombre={p.nombre} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
+              {edita && (
+                <>
+                  <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
+                    <Pencil size={13} strokeWidth={1.8} /> Editar
+                  </Link>
+                  <Eliminar action={eliminarPaciente} id={p.id} nombre={p.nombre} aviso="Solo se puede si no tiene turnos, consultas ni pagos." />
+                </>
+              )}
             </span>
           </div>
         ))}
       </div>
+      <Paginas pagina={pagina} total={total} porPagina={PACIENTES_POR_PAGINA} href={(n) => `/pacientes?${new URLSearchParams({ ...(q && { q }), ...(archivados && { archivados: "1" }), pagina: String(n) })}`} />
+      <p className="mt-4 text-sm">
+        <Link href={archivados ? "/pacientes" : "/pacientes?archivados=1"} className="font-semibold text-brand hover:underline">
+          {archivados ? "Volver a los pacientes activos" : "Ver historias en archivo pasivo"}
+        </Link>
+      </p>
     </div>
   );
 }

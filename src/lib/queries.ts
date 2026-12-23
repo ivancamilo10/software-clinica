@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { hoyISO, rangoDia, sumarDias } from "./fechas";
 
@@ -89,7 +89,9 @@ export async function getPanel(sedeId: number, opciones: { profesionalId?: numbe
 
 /* ───────────── Pacientes ───────────── */
 
-export async function listPacientes(q?: string) {
+export const PACIENTES_POR_PAGINA = 50;
+
+export async function listPacientes(q?: string, pagina = 1, archivados = false) {
   await connection();
   const filtro = q
     ? or(
@@ -97,9 +99,15 @@ export async function listPacientes(q?: string) {
         ilike(pacientes.apellidos, `%${q}%`),
         ilike(pacientes.documento, `%${q}%`),
         ilike(nombrePaciente, `%${q}%`),
+        ilike(sql`regexp_replace(coalesce(${pacientes.telefono}, ''), '\\D', '', 'g')`, `%${q}%`),
       )
     : undefined;
-  return db
+  // La búsqueda encuentra también a los archivados; la lista diaria no los muestra.
+  const donde = and(filtro, archivados ? isNotNull(pacientes.archivadoEn) : q ? undefined : isNull(pacientes.archivadoEn));
+  const [[{ total }], lista] = await Promise.all([db.select({ total: sql<number>`count(*)::int` }).from(pacientes).where(donde), consulta()]);
+  return { total, lista };
+
+  function consulta() { return db
     .select({
       id: pacientes.id,
       nombre: nombrePaciente,
@@ -108,14 +116,17 @@ export async function listPacientes(q?: string) {
       fechaNacimiento: pacientes.fechaNacimiento,
       telefono: pacientes.telefono,
       cobertura,
+      archivadoEn: pacientes.archivadoEn,
       ultimaVisita: sql<Date | null>`(select max(${consultas.fecha}) from ${consultas} where ${consultas.pacienteId} = ${pacientes.id})`,
     })
     .from(pacientes)
     .leftJoin(planes, eq(pacientes.planId, planes.id))
     .leftJoin(aseguradoras, eq(planes.aseguradoraId, aseguradoras.id))
-    .where(filtro)
+    .where(donde)
     .orderBy(asc(pacientes.apellidos), asc(pacientes.nombres))
-    .limit(200);
+    .limit(PACIENTES_POR_PAGINA)
+    .offset((pagina - 1) * PACIENTES_POR_PAGINA);
+  }
 }
 
 export async function getPaciente(id: number) {
@@ -182,11 +193,13 @@ export async function getPorCobrar(sedeId: number) {
 
 /* ───────────── Agenda ───────────── */
 
-export async function getAgenda(fecha: string, sedeId: number, profesionalId?: number) {
+export async function getAgenda(fecha: string, sedeId: number, { profesionalId, servicioId, salaId }: { profesionalId?: number; servicioId?: number; salaId?: number } = {}) {
   await connection();
   const { inicio, fin } = rangoDia(fecha);
   const conds = [eq(turnos.sedeId, sedeId), gte(turnos.inicio, inicio), lt(turnos.inicio, fin)];
   if (profesionalId) conds.push(eq(turnos.profesionalId, profesionalId));
+  if (servicioId) conds.push(eq(turnos.servicioId, servicioId));
+  if (salaId) conds.push(eq(turnos.salaId, salaId));
   return db
     .select({
       id: turnos.id,
@@ -204,12 +217,20 @@ export async function getAgenda(fecha: string, sedeId: number, profesionalId?: n
       profesionalId: profesionales.id,
       profesional: profesionales.nombre,
       especialidad: especialidades.nombre,
+      salaId: turnos.salaId,
+      sala: schema.salas.nombre,
+      servicio: schema.servicios.nombre,
+      exigeConsentimiento: sql<boolean>`${schema.servicios.plantillaConsentimientoId} is not null`,
+      consentimientoFirmado: sql<boolean>`exists(select 1 from consentimientos_firmados cf where cf.turno_id = ${turnos.id} and cf.decision = 'acepta')`,
+      cuestionario: sql<string | null>`(select a.estado from anamnesis_previas a where a.turno_id = ${turnos.id})`,
       tieneConsulta: sql<boolean>`exists(select 1 from ${consultas} where ${consultas.turnoId} = ${turnos.id})`,
     })
     .from(turnos)
     .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
     .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
     .innerJoin(especialidades, eq(profesionales.especialidadId, especialidades.id))
+    .leftJoin(schema.salas, eq(turnos.salaId, schema.salas.id))
+    .leftJoin(schema.servicios, eq(turnos.servicioId, schema.servicios.id))
     .where(and(...conds))
     .orderBy(asc(turnos.inicio));
 }

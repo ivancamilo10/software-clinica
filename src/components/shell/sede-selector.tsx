@@ -11,9 +11,9 @@ export function SedeSelector({ sedes, actual }: { sedes: Sede[]; actual: Sede })
   const pathname = usePathname();
   const qs = useSearchParams().toString();
 
-  const base = "flex h-10 items-center gap-2 rounded-xl bg-card pl-2 pr-3 text-sm font-semibold tracking-[-0.01em] shadow-[var(--shadow-soft)] transition hover:shadow-[var(--shadow-hover)]";
+  const base = "flex h-10 items-center gap-2 rounded-xl bg-card pl-2 pr-3 text-sm font-semibold  shadow-[var(--shadow-soft)] transition hover:shadow-[var(--shadow-hover)]";
   const icono = (
-    <span className="grid size-7 place-items-center rounded-md bg-brand-50 text-brand shadow-[inset_0_0_0_1px_rgb(11_99_246/0.15)]">
+    <span className="grid size-7 place-items-center rounded-md bg-brand-50 text-brand ">
       <Building2 size={14} strokeWidth={1.8} />
     </span>
   );

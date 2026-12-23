@@ -276,7 +276,7 @@ export function CamaraFotos({ inicial }: { inicial: PacienteEncontrado | null })
                 type="button"
                 onClick={() => setTipo(t.v)}
                 aria-pressed={tipo === t.v}
-                className={`h-12 rounded-xl text-[15px] font-semibold transition ${tipo === t.v ? "bg-brand text-white shadow-[var(--shadow-brand)]" : "bg-well text-ink/70 hover:bg-brand-50 hover:text-brand"}`}
+                className={`h-12 rounded-xl text-[15px] font-semibold transition ${tipo === t.v ? "bg-brand text-white " : "bg-well text-ink/70 hover:bg-brand-50 hover:text-brand"}`}
               >
                 {t.l}
               </button>

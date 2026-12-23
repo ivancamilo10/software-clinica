@@ -10,20 +10,12 @@ import { LinkButton, PageHeader } from "@/components/ui";
 import { VistaToggle } from "@/components/vista-toggle";
 import { puede } from "@/lib/permisos";
 import { aMinutos, DIAS_CORTOS, diaSemana, horaHHMM, hoyISO, lunesDe, sumarDias } from "@/lib/fechas";
-import type { EstadoTurno } from "@/db/schema";
+import { ESTADOS } from "@/components/ui";
+import { FiltrosAgenda, leerFiltros, qsFiltros } from "@/components/filtros-agenda";
 
 export const metadata: Metadata = { title: "Agenda semanal" };
 
 const PX_HORA = 56;
-const TONO: Record<EstadoTurno, string> = {
-  pendiente: "border-amber-400 bg-amber-50 text-amber-900",
-  confirmado: "border-brand bg-brand-50 text-ink",
-  en_sala: "border-violet-500 bg-violet-50 text-violet-900",
-  atendido: "border-emerald-500 bg-emerald-50 text-emerald-900",
-  ausente: "border-rose-400 bg-rose-50 text-rose-900",
-  cancelado: "border-line bg-well text-faint",
-};
-
 /** Reparte turnos que se superponen en "carriles" lado a lado (cuando se ven varios profesionales). */
 function carriles<T extends { ini: number; fin: number }>(items: T[]) {
   const finCarril: number[] = [];
@@ -55,10 +47,10 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
   const sp = await searchParams;
   const base = typeof sp.semana === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.semana) ? sp.semana : hoyISO();
   const lunes = lunesDe(base);
-  const profesionalId =
-    typeof sp.profesional === "string" ? Number(sp.profesional) || undefined : u.rol === "medico" ? (u.profesionalId ?? undefined) : undefined;
+  const filtro = leerFiltros(sp, u);
+  const { profesionalId } = filtro;
 
-  const [{ dias }, pros] = await Promise.all([getSemana(lunes, sede.id, profesionalId), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
+  const [{ dias }, pros] = await Promise.all([getSemana(lunes, sede.id, filtro), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
 
   // Rango de horas visible: de la primera franja/turno a la última (mínimo 7–19).
   const minutos = dias.flatMap((d) => [
@@ -70,7 +62,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
   const horas = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
   const y = (min: number) => ((min - h0 * 60) / 60) * PX_HORA;
 
-  const q = (semana: string, p?: number | "todos") => `/agenda/semana?semana=${semana}${p ? `&profesional=${p}` : ""}`;
+  const q = (semana: string) => `/agenda/semana?semana=${semana}${qsFiltros(filtro)}`;
   const hoy = hoyISO();
   const rango = `${new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${lunes}T12:00:00Z`))} – ${new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${sumarDias(lunes, 6)}T12:00:00Z`))}`;
 
@@ -83,47 +75,31 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <VistaToggle actual="semana" dia={lunes >= hoy || sumarDias(lunes, 6) < hoy ? lunes : hoy} semana={lunes} profesional={profesionalId} />
-        <div className="flex items-center gap-1 rounded-full bg-card p-1 border border-white shadow-[var(--shadow-soft)]">
-          <Link href={q(sumarDias(lunes, -7), profesionalId)} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Semana anterior">
+        <VistaToggle actual="semana" fecha={lunes >= hoy || sumarDias(lunes, 6) < hoy ? lunes : hoy} qs={qsFiltros(filtro)} />
+        <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
+          <Link href={q(sumarDias(lunes, -7))} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Semana anterior">
             <ArrowLeft size={15} strokeWidth={1.6} />
           </Link>
           <span className="min-w-48 px-2 text-center text-sm font-medium">{rango}</span>
-          <Link href={q(sumarDias(lunes, 7), profesionalId)} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Semana siguiente">
+          <Link href={q(sumarDias(lunes, 7))} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Semana siguiente">
             <ArrowRight size={15} strokeWidth={1.6} />
           </Link>
         </div>
         {lunes !== lunesDe(hoy) && (
-          <Link href={q(hoy, profesionalId)} className="btn-ghost">
+          <Link href={q(hoy)} className="btn-ghost">
             <CalendarDays size={15} strokeWidth={1.6} /> Esta semana
           </Link>
         )}
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-2">
-        <Link
-          href={q(lunes, "todos")}
-          className={`pill px-3.5 py-2 text-xs ${!profesionalId ? "bg-brand text-white" : "bg-card text-ink shadow-[var(--shadow-soft)]"}`}
-        >
-          Todos
-        </Link>
-        {pros.map(({ p }) => (
-          <Link
-            key={p.id}
-            href={q(lunes, p.id)}
-            className={`pill px-3.5 py-2 text-xs ${profesionalId === p.id ? "bg-brand text-white" : "bg-card text-ink shadow-[var(--shadow-soft)]"}`}
-          >
-            {p.nombre}
-          </Link>
-        ))}
-      </div>
+      <FiltrosAgenda base="/agenda/semana" oculto={{ semana: lunes }} sedeId={sede.id} filtro={filtro} />
 
       <div className="card overflow-x-auto p-3">
         <div className="grid min-w-[860px] grid-cols-[48px_repeat(7,minmax(0,1fr))] gap-x-1.5">
           {/* Encabezados */}
           <div />
           {dias.map((d) => {
-            const feriado = d.bloqueos.find(({ b }) => b.tipo !== "licencia");
+            const feriado = d.bloqueos.find(({ b }) => (b.tipo === "feriado" || b.tipo === "cierre_sede") && !b.horaDesde);
             return (
               <Link
                 key={d.fecha}
@@ -150,8 +126,9 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
 
           {/* Días */}
           {dias.map((d) => {
-            const cerrado = d.bloqueos.find(({ b }) => b.tipo !== "licencia");
-            const licencias = d.bloqueos.filter(({ b }) => b.tipo === "licencia");
+            const cerrado = d.bloqueos.find(({ b }) => (b.tipo === "feriado" || b.tipo === "cierre_sede") && !b.horaDesde);
+            const parciales = d.bloqueos.filter(({ b }) => b.horaDesde);
+            const licencias = d.bloqueos.filter(({ b }) => (b.tipo === "licencia" || b.tipo === "sala") && !b.horaDesde);
             const { items, total } = carriles(
               d.turnos.map((t) => {
                 const ini = aMinutos(horaHHMM(t.inicio));
@@ -167,6 +144,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                 {unir(d.franjas).map(([a, b]) => (
                   <div key={a} className="absolute inset-x-0 rounded-lg bg-white ring-1 ring-inset ring-brand/20" style={{ top: y(a), height: y(b) - y(a) }} />
                 ))}
+                {d.fecha === hoy && <div className="absolute inset-x-0 z-20 border-t-2 border-oro" style={{ top: y(aMinutos(horaHHMM(new Date()))) }} aria-hidden />}
                 {/* Día bloqueado */}
                 {cerrado && (
                   <div className="absolute inset-0 z-10 grid place-items-center rounded-xl bg-[repeating-linear-gradient(135deg,rgb(244_63_94/0.08)_0_8px,transparent_8px_16px)] p-2 text-center text-[11px] font-semibold text-rose-700">
@@ -175,8 +153,13 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                 )}
                 {licencias.map(({ b, profesional }) => (
                   <p key={b.id} className="absolute inset-x-1 top-1 z-10 truncate rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">
-                    Licencia: {profesional}
+                    {b.tipo === "sala" ? b.motivo : `Licencia: ${profesional}`}
                   </p>
+                ))}
+                {parciales.map(({ b }) => (
+                  <div key={b.id} title={b.motivo} className="absolute inset-x-0 z-10 overflow-hidden bg-[repeating-linear-gradient(135deg,rgb(42_31_48/0.12)_0_6px,transparent_6px_12px)] px-1.5 text-[11px] text-muted" style={{ top: y(aMinutos(b.horaDesde!)), height: y(aMinutos(b.horaHasta ?? "23:59")) - y(aMinutos(b.horaDesde!)) }}>
+                    {b.motivo}
+                  </div>
                 ))}
                 {/* Turnos */}
                 {items.map(({ t, ini, fin, carril }) => (
@@ -184,8 +167,10 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                     key={t.id}
                     href={`/pacientes/${t.pacienteId}`}
                     title={`${horaHHMM(t.inicio)} · ${t.paciente} · ${t.profesional}${t.sobreturno ? " · sobreturno" : ""}`}
-                    className={`absolute z-20 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-[10px] leading-tight shadow-[var(--shadow-soft)] transition hover:z-30 hover:shadow-[var(--shadow-float)] ${TONO[t.estado]}`}
+                    className={`absolute z-20 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-[10px] leading-tight shadow-[var(--shadow-soft)] transition hover:z-30 hover:shadow-[var(--shadow-float)] text-ink`}
                     style={{
+                      borderColor: ESTADOS[t.estado].color,
+                      background: `color-mix(in srgb, ${ESTADOS[t.estado].color} 22%, white)`,
                       top: y(ini) + 1,
                       height: Math.max(18, y(fin) - y(ini) - 2),
                       left: `calc(${(carril / total) * 100}% + 2px)`,

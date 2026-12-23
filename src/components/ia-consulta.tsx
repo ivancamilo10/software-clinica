@@ -1,18 +1,34 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Sparkles, Square } from "lucide-react";
+import { ClipboardList, Mic, Square, Trash2, Upload } from "lucide-react";
 
-export type EstadoIA = "lista" | "sin_clave" | "sin_autorizacion";
+export type EstadoIA = "sin_plan" | "lista" | "sin_clave" | "sin_autorizacion";
 
 const MAX_SEGUNDOS = 15 * 60;
 
-/** Dictado y resumen. Entrega borradores: el médico los revisa antes de firmar. */
-export function IaConsulta({ pacienteId, estado, alDictar }: { pacienteId: number; estado: EstadoIA; alDictar: (campos: Record<string, string>) => void }) {
-  const [fase, setFase] = useState<"libre" | "grabando" | "procesando" | "resumiendo">("libre");
+/** Dictado, audio subido y cuestionario previo. Entrega borradores: el médico los revisa antes de firmar. */
+export function IaConsulta({
+  pacienteId,
+  turnoId,
+  estado,
+  alDictar,
+  hayCuestionario,
+  conBorrador,
+  alDescartar,
+}: {
+  pacienteId: number;
+  turnoId?: number;
+  estado: EstadoIA;
+  alDictar: (campos: Record<string, string>) => void;
+  hayCuestionario: boolean;
+  conBorrador: boolean;
+  alDescartar: () => void;
+}) {
+  const [fase, setFase] = useState<"libre" | "grabando" | "procesando">("libre");
   const [segundos, setSegundos] = useState(0);
   const [aviso, setAviso] = useState<{ error?: boolean; texto: string }>();
-  const [puntos, setPuntos] = useState<string[]>();
+  const [transcripcion, setTranscripcion] = useState<string>();
   const grabadora = useRef<MediaRecorder | null>(null);
   const reloj = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
@@ -37,6 +53,41 @@ export function IaConsulta({ pacienteId, estado, alDictar }: { pacienteId: numbe
   };
   const fallo = (e: unknown) => setAviso({ error: true, texto: e instanceof Error ? e.message : "No se pudo completar." });
 
+  const enviarAudio = async (archivo: File, segundos: number) => {
+    setFase("procesando");
+    setAviso(undefined);
+    const fd = new FormData();
+    fd.append("pacienteId", String(pacienteId));
+    if (turnoId) fd.append("turnoId", String(turnoId));
+    fd.append("segundos", String(segundos));
+    fd.append("audio", archivo);
+    try {
+      const r = (await pedir("/api/ia/dictado", { method: "POST", body: fd })) as { campos: Record<string, string>; transcripcion: string; descartado: string[] };
+      alDictar(r.campos);
+      setTranscripcion(r.transcripcion);
+      setAviso({ texto: `Borrador puesto en el formulario. Revísalo todo antes de guardar.${r.descartado.length ? ` Se descartó texto de ${r.descartado.join(", ")} que no dictaste.` : ""}` });
+    } catch (e) {
+      fallo(e);
+    }
+    setFase("libre");
+  };
+
+  const borrador = async (accion: "cuestionario" | "descartar") => {
+    setAviso(undefined);
+    try {
+      const r = (await pedir("/api/ia/borrador", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pacienteId, accion }) })) as { campos?: Record<string, string> };
+      if (r.campos) {
+        alDictar(r.campos);
+        setAviso({ texto: "Las respuestas del paciente quedaron en el formulario como borrador. Confírmalas con él." });
+      } else {
+        alDescartar();
+        setAviso({ texto: "Borrador descartado. Borra del formulario lo que no quieras conservar." });
+      }
+    } catch (e) {
+      fallo(e);
+    }
+  };
+
   const grabar = async () => {
     setAviso(undefined);
     let stream: MediaStream;
@@ -54,17 +105,7 @@ export function IaConsulta({ pacienteId, estado, alDictar }: { pacienteId: numbe
       stream.getTracks().forEach((t) => t.stop());
       setFase("procesando");
       const tipo = g.mimeType.split(";")[0] || "audio/webm";
-      const fd = new FormData();
-      fd.append("pacienteId", String(pacienteId));
-      fd.append("segundos", String(Math.round((Date.now() - inicio) / 1000)));
-      fd.append("audio", new File(trozos, `dictado.${tipo.includes("mp4") ? "mp4" : "webm"}`, { type: tipo }));
-      try {
-        const { campos } = await pedir("/api/ia/dictado", { method: "POST", body: fd });
-        alDictar(campos);
-        setAviso({ texto: "Borrador puesto en el formulario. Revísalo todo antes de guardar." });
-      } catch (e) {
-        fallo(e);
-      }
+      await enviarAudio(new File(trozos, `dictado.${tipo.includes("mp4") ? "mp4" : "webm"}`, { type: tipo }), Math.round((Date.now() - inicio) / 1000));
       setFase("libre");
     };
     grabadora.current = g;
@@ -78,22 +119,10 @@ export function IaConsulta({ pacienteId, estado, alDictar }: { pacienteId: numbe
     }, 500);
   };
 
-  const resumir = async () => {
-    setAviso(undefined);
-    setFase("resumiendo");
-    try {
-      const r = await pedir("/api/ia/resumen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pacienteId }) });
-      setPuntos(r.puntos);
-    } catch (e) {
-      fallo(e);
-    }
-    setFase("libre");
-  };
-
   if (estado !== "lista")
     return (
       <p className="mb-4 rounded-xl bg-well px-4 py-3 text-sm text-muted">
-        {estado === "sin_clave" ? "Dictado y resumen con IA: pendientes de activar (falta la clave del proveedor)." : "Para usar dictado y resumen con IA, el paciente debe firmar la autorización de tratamiento de datos."}
+        {estado === "sin_plan" ? "El dictado y el resumen con IA hacen parte del plan Avanzado." : estado === "sin_clave" ? "El dictado con IA está sin activar: falta la clave del proveedor (OPENAI_API_KEY)." : "Para usar el dictado con IA, el paciente debe firmar la autorización de tratamiento de datos."}
       </p>
     );
 
@@ -109,9 +138,29 @@ export function IaConsulta({ pacienteId, estado, alDictar }: { pacienteId: numbe
             <Mic size={15} /> {fase === "procesando" ? "Transcribiendo…" : "Dictar consulta"}
           </button>
         )}
-        <button type="button" className="btn-ghost" onClick={resumir} disabled={fase !== "libre"}>
-          <Sparkles size={15} /> {fase === "resumiendo" ? "Resumiendo…" : "Resumir historial"}
-        </button>
+        <label className={`btn-ghost cursor-pointer ${fase !== "libre" ? "pointer-events-none opacity-55" : ""}`}>
+          <Upload size={15} /> Subir audio
+          <input
+            type="file"
+            accept="audio/*"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void enviarAudio(f, 0);
+            }}
+          />
+        </label>
+        {hayCuestionario && (
+          <button type="button" className="btn-ghost" onClick={() => void borrador("cuestionario")} disabled={fase !== "libre"}>
+            <ClipboardList size={15} /> Traer respuestas del paciente
+          </button>
+        )}
+        {conBorrador && (
+          <button type="button" className="btn-ghost" onClick={() => void borrador("descartar")}>
+            <Trash2 size={15} /> Descartar borrador
+          </button>
+        )}
         <p className="text-xs text-muted">La IA sólo redacta borradores: no diagnostica y nada se guarda sin tu firma.</p>
       </div>
       {aviso && (
@@ -119,15 +168,11 @@ export function IaConsulta({ pacienteId, estado, alDictar }: { pacienteId: numbe
           {aviso.texto}
         </p>
       )}
-      {puntos && (
-        <div className="rounded-lg bg-well px-4 py-3 text-sm">
-          <p className="mb-1 font-semibold">Resumen generado por IA. Verifícalo contra la historia.</p>
-          <ul className="list-disc space-y-1 pl-5">
-            {puntos.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ul>
-        </div>
+      {transcripcion && (
+        <details className="rounded-lg bg-well px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Lo que se transcribió</summary>
+          <p className="mt-2 whitespace-pre-line">{transcripcion}</p>
+        </details>
       )}
     </section>
   );

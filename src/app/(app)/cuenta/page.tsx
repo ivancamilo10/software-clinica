@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { getUsuarioActual } from "@/lib/auth";
 import { actualizarPerfil, cambiarMiPassword } from "@/lib/usuarios-actions";
-import { Field, PageHeader } from "@/components/ui";
+import { Aviso, Field, PageHeader } from "@/components/ui";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { FirmaProfesional } from "@/components/firma-profesional";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { ROL_LABEL } from "@/lib/permisos";
 import { PASSWORD_MIN } from "@/lib/password";
@@ -13,6 +16,7 @@ const MENSAJES: Record<string, string> = { perfil: "Perfil actualizado.", passwo
 export default async function CuentaPage({ searchParams }: PageProps<"/cuenta">) {
   const u = await getUsuarioActual();
   const { ok } = await searchParams;
+  const [pro] = u.profesionalId ? await db.select({ id: schema.profesionales.id, registro: schema.profesionales.registro, firma: schema.profesionales.firma }).from(schema.profesionales).where(eq(schema.profesionales.id, u.profesionalId)) : [];
   const mensaje = typeof ok === "string" ? MENSAJES[ok] : undefined;
 
   return (
@@ -30,6 +34,15 @@ export default async function CuentaPage({ searchParams }: PageProps<"/cuenta">)
         </Field>
         <SubmitButton>Guardar perfil</SubmitButton>
       </ActionForm>
+
+      {pro && (
+        <section className="card space-y-3 p-6">
+          <h2 className="section-title">Mi firma profesional</h2>
+          <p className="text-sm text-muted">Se estampa en cada consulta y nota aclaratoria que firmas{pro.registro ? `, junto a tu registro ${pro.registro}` : ""}. Lo ya firmado conserva la firma anterior.</p>
+          {!pro.registro && <Aviso tono="aviso">Tu ficha no tiene registro profesional: sin él no podrás firmar. Pídele al administrador que lo agregue.</Aviso>}
+          <FirmaProfesional profesionalId={pro.id} actual={pro.firma} />
+        </section>
+      )}
 
       <ActionForm action={cambiarMiPassword} className="card space-y-4 p-6">
         <h2 className="section-title">Cambiar contraseña</h2>

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { CalendarOff, Clock, PartyPopper, Plane, Trash2, Warehouse } from "lucide-react";
+import { CalendarOff, DoorClosed, Clock, PartyPopper, Plane, Trash2, Warehouse } from "lucide-react";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
+import { listSalas } from "@/lib/salas";
 import { getConfigDisponibilidad } from "@/lib/disponibilidad";
 import { agregarHorario, cargarFestivos, crearBloqueo, eliminarBloqueo, eliminarHorario } from "@/lib/disponibilidad-actions";
 import { Avatar, Empty, Field, PageHeader } from "@/components/ui";
@@ -19,6 +20,7 @@ const TIPOS = {
   feriado: { label: "Feriado", icon: PartyPopper, cls: "bg-rose-50 text-rose-700" },
   cierre_sede: { label: "Cierre de sede", icon: Warehouse, cls: "bg-amber-50 text-amber-700" },
   licencia: { label: "Licencia", icon: Plane, cls: "bg-violet-50 text-violet-700" },
+  sala: { label: "Sala fuera de servicio", icon: DoorClosed, cls: "bg-well text-ink" },
 } as const;
 
 const fmtRango = (a: string, b: string) => {
@@ -31,7 +33,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
   await requerir("disponibilidad");
   const sede = await requerirSede();
   const sp = await searchParams;
-  const { profesionales, bloqueos } = await getConfigDisponibilidad(sede.id);
+  const [{ profesionales, bloqueos }, salas] = await Promise.all([getConfigDisponibilidad(sede.id), listSalas(sede.id)]);
   const anio = Number(hoyISO().slice(0, 4));
 
   const mensaje =
@@ -54,7 +56,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Disponibilidad"
+        title="Horarios y bloqueos"
         subtitle={`Horarios de atención de cada profesional en ${sede.nombre}, y los días en que no se atiende. Los turnos sólo se pueden dar dentro de estos horarios.`}
       />
       {mensaje && (
@@ -162,7 +164,7 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
             <h2 className="section-title mb-4">Días sin atención</h2>
             <div className="card p-2">
               {bloqueos.length === 0 && <Empty>No hay bloqueos próximos.</Empty>}
-              {bloqueos.map(({ b, profesional, sede: nombreSede }) => {
+              {bloqueos.map(({ b, profesional, sede: nombreSede, sala }) => {
                 const T = TIPOS[b.tipo];
                 return (
                   <div key={b.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5">
@@ -172,7 +174,8 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{b.motivo}</p>
                       <p className="text-[11px] text-muted">
-                        {fmtRango(b.desde, b.hasta)} · {b.tipo === "licencia" ? profesional : b.tipo === "cierre_sede" ? nombreSede : "Toda la organización"}
+                        {fmtRango(b.desde, b.hasta)} · {b.tipo === "licencia" ? profesional : b.tipo === "cierre_sede" ? nombreSede : b.tipo === "sala" ? sala : "Toda la organización"}
+                        {b.horaDesde && `, de ${b.horaDesde} a ${b.horaHasta}`}
                       </p>
                     </div>
                     <form action={eliminarBloqueo}>
@@ -216,6 +219,26 @@ export default async function DisponibilidadPage({ searchParams }: PageProps<"/d
                   <input type="date" name="hasta" defaultValue={hoyISO()} className="input" required />
                 </Field>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Hora de inicio" hint="Vacía: todo el día">
+                  <input type="time" name="horaDesde" step={300} className="input" />
+                </Field>
+                <Field label="Hora de fin">
+                  <input type="time" name="horaHasta" step={300} className="input" />
+                </Field>
+              </div>
+              {salas.length > 0 && (
+                <Field label="Sala (si el bloqueo es de una sala)">
+                  <select name="salaId" className="input" defaultValue="">
+                    <option value="">—</option>
+                    {salas.map(({ s }) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <Field label="Profesional (licencias)">
                 <select name="profesionalId" className="input" defaultValue="">
                   <option value="">—</option>

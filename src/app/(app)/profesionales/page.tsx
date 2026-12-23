@@ -8,6 +8,7 @@ import { Avatar, Field, PageHeader } from "@/components/ui";
 import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { SedesCheckboxes } from "@/components/sedes-checkboxes";
+import { FirmaProfesional } from "@/components/firma-profesional";
 import { Editar, Eliminar } from "@/components/ui/crud";
 import { editarProfesional, eliminarProfesional } from "@/lib/crud-actions";
 
@@ -42,7 +43,7 @@ export default async function ProfesionalesPage({ searchParams }: PageProps<"/pr
                 <div className="min-w-0 flex-1">
                   <h3 className="truncate font-semibold">{p.nombre}</h3>
                   <p className="text-xs text-muted">
-                    {especialidad} · {p.registro ?? "sin registro"}
+                    {especialidad} · {p.registro ? `registro ${p.registro}` : <b className="text-danger">falta el registro profesional</b>}
                   </p>
                 </div>
               </div>
@@ -72,7 +73,7 @@ export default async function ProfesionalesPage({ searchParams }: PageProps<"/pr
                     </Field>
                     <div className="grid grid-cols-2 gap-2">
                       <Field label="Registro">
-                        <input name="registro" className="input" defaultValue={p.registro ?? ""} />
+                        <input name="registro" className="input" defaultValue={p.registro ?? ""} required minLength={3} />
                       </Field>
                       <Field label="Teléfono">
                         <input name="telefono" className="input" defaultValue={p.telefono ?? ""} />
@@ -92,6 +93,9 @@ export default async function ProfesionalesPage({ searchParams }: PageProps<"/pr
                     <SubmitButton>Guardar cambios</SubmitButton>
                   </ActionForm>
                 </Editar>
+                <Editar titulo={`Firma · ${p.nombre}`} etiqueta={p.firma ? "Firma" : "Cargar firma"} ancho="w-96">
+                  <FirmaProfesional profesionalId={p.id} actual={p.firma} />
+                </Editar>
                 <Eliminar action={eliminarProfesional} id={p.id} nombre={p.nombre} />
                 <Link href={`/agenda?profesional=${p.id}`} className="btn-accion">
                   <CalendarDays size={13} /> Agenda
@@ -101,7 +105,7 @@ export default async function ProfesionalesPage({ searchParams }: PageProps<"/pr
                     <summary className="cursor-pointer list-none text-xs font-semibold text-muted hover:text-brand [&::-webkit-details-marker]:hidden">
                       Sedes
                     </summary>
-                    <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl bg-card p-4 border border-white shadow-[var(--shadow-float)]">
+                    <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl bg-card p-4 shadow-[var(--shadow-float)]">
                       <ActionForm action={actualizarSedesProfesional} className="space-y-3">
                         <input type="hidden" name="id" value={p.id} />
                         <p className="label">¿Dónde atiende?</p>
@@ -139,8 +143,8 @@ export default async function ProfesionalesPage({ searchParams }: PageProps<"/pr
           <Field label="Sedes donde atiende *">
             <SedesCheckboxes sedes={sedes} marcadas={sedes.length === 1 ? [sedes[0].id] : []} />
           </Field>
-          <Field label="Registro médico">
-            <input name="registro" className="input" />
+          <Field label="Registro médico o tarjeta profesional *" hint="Aparece en cada consulta firmada.">
+            <input name="registro" className="input" required minLength={3} />
           </Field>
           <Field label="Correo">
             <input name="email" type="email" className="input" />

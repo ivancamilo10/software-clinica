@@ -3,12 +3,16 @@ import { forbidden, notFound } from "next/navigation";
 import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
 import { modoIA } from "@/lib/ia";
 import type { Metadata } from "next";
-import { AlertTriangle, History } from "lucide-react";
-import { accesoHC, auditar, getUltimaConsulta } from "@/lib/hc";
+import { AlertTriangle } from "lucide-react";
+import { accesoHC, auditar, auditarLecturaDiferida } from "@/lib/hc";
+import { borradoresSinRevisar } from "@/lib/borradores";
+import { resumenHistorial } from "@/lib/resumen";
+import { moduloActivo } from "@/lib/plan";
+import { PanelResumen } from "@/components/panel-resumen";
 import { requerir } from "@/lib/auth";
 import { getPaciente, getTurno } from "@/lib/queries";
 import { ConsultaForm } from "@/components/consulta-form";
-import { edad, fmtFecha } from "@/lib/fechas";
+import { edad } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Nueva consulta" };
 
@@ -18,30 +22,33 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
   const turnoId = typeof sp.turno === "string" ? Number(sp.turno) || undefined : undefined;
   const pacienteId = Number(id);
   // Todo en paralelo: una sola espera de red en lugar de cuatro seguidas.
-  const [data, acceso, turno, ultima, consentimientos] = await Promise.all([
+  const [data, acceso, turno, consentimientos, borradores] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     turnoId ? getTurno(turnoId) : null,
-    getUltimaConsulta(pacienteId),
     getConsentimientosPaciente(pacienteId),
+    borradoresSinRevisar(pacienteId, u.id),
   ]);
-  const ia = modoIA() === "sin_clave" ? "sin_clave" : (await tieneAutorizacionDatos(pacienteId)) ? "lista" : "sin_autorizacion";
+  const ia = !moduloActivo("ia") ? "sin_plan" : modoIA() === "sin_clave" ? "sin_clave" : (await tieneAutorizacionDatos(pacienteId)) ? "lista" : "sin_autorizacion";
   const conConsentimiento = consentimientos.some((c) => (c.tipo === "atencion" || c.tipo === "procedimiento") && c.decision === "acepta" && !c.revocadoEn);
   if (!data) notFound();
   if (!acceso.ok) {
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó registrar una consulta sin ser tratante" });
     forbidden();
   }
+  await auditarLecturaDiferida(u, pacienteId, acceso.via, "Resumen del historial al abrir la consulta");
   const p = data.paciente;
+  const resumen = await resumenHistorial(p);
   const t = turno && turno.pacienteId === p.id ? turno : null;
   const años = edad(p.fechaNacimiento);
 
   return (
-    <div className="max-w-4xl">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0">
       <div className="mb-6 space-y-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand">Nueva consulta</p>
-          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] sm:text-[30px]">
+          <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">
+            <span className="sr-only">Nueva consulta de </span>
             {p.nombres} {p.apellidos}
           </h1>
           <p className="mt-1 text-sm font-medium text-muted">
@@ -56,49 +63,11 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
             </Link>
           </p>
         )}
-        {p.alergias && (
-          <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">
-            <AlertTriangle size={16} /> Alergias: {p.alergias}
-          </p>
-        )}
-        {ultima && (
-          <details className="card text-sm">
-            <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 font-semibold">
-              <History size={15} className="text-brand" />
-              Última consulta · {fmtFecha(ultima.fecha)}
-              <span className="truncate font-normal text-muted">— {ultima.diagnostico ?? ultima.motivo}</span>
-            </summary>
-            <div className="space-y-2 border-t border-line/60 px-4 py-3 text-[13px]">
-              <p>
-                <span className="label">Motivo</span> {ultima.motivo}
-              </p>
-              {ultima.diagnostico && (
-                <p>
-                  <span className="label">Diagnóstico</span> {ultima.codigoCie10 ? `${ultima.codigoCie10} · ` : ""}
-                  {ultima.diagnostico}
-                </p>
-              )}
-              {ultima.tratamiento && (
-                <p className="whitespace-pre-line">
-                  <span className="label">Plan</span> {ultima.tratamiento}
-                </p>
-              )}
-              {ultima.receta && (
-                <p className="whitespace-pre-line">
-                  <span className="label">Fórmula</span> {ultima.receta}
-                </p>
-              )}
-              {ultima.control && (
-                <p>
-                  <span className="label">Control indicado</span> {ultima.control}
-                </p>
-              )}
-            </div>
-          </details>
-        )}
       </div>
 
-      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} ia={ia} />
+      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} ia={ia} borradorPendiente={borradores.length > 0} hayCuestionario={!!resumen.cuestionario} />
+      </div>
+      <PanelResumen pacienteId={p.id} r={resumen} iaLista={ia === "lista"} />
     </div>
   );
 }

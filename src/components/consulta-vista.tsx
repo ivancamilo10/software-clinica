@@ -56,11 +56,12 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
         title={c.huella ? `Huella SHA-256: ${c.huella}` : undefined}
       >
         {integra ? <ShieldCheck size={12} /> : <AlertTriangle size={12} />}
-        {integra ? `Firmada por ${profesional}${registro ? ` (${registro})` : ""} · ${c.firmadaEn ? fmtFechaHora(c.firmadaEn) : ""}` : "¡Alterada! El contenido no coincide con la firma"}
+        {integra ? `Firmada por ${c.autorNombre ?? profesional}${(c.autorRegistro ?? registro) ? ` (${c.autorRegistro ?? registro})` : ""} · ${c.firmadaEn ? fmtFechaHora(c.firmadaEn) : ""}` : "¡Alterada! El contenido no coincide con la firma"}
       </p>
 
       <dl className="mt-4 space-y-4">
-        <Bloque t="Enfermedad actual" v={c.anamnesis} />
+        <Bloque t="Enfermedad actual" v={c.enfermedadActual} />
+        <Bloque t={c.enfermedadActual ? "Anamnesis" : "Enfermedad actual y anamnesis"} v={c.anamnesis} />
         <Bloque t="Antecedentes" v={c.antecedentes} />
         <Bloque t="Revisión por sistemas" v={c.revisionSistemas} />
 
@@ -81,6 +82,7 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
         )}
 
         <Bloque t="Examen físico" v={c.examenFisico} />
+        <Bloque t="Evolución" v={c.evolucion} />
         <Bloque t="Análisis" v={c.analisis} />
 
         {(c.diagnostico || c.diagnosticosRelacionados) && (
@@ -100,7 +102,7 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
 
         {hayPlan && (
           <div className="space-y-4 rounded-xl bg-well/70 p-4 print:bg-transparent print:p-0 print:pt-2">
-            <p className="text-xs font-bold uppercase tracking-wide text-muted">Plan</p>
+            <p className="font-semibold">Plan</p>
             <Bloque t="Tratamiento e indicaciones" v={c.tratamiento} />
             <Bloque t="Fórmula médica" v={c.receta} />
             <Bloque t="Exámenes y procedimientos solicitados" v={c.ordenes} />
@@ -112,12 +114,25 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
         )}
       </dl>
 
-      {enmiendas.map(({ e, profesional: autor }) => (
+      <footer className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-line pt-3 text-xs text-muted">
+        {c.autorFirma && (
+          // eslint-disable-next-line @next/next/no-img-element -- firma en data URL
+          <img src={c.autorFirma} alt={`Firma de ${c.autorNombre}`} className="h-14 w-auto" />
+        )}
+        <span>
+          Folio {c.id}. Huella {c.huella?.slice(0, 16)}…{c.iaAsistida && " Redactada con apoyo de IA, revisada y firmada por el profesional."}
+        </span>
+      </footer>
+
+      {enmiendas.map(({ e, profesional: autor, integra: notaIntegra }) => (
         <div key={e.id} className="mt-4 break-inside-avoid rounded-xl border-l-4 border-amber-400 bg-amber-50/60 p-3 text-[13px] print:bg-transparent">
           <p className="text-xs font-semibold text-amber-800">
-            Enmienda · {fmtFechaHora(e.fecha)} · {autor} — {e.motivo}
+            Nota aclaratoria del {fmtFechaHora(e.fecha)}: {e.motivo}
           </p>
           <p className="mt-1 whitespace-pre-line">{e.texto}</p>
+          <p className={`mt-2 text-xs ${notaIntegra ? "text-muted" : "font-semibold text-danger"}`}>
+            {notaIntegra ? `Firmada por ${e.autorNombre ?? autor}${e.autorRegistro ? `, registro ${e.autorRegistro}` : ""}. Huella ${e.huella?.slice(0, 16)}…` : "¡Alterada! La nota no coincide con su firma."}
+          </p>
         </div>
       ))}
       {children}

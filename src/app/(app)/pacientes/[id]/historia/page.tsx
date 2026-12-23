@@ -54,7 +54,12 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
         <Link href={`/pacientes/${p.id}`} className="btn-ghost">
           <ArrowLeft size={15} /> Volver a la ficha
         </Link>
-        <BotonImprimirHistoria pacienteId={p.id} />
+        <div className="flex flex-wrap items-center gap-2">
+          <a href={`/pacientes/${p.id}/historia/interoperabilidad`} className="btn-ghost" title="Resumen de atención en formato HL7 FHIR para otras instituciones">
+            Exportar para interoperabilidad
+          </a>
+          <BotonImprimirHistoria pacienteId={p.id} />
+        </div>
       </div>
 
       <header className="border-b-2 border-ink pb-3">
@@ -113,7 +118,7 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
       )}
 
       <footer className="border-t border-line pt-3 text-[11px] text-muted">
-        Documento confidencial (Ley 23 de 1981, Resolución 1995 de 1999). Cada evolución está firmada digitalmente; la huella SHA-256 permite verificar que su contenido no fue alterado.
+        Documento reservado (Ley 23 de 1981, Resolución 1995 de 1999, Ley 2015 de 2020 y Resolución 866 de 2021; la vigencia y aplicación de estas normas se valida con la asesoría jurídica de la consulta). Cada evolución está firmada digitalmente; la huella SHA-256 permite verificar que su contenido no fue alterado.
       </footer>
     </div>
   );

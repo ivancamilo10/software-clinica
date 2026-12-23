@@ -1,106 +1,95 @@
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { EstadoTurno } from "@/db/schema";
-import { Spotlight } from "./efectos";
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] sm:text-[30px]">{title}</h1>
-        {subtitle && <p className="mt-1.5 text-sm font-medium text-muted">{subtitle}</p>}
+        <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-[70ch] text-[15px] text-muted">{subtitle}</p>}
       </div>
       {action}
     </div>
   );
 }
 
-/** Tarjeta de métrica: ícono + etiqueta + valor arriba, pozo con gráfico y chip de valor abajo. */
-export function StatCard({
-  icon: Icon,
-  label,
-  value,
-  tone = "neutral",
-  chart,
-  chip,
-  chipSub,
-  chipTone = "white",
-  href,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: React.ReactNode;
-  tone?: "neutral" | "brand";
-  chart?: React.ReactNode;
-  chip?: React.ReactNode;
-  chipSub?: string;
-  chipTone?: "white" | "brand";
-  href?: string;
-}) {
-  const body = (
-    <Spotlight className={`card flex h-full flex-col gap-3 p-2 ${href ? "card-hover" : ""}`}>
-      <div className="flex items-center gap-3 p-1">
-        <span className="icon-tile" data-tone={tone}>
-          <Icon size={18} strokeWidth={1.6} />
-        </span>
-        <div className="min-w-0">
-          <p className="label truncate">{label}</p>
-          <p className="text-[15px] font-bold tracking-[-0.02em]">{value}</p>
-        </div>
-      </div>
-      {(chart || chip) && (
-        <div className="well flex h-20 items-stretch overflow-hidden">
-          <div className="min-w-0 flex-1 px-3 py-2 text-brand">{chart}</div>
-          {chip !== undefined && (
-            <div
-              className={`m-1 flex w-14 flex-col items-center justify-center rounded-lg text-center ${
-                chipTone === "brand" ? "bg-brand text-white shadow-[var(--shadow-brand)]" : "bg-white text-ink"
-              }`}
-            >
-              <span className="text-sm font-bold leading-none">{chip}</span>
-              {chipSub && <span className={`mt-1 text-[10px] ${chipTone === "brand" ? "text-white/80" : "text-muted"}`}>{chipSub}</span>}
-            </div>
-          )}
-        </div>
-      )}
-    </Spotlight>
+/** Cifra con su nombre y, si hace falta, qué significa o cómo cambió. */
+export function Cifra({ k, v, sub, href, tono }: { k: string; v: React.ReactNode; sub?: React.ReactNode; href?: string; tono?: "alerta" | "bien" }) {
+  const cuerpo = (
+    <div className={`card h-full px-4 py-3.5 ${href ? "card-hover" : ""}`}>
+      <p className="label">{k}</p>
+      <p className={`mt-0.5 text-[26px] font-semibold leading-tight tabular-nums ${tono === "alerta" ? "text-danger" : tono === "bien" ? "text-success" : ""}`}>{v}</p>
+      {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
+    </div>
   );
-  return href ? (
-    <Link href={href} className="block rounded-xl">
-      {body}
-    </Link>
-  ) : (
-    body
+  return href ? <Link href={href}>{cuerpo}</Link> : cuerpo;
+}
+
+const AVISO = { info: "bg-brand-50 text-brand-700", aviso: "bg-amber-50 text-amber-900", bien: "bg-emerald-50 text-emerald-800", error: "bg-rose-50 text-danger" } as const;
+
+/** Mensaje dentro de la página: qué pasa y qué se puede hacer. */
+export function Aviso({ tono = "info", children, className = "" }: { tono?: keyof typeof AVISO; children: React.ReactNode; className?: string }) {
+  return (
+    <div role={tono === "error" ? "alert" : "status"} className={`rounded-lg px-4 py-3 text-sm ${AVISO[tono]} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Filtros como fichas: la elegida se ve rellena. */
+export function Fichas({ opciones, actual, etiqueta }: { opciones: { v: string; l: React.ReactNode; href: string }[]; actual: string; etiqueta: string }) {
+  return (
+    <nav aria-label={etiqueta} className="flex flex-wrap gap-1.5">
+      {opciones.map((o) => (
+        <Link key={o.v} href={o.href} aria-current={o.v === actual ? "true" : undefined} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors ${o.v === actual ? "bg-brand text-white" : "bg-card text-ink shadow-[var(--shadow-soft)] hover:text-brand"}`}>
+          {o.l}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function Paginas({ pagina, total, porPagina, href }: { pagina: number; total: number; porPagina: number; href: (n: number) => string }) {
+  const n = Math.max(1, Math.ceil(total / porPagina));
+  if (n === 1) return null;
+  return (
+    <nav aria-label="Páginas" className="mt-4 flex items-center justify-between text-sm text-muted">
+      {pagina > 1 ? <Link href={href(pagina - 1)} className="btn-accion">Anterior</Link> : <span />}
+      <span>
+        Página {pagina} de {n}
+      </span>
+      {pagina < n ? <Link href={href(pagina + 1)} className="btn-accion">Siguiente</Link> : <span />}
+    </nav>
   );
 }
 
 export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
   const initials = name
-    .replace(/^(Dra?\.)\s*/, "")
+    .replace(/^(Dra?\.|Ft\.)\s*/, "")
     .split(/\s+/)
     .slice(0, 2)
     .map((s) => s[0])
     .join("")
     .toUpperCase();
-  // tono estable según el nombre
-  const hues = ["from-amber-200 to-yellow-300", "from-rose-200 to-orange-300", "from-stone-200 to-stone-300", "from-yellow-200 to-amber-300", "from-orange-100 to-amber-200"];
-  const hue = hues[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % hues.length];
   const dim = size === "sm" ? "size-8 text-[11px]" : size === "lg" ? "size-16 text-lg" : "size-10 text-xs";
   return (
-    <span className={`grid shrink-0 place-items-center rounded-[10px] bg-gradient-to-br ${hue} font-bold text-ink/70 shadow-[inset_0_0_0_1px_rgb(16_24_40/0.06)] ${dim}`} aria-hidden>
+    <span className={`grid shrink-0 place-items-center rounded-full bg-brand-50 font-semibold text-brand ${dim}`} aria-hidden>
       {initials}
     </span>
   );
 }
 
-const ESTADOS: Record<EstadoTurno, { label: string; cls: string }> = {
-  pendiente: { label: "Pendiente", cls: "bg-amber-50 text-amber-700" },
-  confirmado: { label: "Confirmado", cls: "bg-brand-50 text-brand" },
-  en_sala: { label: "En sala", cls: "bg-violet-50 text-violet-700" },
-  atendido: { label: "Atendido", cls: "bg-emerald-50 text-emerald-700" },
-  ausente: { label: "Ausente", cls: "bg-rose-50 text-danger" },
-  cancelado: { label: "Cancelado", cls: "bg-slate-100 text-muted" },
+/** El dorado queda reservado para lo que está pasando ahora. */
+export const ESTADOS: Record<EstadoTurno, { label: string; cls: string; color: string }> = {
+  pendiente: { label: "Pendiente", cls: "bg-well text-ink", color: "#b9afc2" },
+  confirmado: { label: "Confirmado", cls: "bg-brand-50 text-brand", color: "#b97a98" },
+  en_sala: { label: "En sala", cls: "bg-violet-50 text-violet-800", color: "#6a2546" },
+  en_atencion: { label: "En atención", cls: "bg-oro-50 text-oro", color: "#d99a1c" },
+  atendido: { label: "Atendido", cls: "bg-emerald-50 text-emerald-800", color: "#3f8f70" },
+  ausente: { label: "No asistió", cls: "bg-rose-50 text-danger", color: "#d0605a" },
+  cancelado: { label: "Cancelado", cls: "bg-well text-muted", color: "#d9d3de" },
+  reprogramado: { label: "Reprogramado", cls: "bg-well text-muted", color: "#d9d3de" },
 };
 export const estadoLabel = (e: EstadoTurno) => ESTADOS[e].label;
 
@@ -108,7 +97,7 @@ export function EstadoBadge({ estado }: { estado: EstadoTurno }) {
   const e = ESTADOS[estado];
   return (
     <span className={`pill ${e.cls}`}>
-      <span className="size-1.5 rounded-full bg-current" />
+      <span className="size-2 rounded-full" style={{ background: e.color }} />
       {e.label}
     </span>
   );
@@ -118,7 +107,6 @@ export function LinkButton({ href, children, variant = "primary" }: { href: stri
   return (
     <Link href={href} className={variant === "primary" ? "btn-primary" : "btn-ghost"}>
       {children}
-      {variant === "primary" && <ArrowRight size={16} strokeWidth={1.8} />}
     </Link>
   );
 }
@@ -128,7 +116,7 @@ export function CornerLink({ href, label }: { href: string; label: string }) {
     <Link
       href={href}
       aria-label={label}
-      className="grid size-7 place-items-center rounded-lg bg-brand text-white shadow-[var(--shadow-brand)] transition hover:bg-brand-600 active:scale-95"
+      className="grid size-7 place-items-center rounded-lg bg-brand text-white  transition hover:bg-brand-600 active:scale-95"
     >
       <ArrowUpRight size={14} strokeWidth={2} />
     </Link>
@@ -136,7 +124,7 @@ export function CornerLink({ href, label }: { href: string; label: string }) {
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-[#d5dae1] bg-white/50 px-4 py-10 text-center text-sm font-medium text-muted">{children}</p>;
+  return <p className="rounded-xl bg-well/60 px-4 py-8 text-center text-sm text-muted">{children}</p>;
 }
 
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {

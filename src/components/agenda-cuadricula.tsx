@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { EstadoTurno } from "@/db/schema";
+import { ESTADOS } from "@/components/ui";
 import { aMinutos, deMinutos, fmtHora } from "@/lib/fechas";
 
 type TurnoCuadricula = {
@@ -11,29 +12,14 @@ type TurnoCuadricula = {
   sobreturno: boolean;
   pacienteId: number;
   paciente: string;
-  profesionalId: number;
+  columnaId: number;
+  sala?: string | null;
+  servicio?: string | null;
 };
 
-const PX_POR_15 = 44;
-const COLORES: Record<EstadoTurno, string> = {
-  pendiente: "bg-[#f3e9a6] border-[#d9c95a] text-ink",
-  confirmado: "bg-[#8fd1a4] border-[#4fa56b] text-ink",
-  en_sala: "bg-[#e6c6ee] border-[#b985c7] text-ink",
-  atendido: "bg-[#b9d7ee] border-[#6fa6cc] text-ink",
-  ausente: "bg-[#f6b5b5] border-[#d97a7a] text-ink",
-  cancelado: "bg-stone-200 border-stone-300 text-muted line-through",
-};
-const ETIQUETA: Record<EstadoTurno, string> = {
-  pendiente: "Pendiente",
-  confirmado: "Confirmado",
-  en_sala: "En sala",
-  atendido: "Atendido",
-  ausente: "Ausente",
-  cancelado: "Cancelado",
-};
-
-/** Agenda del día en columnas por profesional, con eje de horas cada 15 minutos. */
-export function AgendaCuadricula({ turnos, columnas }: { turnos: TurnoCuadricula[]; columnas: { id: number; nombre: string; especialidad?: string }[] }) {
+const PX_POR_15 = 30;
+/** Agenda del día en columnas (por profesional o por sala), con eje de horas cada 15 minutos. `ahora`: minuto actual, si es hoy. */
+export function AgendaCuadricula({ turnos, columnas, ahora }: { ahora?: number; turnos: TurnoCuadricula[]; columnas: { id: number; nombre: string; especialidad?: string }[] }) {
   const mins = turnos.map((t) => ({ t, ini: aMinutos(fmtHora(t.inicio)) }));
   const desde = Math.floor(Math.min(8 * 60, ...mins.map((m) => m.ini)) / 60) * 60;
   const hasta = Math.ceil(Math.max(19 * 60, ...mins.map((m) => m.ini + m.t.duracion)) / 60) * 60;
@@ -42,7 +28,7 @@ export function AgendaCuadricula({ turnos, columnas }: { turnos: TurnoCuadricula
   const marcas = Array.from({ length: filas }, (_, i) => desde + i * 15);
 
   return (
-    <section className="card overflow-x-auto p-0" aria-label="Agenda por profesional">
+    <section className="card overflow-x-auto p-0" aria-label="Citas del día por columnas">
       <div className="min-w-fit" style={{ minWidth: 64 + columnas.length * 220 }}>
         {/* Encabezados */}
         <div className="sticky top-0 z-20 grid border-b border-line bg-card" style={{ gridTemplateColumns: `64px repeat(${columnas.length}, minmax(200px, 1fr))` }}>
@@ -60,7 +46,7 @@ export function AgendaCuadricula({ turnos, columnas }: { turnos: TurnoCuadricula
           <div className="relative" style={{ height: alto }}>
             {marcas.map((m, i) => (
               <span key={m} className={`absolute right-2 -translate-y-1/2 text-[11px] tabular-nums ${m % 60 === 0 ? "font-semibold text-ink" : "text-faint"}`} style={{ top: i * PX_POR_15 + (i === 0 ? 8 : 0) }}>
-                {deMinutos(m)}
+                {m % 30 === 0 ? deMinutos(m) : ""}
               </span>
             ))}
           </div>
@@ -70,8 +56,9 @@ export function AgendaCuadricula({ turnos, columnas }: { turnos: TurnoCuadricula
               {marcas.map((m, i) => (
                 <div key={m} className={`absolute inset-x-0 border-t ${m % 60 === 0 ? "border-line" : "border-line/50"}`} style={{ top: i * PX_POR_15 }} />
               ))}
+              {ahora !== undefined && ahora > desde && ahora < hasta && <div className="absolute inset-x-0 z-10 border-t-2 border-oro" style={{ top: ((ahora - desde) / 15) * PX_POR_15 }} aria-hidden />}
               {mins
-                .filter((m) => m.t.profesionalId === c.id)
+                .filter((m) => m.t.columnaId === c.id)
                 .map(({ t, ini }) => {
                   const top = ((ini - desde) / 15) * PX_POR_15;
                   const h = Math.max(PX_POR_15, (t.duracion / 15) * PX_POR_15) - 2;
@@ -79,17 +66,18 @@ export function AgendaCuadricula({ turnos, columnas }: { turnos: TurnoCuadricula
                     <Link
                       key={t.id}
                       href={`/pacientes/${t.pacienteId}`}
-                      title={`${fmtHora(t.inicio)} · ${t.paciente} · ${ETIQUETA[t.estado]}${t.motivo ? ` · ${t.motivo}` : ""}`}
-                      className={`absolute inset-x-1.5 overflow-hidden rounded-md border px-2 py-1 text-xs shadow-sm transition hover:z-10 hover:shadow-md ${COLORES[t.estado]}`}
-                      style={{ top: top + 1, height: h }}
+                      title={`${fmtHora(t.inicio)} · ${t.paciente} · ${ESTADOS[t.estado].label}${t.motivo ? ` · ${t.motivo}` : ""}`}
+                      className={`absolute inset-x-1.5 overflow-hidden rounded-md border-l-4 px-2 py-0.5 text-[13px] leading-snug text-ink transition-colors hover:z-10 hover:outline-2 hover:outline-brand ${t.estado === "cancelado" || t.estado === "reprogramado" ? "line-through opacity-60" : ""}`}
+                      style={{ top: top + 1, height: h, borderColor: ESTADOS[t.estado].color, background: `color-mix(in srgb, ${ESTADOS[t.estado].color} 22%, white)` }}
                     >
                       <span className="block truncate font-semibold">
                         {fmtHora(t.inicio)} · {t.paciente}
                       </span>
-                      <span className="block truncate text-[11px] opacity-80">
-                        {ETIQUETA[t.estado]}
-                        {t.sobreturno ? " · Sobreturno" : ""}
-                        {t.motivo ? ` · ${t.motivo}` : ""}
+                      <span className="block truncate text-xs text-muted">
+                        {ESTADOS[t.estado].label}
+                        {t.sobreturno ? ", sobreturno" : ""}
+                        {t.servicio ?? t.motivo ? `, ${t.servicio ?? t.motivo}` : ""}
+                        {t.sala ? ` (${t.sala})` : ""}
                       </span>
                     </Link>
                   );

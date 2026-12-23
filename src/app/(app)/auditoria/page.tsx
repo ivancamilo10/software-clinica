@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { requerir } from "@/lib/auth";
-import { getAuditoria } from "@/lib/hc";
+import { AUDITORIA_POR_PAGINA, getAuditoria } from "@/lib/hc";
 import { schema } from "@/db";
 import { Empty, PageHeader } from "@/components/ui";
 import { fmtFechaHora } from "@/lib/fechas";
@@ -14,11 +14,19 @@ const ACCIONES: Record<(typeof schema.accionAuditoria.enumValues)[number], strin
   inicio_fallido: "Intento fallido",
   ver_hc: "Abrió HC",
   crear_consulta: "Firmó consulta",
-  enmienda: "Enmienda",
+  enmienda: "Nota aclaratoria",
   acceso_emergencia: "Acceso de emergencia",
   acceso_denegado: "Acceso denegado",
   exportar: "Exportó datos",
   registro_dermato: "Dermatología",
+  imprimir_hc: "Imprimió HC",
+  descargar_hc: "Descargó HC en PDF",
+  exportar_interop: "Exportó HC (FHIR)",
+  consentimiento: "Consentimiento",
+  descargar_documento: "Abrió documento",
+  factura_electronica: "Factura electrónica",
+  configuracion: "Cambió configuración",
+  archivar_hc: "Archivó HC",
 };
 const TONO: Partial<Record<keyof typeof ACCIONES, string>> = {
   inicio_fallido: "bg-rose-50 text-danger",
@@ -34,7 +42,9 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/audito
   const accion = typeof sp.accion === "string" && sp.accion in ACCIONES ? (sp.accion as keyof typeof ACCIONES) : undefined;
   const usuarioId = typeof sp.usuario === "string" ? Number(sp.usuario) || undefined : undefined;
   const pacienteId = typeof sp.paciente === "string" ? Number(sp.paciente) || undefined : undefined;
-  const { eventos, emergencias, integridad, usuarios } = await getAuditoria({ accion, usuarioId, pacienteId });
+  const pagina = Math.max(1, Number(sp.pagina) || 1);
+  const { eventos, emergencias, integridad, usuarios } = await getAuditoria({ accion, usuarioId, pacienteId, pagina });
+  const qs = (n: number) => `/auditoria?${new URLSearchParams({ ...(accion && { accion }), ...(usuarioId && { usuario: String(usuarioId) }), ...(pacienteId && { paciente: String(pacienteId) }), pagina: String(n) })}`;
   const ahora = new Date();
 
   return (
@@ -97,12 +107,19 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/audito
                 )}
                 {paciente && a.detalle && " · "}
                 {a.detalle}
-                {a.ip && <span className="opacity-60"> · {a.ip}</span>}
+                {a.ip && (
+                  <span className="opacity-70" title={a.agente ?? undefined}>
+                    {" "}· IP {a.ip}
+                  </span>
+                )}
               </span>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-xs text-muted">Se muestran los últimos 200 eventos del filtro.</p>
+        <nav aria-label="Páginas" className="mt-4 flex justify-between">
+          {pagina > 1 ? <Link href={qs(pagina - 1)} className="btn-accion">Más recientes</Link> : <span />}
+          {eventos.length === AUDITORIA_POR_PAGINA && <Link href={qs(pagina + 1)} className="btn-accion">Más antiguos</Link>}
+        </nav>
       </div>
 
       <aside className="space-y-6">

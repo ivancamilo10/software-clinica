@@ -7,6 +7,9 @@ import { requerir } from "@/lib/auth";
 import { getConsentimiento } from "@/lib/consentimientos";
 import { fmtFechaHora } from "@/lib/fechas";
 import { BotonImprimir } from "@/components/boton-imprimir";
+import { EnviarConsentimiento } from "@/components/solicitud-pendiente";
+import { pdfConsentimiento } from "@/lib/solicitudes";
+import { puede } from "@/lib/permisos";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field } from "@/components/ui";
 import { revocarConsentimiento } from "@/lib/consentimientos-actions";
@@ -14,10 +17,12 @@ import { revocarConsentimiento } from "@/lib/consentimientos-actions";
 export const metadata: Metadata = { title: "Consentimiento firmado" };
 
 export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/pacientes/[id]/consentimiento/[cid]">) {
-  await requerir("consentimientos");
+  const u = await requerir("verConsentimientos");
+  const firma = puede(u.rol, "consentimientos");
   const { id, cid } = await params;
   const [c, [org]] = await Promise.all([getConsentimiento(Number(cid), Number(id)), db.select().from(schema.organizacion).limit(1)]);
   if (!c) notFound();
+  const pdfId = await pdfConsentimiento(c.id, u.id);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 print:max-w-none">
@@ -25,7 +30,15 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
         <Link href={`/pacientes/${c.pacienteId}`} className="btn-ghost">
           <ArrowLeft size={15} /> Volver a la ficha
         </Link>
-        <BotonImprimir />
+        <div className="flex flex-wrap items-center gap-2">
+          {pdfId && (
+            <a href={`/documentos/${pdfId}?descargar`} className="btn-ghost">
+              Descargar PDF
+            </a>
+          )}
+          {firma && <EnviarConsentimiento id={c.id} />}
+          <BotonImprimir />
+        </div>
       </div>
 
       <header className="border-b-2 border-ink pb-3">
@@ -65,7 +78,7 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
         </p>
       </section>
 
-      {c.decision === "acepta" && !c.revocatoria && (
+      {firma && c.decision === "acepta" && !c.revocatoria && (
         <details className="card p-4 print:hidden">
           <summary className="cursor-pointer text-sm font-semibold text-danger">Revocar este consentimiento</summary>
           <ActionForm action={revocarConsentimiento} className="mt-4 space-y-4">
@@ -88,7 +101,10 @@ export default async function ConsentimientoFirmadoPage({ params }: PageProps<"/
           {c.integro ? "Documento íntegro: la huella coincide con su contenido." : "¡Alterado! La huella no coincide con el contenido del documento."}
         </p>
         <p className="break-all">Huella SHA-256: {c.huella}</p>
-        <p>Registrado por {c.registradoPor ?? "—"}{c.ip ? ` · IP ${c.ip}` : ""}</p>
+        <p>
+          {c.medio === "enlace" ? "Firmado por el paciente desde su enlace personal" : `Registrado por ${c.registradoPor ?? "—"}`}
+          {c.ip ? `, IP ${c.ip}` : ""}
+        </p>
       </footer>
     </div>
   );

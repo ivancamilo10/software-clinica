@@ -48,6 +48,12 @@ function montar(lienzo: HTMLCanvasElement, geometria: BufferGeometry, al: { toca
   let vivo = true;
   const v = new Vector3();
 
+  const encuadrar = () => {
+    const c = Math.cos(cabeceo);
+    camara.position.set(Math.sin(giro) * c * distancia, 0.17 + Math.sin(cabeceo) * distancia, Math.cos(giro) * c * distancia);
+    camara.lookAt(0, 0.17, 0);
+    camara.updateMatrixWorld();
+  };
   const pintar = () => {
     cuadro = 0;
     if (!vivo) return;
@@ -60,9 +66,7 @@ function montar(lienzo: HTMLCanvasElement, geometria: BufferGeometry, al: { toca
         destino = null;
       }
     }
-    const c = Math.cos(cabeceo);
-    camara.position.set(Math.sin(giro) * c * distancia, 0.17 + Math.sin(cabeceo) * distancia, Math.cos(giro) * c * distancia);
-    camara.lookAt(0, 0.17, 0);
+    encuadrar();
     // La luz acompaña a quien mira: ningún lado queda en sombra.
     principal.position.set(Math.sin(giro - 0.6) * 3, 2, Math.cos(giro - 0.6) * 3);
     relleno.position.set(Math.sin(giro + 1) * 3, 0.4, Math.cos(giro + 1) * 3);
@@ -129,6 +133,7 @@ function montar(lienzo: HTMLCanvasElement, geometria: BufferGeometry, al: { toca
   const soltar = (e: PointerEvent) => {
     if (!dedos.delete(e.pointerId) || e.type === "pointercancel" || movido >= 7) return;
     const r = lienzo.getBoundingClientRect();
+    encuadrar(); // en un equipo lento el toque puede llegar antes del primer dibujo
     rayo.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camara);
     const h = rayo.intersectObject(malla)[0];
     if (h?.face) al.tocar({ x: h.point.x, y: h.point.y, z: h.point.z, n: [h.face.normal.x, h.face.normal.y, h.face.normal.z] });

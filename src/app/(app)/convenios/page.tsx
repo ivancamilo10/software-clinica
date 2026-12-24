@@ -345,7 +345,7 @@ export default async function ConveniosPage({ searchParams }: PageProps<"/conven
             </ActionForm>
           </Desplegable>
 
-          <Desplegable titulo="Nuevo servicio">
+          <Desplegable titulo="Nuevo servicio" abierto={!tarifario.some(({ s }) => s.activo)}>
             <ActionForm action={crearServicio} className="card space-y-4 p-5">
               <div className="grid grid-cols-[110px_1fr] gap-3">
                 <Field label="Código *">

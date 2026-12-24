@@ -47,6 +47,12 @@ test.describe("quién ve cuánto genera la clínica", () => {
 
     const vista = page.frameLocator("iframe");
     await expect(vista.getByText("Se generó")).toBeVisible();
+    // Abre en el mes en curso y lo dice; el anterior queda a un toque
+    const mes = new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", month: "long" }).format(new Date());
+    await expect(vista.getByRole("heading", { level: 1 })).toHaveText(new RegExp(`Informe de ${mes}.*hasta el día`));
+    await expect(vista.locator("td").getByText(mes, { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Mes anterior" }).click();
+    await expect(vista.getByRole("heading", { level: 1 })).not.toContainText("hasta el día");
     const cron = () => page.request.get("/api/recordatorios", { headers: { Authorization: "Bearer cron-e2e" } }).then((r) => r.json());
     const [a, b] = await Promise.all([cron(), cron()]);
     expect([a.informe, b.informe].sort()).toEqual(["al_dia", "enviado"]);

@@ -18,13 +18,16 @@ export const METODOS: Record<string, string> = { efectivo: "Efectivo", tarjeta: 
 /** Cifras de un mes en todas las sedes. Sólo totales: por correo no viaja ningún nombre de paciente ni dato clínico. */
 export async function getInforme(mes: string) {
   const previo = moverMes(mes, -1);
+  const hoy = hoyISO();
+  const enCurso = mes === hoy.slice(0, 7);
   const rango = (m: string) => ({ desde: `${m}-01`, hasta: finDeMes(m) });
   const [a, b, finanzas, [org]] = await Promise.all([getIndicadores(rango(mes)), getIndicadores(rango(previo)), getFinanzas(mes, 6), db.select({ nombre: schema.organizacion.nombre }).from(schema.organizacion).limit(1)]);
   const actual = finanzas.meses.at(-1)!;
   const anterior = finanzas.meses.at(-2)!;
   return {
     mes,
-    titulo: `Informe de ${nombreMes(mes)}`,
+    enCurso,
+    titulo: `Informe de ${nombreMes(mes)}${enCurso ? `, hasta el día ${Number(hoy.slice(8))}` : ""}`,
     clinica: org?.nombre ?? "Consulta",
     ingresos: actual.ingresos,
     ingresosAntes: anterior.ingresos,
@@ -51,6 +54,10 @@ export function comparar(a: number, b: number, mes: string) {
   const p = Math.round(((a - b) / b) * 100);
   return p === 0 ? `igual que en ${antes}` : `${Math.abs(p)} % ${p > 0 ? "más" : "menos"} que en ${antes}`;
 }
+
+/** Un mes sin terminar no se compara en porcentaje con uno completo: siempre parecería una caída. */
+const frente = (i: Informe, a: number, b: number, valor: (n: number) => string) =>
+  i.enCurso && b ? `en todo ${nombreMes(moverMes(i.mes, -1)).split(" ")[0]}: ${valor(b)}` : comparar(a, b, i.mes);
 
 const filasInforme = (i: Informe): [string, string][] => [
   ["Ingresos cobrados", fmtMoneda(i.ingresos)],
@@ -83,8 +90,8 @@ export function htmlInforme(i: Informe) {
 <p style="margin:0;color:#475569;font-size:14px">${esc(i.clinica)}</p>
 <h1 style="margin:4px 0 20px;font-size:24px">${esc(i.titulo)}</h1>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td width="50%" valign="top" style="padding-right:12px"><p style="margin:0;color:#475569;font-size:14px">Se generó</p><p style="margin:2px 0;font-size:28px;font-weight:700;color:#0f62fe">${fmtMoneda(i.ingresos)}</p><p style="margin:0;color:#475569;font-size:13px">${esc(comparar(i.ingresos, i.ingresosAntes, i.mes))}</p></td>
-<td width="50%" valign="top" style="padding-left:12px"><p style="margin:0;color:#475569;font-size:14px">Citas atendidas</p><p style="margin:2px 0;font-size:28px;font-weight:700;color:#0f766e">${i.atendidas}</p><p style="margin:0;color:#475569;font-size:13px">${esc(comparar(i.atendidas, i.atendidasAntes, i.mes))}</p></td>
+<td width="50%" valign="top" style="padding-right:12px"><p style="margin:0;color:#475569;font-size:14px">Se generó</p><p style="margin:2px 0;font-size:28px;font-weight:700;color:#0f62fe">${fmtMoneda(i.ingresos)}</p><p style="margin:0;color:#475569;font-size:13px">${esc(frente(i, i.ingresos, i.ingresosAntes, fmtMoneda))}</p></td>
+<td width="50%" valign="top" style="padding-left:12px"><p style="margin:0;color:#475569;font-size:14px">Citas atendidas</p><p style="margin:2px 0;font-size:28px;font-weight:700;color:#0f766e">${i.atendidas}</p><p style="margin:0;color:#475569;font-size:13px">${esc(frente(i, i.atendidas, i.atendidasAntes, String))}</p></td>
 </tr></table>
 ${h2("Ingresos mes a mes")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${i.meses.map((m) => fila(nombreMes(m.mes).split(" ")[0], fmtMoneda(m.ingresos), (m.ingresos / tope) * 100, m.mes === i.mes ? "#0f62fe" : "#a9caff")).join("")}</table>
 ${i.servicios.length ? `${h2("Lo que más generó")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${i.servicios.map((s) => fila(s.nombre, fmtMoneda(s.v), (s.v / topeS) * 100, "#0d9488")).join("")}</table>` : ""}

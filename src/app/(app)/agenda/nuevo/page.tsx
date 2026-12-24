@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, CalendarOff, Search } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
+import { puede } from "@/lib/permisos";
 import { requerirSede } from "@/lib/sede";
 import { getTurno, listProfesionales } from "@/lib/queries";
 import { salasCompatibles } from "@/lib/salas";
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Nuevo turno" };
 
 export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agenda/nuevo">) {
   await connection(); // la fecha de "hoy" se calcula por request
-  await requerir("agendar");
+  const u = await requerir("agendar");
   const sede = await requerirSede();
   const sp = await searchParams;
   const hoy = hoyISO();
@@ -169,16 +170,36 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                 <Field label="Paciente *">
                   <BuscadorPaciente inicial={pacInicial} required />
                 </Field>
-                <Field label="Servicio" hint="Lo que se cobrará en caja según el plan del paciente.">
-                  <select name="servicioId" className="input" defaultValue={servicioId ?? ""}>
-                    <option value="">Sin definir</option>
-                    {svs.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.codigo} · {s.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                {svs.length > 0 ? (
+                  <Field label="Servicio" hint="Lo que se cobrará en caja según el plan del paciente.">
+                    <select name="servicioId" className="input" defaultValue={servicioId ?? ""}>
+                      <option value="">Sin definir</option>
+                      {svs.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.codigo} · {s.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ) : (
+                  <div className="text-sm">
+                    <p className="mb-1.5 font-semibold text-muted">Servicio</p>
+                    <p className="text-muted">
+                      Aún no hay servicios creados. Puedes reservar igual{" "}
+                      {puede(u.rol, "convenios") ? (
+                        <>
+                          o{" "}
+                          <Link href="/convenios" className="font-semibold text-brand hover:underline">
+                            crear el primero con su precio
+                          </Link>
+                          .
+                        </>
+                      ) : (
+                        "y pedirle a la administración que los cree en Convenios y tarifas."
+                      )}
+                    </p>
+                  </div>
+                )}
               </div>
               {salas.length > 0 && (
                 <Field label="Sala" hint="Si no eliges, se asigna una libre que sirva para el servicio.">

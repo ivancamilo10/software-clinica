@@ -20,7 +20,7 @@ export default async function InformeMensualPage({ searchParams }: PageProps<"/i
   await requerir("verIngresos");
   const sp = await searchParams;
   const actual = hoyISO().slice(0, 7);
-  const mes = typeof sp.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) && sp.mes <= actual ? sp.mes : moverMes(actual, -1);
+  const mes = typeof sp.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) && sp.mes <= actual ? sp.mes : actual;
   const [c, informe, historial] = await Promise.all([getConfig("informeMensual"), getInforme(mes), historialInformes()]);
   const m = modo("correo");
 
@@ -48,7 +48,7 @@ export default async function InformeMensualPage({ searchParams }: PageProps<"/i
               Descargar PDF
             </a>
           </div>
-          {mes === actual && <p className="text-sm text-muted">Este mes aún no termina: son las cifras hasta hoy.</p>}
+          {mes === actual && <p className="text-sm text-muted">Este mes aún no termina: son las cifras hasta hoy. El envío automático manda siempre el mes ya completo.</p>}
           <iframe title={`Vista previa: ${informe.titulo}`} srcDoc={htmlInforme(informe)} sandbox="" className="h-[1120px] w-full rounded-[10px] border border-line bg-canvas" />
         </section>
 

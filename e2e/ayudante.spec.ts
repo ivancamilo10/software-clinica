@@ -91,6 +91,9 @@ test.describe("ayudante", () => {
     await pedir(panel, "¿cuánto facturamos este mes?");
     await expect(panel.getByText("Los totales de la clínica sólo los ve la administración.")).toBeVisible();
     await expect(panel.getByRole("log")).not.toContainText("$");
+    await pedir(panel, "reporte de ventas del mes");
+    await expect(panel.getByText("Los totales de la clínica sólo los ve la administración.")).toHaveCount(2);
+    await expect(panel.getByRole("log")).not.toContainText("$");
     await pedir(panel, "¿qué crema le receto a Laura para el acné?");
     await expect(panel.getByText(/Eso lo decide la médica/)).toBeVisible();
     await pedir(panel, "como te llamas");
@@ -116,8 +119,8 @@ test.describe("ayudante", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await ingresar(page, "admin");
     const panel = await abrir(page);
-    const caja = await panel.boundingBox();
-    expect(caja).toMatchObject({ x: 0, y: 0, width: 390 });
+    // Entra deslizándose: se mide cuando termina
+    await expect.poll(async () => Object.values((await panel.boundingBox())!).slice(0, 3).map(Math.round)).toEqual([0, 0, 390]);
     const nombres = await panel.getByRole("log").getByRole("button").allTextContents();
     expect(nombres.length).toBeGreaterThan(6);
     for (const n of nombres) {

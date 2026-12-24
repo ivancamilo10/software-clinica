@@ -89,7 +89,7 @@ export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta>
     if (conIA) return conIA;
     return (
       (await ejecutar(c, { herramienta: "ayuda" })) ?? {
-        texto: /^\W*(hola|ayuda|menu|men[uú]|buen[oa]s|qu[eé] (puedes|sabes))/i.test(frase) ? `Hola. ${PRESENTACION} Pídeme algo de la agenda, los pacientes, los cobros o los productos.` : "No entendí. Prueba con otras palabras o elige una de estas.",
+        texto: /^\W*(hola|ayuda|menu|men[uú]|buen[oa]s|((en|con|a) )?qu[eé] (me )?(puedes|podr[ií]as|sabes))/i.test(frase) ? `Hola. ${PRESENTACION} Pídeme algo de la agenda, los pacientes, los cobros o los productos.` : "No entendí. Prueba con otras palabras o elige una de estas.",
         opciones: sugerencias(u),
       }
     );

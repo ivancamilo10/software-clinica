@@ -81,7 +81,7 @@ export const pideCriterioMedico = (texto: string) =>
   /^\W*(y |dime |sabes )?(que|cual|cuant[oa]s?|cada cuanto) .*\b(recet\w*|formul(o|ar|arle)|dosis|medicamento|crema|tratamiento (le|es|para)|diagnostico|unidades (le|de|se))\b|\b(diagnostica(r|me)?|que (enfermedad )?tiene (el|la|este|esta) paciente|es (maligno|cancer|melanoma)|receta(le|r|me))\b/.test(normalizar(texto));
 
 const REGLAS: [Herramienta, RegExp][] = [
-  ["ayuda", /^(ayuda|menu|hola|buen[oa]s( dias| tardes| noches)?|que (puedes|sabes) hacer.*)[\s!.?]*$/],
+  ["ayuda", /^(ayuda|menu|hola|buen[oa]s( dias| tardes| noches)?|que (puedes|sabes) hacer.*|(en |con |a )?que (me )?(puedes|podrias) ayudar(me)?)[\s!.?]*$/],
   ["ayuda", /^(como (se |puedo |hago (para )?|registro|creo|cambio|agrego|tomo|envio|cobro|doy|importo|descargo|imprimo)|por que|donde (veo|esta|encuentro|anoto|practico))/],
   ["ayuda", /^(muchas )?gracias\b/],
   ["tarea", /\b(recuerdame|recordarme|(crea|anota|agrega|pon|deja)(r|me)? (una |la )?(tarea|nota|pendiente)|anota(r|me)? que)\b/],
@@ -99,6 +99,8 @@ const REGLAS: [Herramienta, RegExp][] = [
   ["cumpleanos", /\b(cumple(n|anos)?|cumpleaneros)\b/],
   ["deudas", /\b(debe(n)?|deuda(s)?|deudores|moros[oa]s?|saldos? pendientes?|por cobrar|cobra(r|rle|le)|(un |el )?pago de|pagarle|paz y salvo)\b/],
   ["ingresos", /\b(ingres(os|o|amos)|factur(amos|ado)|vend(imos|ido|io)|gan(amos|ado|ancias?)|recaud(amos|o|ado)|gastos|gastamos|utilidad|cuanto (se |hemos |ha |hay )?(genero|hizo|hicimos|hice|hecho|entro|entrado|plata|dinero)|como va el mes)\b/],
+  // Otras formas de preguntar por los totales. Van aparte para no confundir «abrir facturación» ni el precio de un servicio.
+  ["ingresos", /\b(cuanto (se |hemos |ha |han )*(cobr(amos|ado)|gana|produ(jo|ce|jimos|cido)|genera(mos|do)?|lleva(mos)?)(?! (por|a|un|una)\b)|(plata|dinero) (que )?(entro|ha entrado|se hizo)|genera mas (plata|dinero)|utilidades|(facturacion|ventas?|total|caja) (total|del? (mes|dia|ano|hoy|ayer|la caja|la clinica))|(reporte|informe|total) (de |del )?(las )?(ventas|ingresos|mes|mensual|caja)|(va|vamos|esta) (el |con el )?negocio)\b/],
   ["inventario", /\b(inventario|existencias|stock|acab(a|an|ando|aron|o)|poc[oa]s? unidades|se vence(n)?|agotad[oa]s?|por vencer|vencid[oa]s?|que (hay que|debo|falta) (comprar|pedir)|que comprar)\b/],
   ["resumen", /\b(resumen|como va(mos)? (el dia|hoy)|que (hay|tengo) (pendiente|para hoy|hoy)|pendientes|tareas|que me falta)\b/],
   ["agenda", /\b(agenda|citas?|turnos?|pacientes (de|del|para) (hoy|manana|el|la)|quien(es)? vien(e|en)|a quien(es)? atiendo)\b/],

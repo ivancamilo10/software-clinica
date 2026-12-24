@@ -111,6 +111,13 @@ h2,
     transform: none;
   }
 }
+/* El panel del agente entra desde el borde por donde se abre. */
+@keyframes entrar-lado {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
 /* El único momento con movimiento propio: la aguja de la lente gira hasta la hora actual al abrir el día. */
 @keyframes aguja {
   from {

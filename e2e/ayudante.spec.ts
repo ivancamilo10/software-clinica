@@ -4,8 +4,8 @@ import { documentoUnico, FESTIVOS, ingresar, proximoDiaHabil, registrarPaciente 
 test.use({ actionTimeout: 10_000 });
 
 const abrir = async (page: Page) => {
-  await page.getByRole("button", { name: "Ayudante", exact: true }).click();
-  const panel = page.getByRole("region", { name: "Ayudante" });
+  await page.getByRole("button", { name: "Agente de IA", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Agente de IA" });
   await expect(panel.getByText("¿Qué necesitas?")).toBeVisible();
   return panel;
 };
@@ -93,6 +93,8 @@ test.describe("ayudante", () => {
     await expect(panel.getByRole("log")).not.toContainText("$");
     await pedir(panel, "¿qué crema le receto a Laura para el acné?");
     await expect(panel.getByText(/Eso lo decide la médica/)).toBeVisible();
+    await pedir(panel, "como te llamas");
+    await expect(panel.getByText(/Soy la agente de IA de la Dra\. Angélica Gnecco/).last()).toBeVisible();
     await pedir(panel, "¿cómo registro un pago?");
     await expect(panel.getByRole("link", { name: "Ir a caja" })).toBeVisible();
 
@@ -124,9 +126,9 @@ test.describe("ayudante", () => {
       await expect(panel.getByRole("alert"), n).toHaveCount(0);
       await expect(panel.getByRole("log").locator("li p").nth(1), n).toHaveText(/\S/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-      await panel.getByRole("button", { name: "Empezar de nuevo" }).click();
+      await panel.getByRole("button", { name: "Nuevo chat" }).click();
     }
-    await panel.getByRole("button", { name: "Cerrar ayudante" }).click();
+    await panel.getByRole("button", { name: "Cerrar el agente" }).click();
     await expect(panel).toHaveCount(0);
   });
 });

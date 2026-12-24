@@ -69,6 +69,13 @@ export type Respuesta = {
   error?: boolean;
 };
 
+/** Cómo se presenta el chat en el software. */
+export const NOMBRE_AGENTE = "Agente de IA";
+export const PRESENTACION = "Soy la agente de IA de la Dra. Angélica Gnecco.";
+/** «¿Cómo te llamas?», «¿quién eres?»: se contesta siempre igual, con o sin modelo. */
+export const preguntaQuienEs = (texto: string) =>
+  /\b(como te llamas?|(cual es )?tu nombre|quien(es)? eres|que eres|con quien (hablo|estoy hablando)|eres (un |una )?(robot|bot|ia|persona|humana?|agente|asistente|maquina))\b/.test(normalizar(texto));
+
 /** Pedidos de criterio clínico: el ayudante no los contesta ni los manda al modelo. */
 export const pideCriterioMedico = (texto: string) =>
   /^\W*(y |dime |sabes )?(que|cual|cuant[oa]s?|cada cuanto) .*\b(recet\w*|formul(o|ar|arle)|dosis|medicamento|crema|tratamiento (le|es|para)|diagnostico|unidades (le|de|se))\b|\b(diagnostica(r|me)?|que (enfermedad )?tiene (el|la|este|esta) paciente|es (maligno|cancer|melanoma)|receta(le|r|me))\b/.test(normalizar(texto));

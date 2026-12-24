@@ -1,15 +1,46 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ChatsCircle, Send, Sparkles, X } from "@/components/iconos";
+import { Banknote, BellRinging, CalendarDays, CalendarPlus, ChatsCircle, Gauge, History, Package, Send, Wallet, X } from "@/components/iconos";
 import { hacerConAyudante, pedirAyudante, sugerenciasAyudante, type PedidoAyudante } from "@/lib/ayudante-actions";
-import type { Accion, Espera, Orden, Respuesta } from "@/lib/ayudante-nlu";
+import { NOMBRE_AGENTE, type Accion, type Espera, type Herramienta, type Orden, type Respuesta } from "@/lib/ayudante-nlu";
 
 type Turno = { id: number; mio: string } | { id: number; r: Respuesta };
 const FALLO: Respuesta = { texto: "No hubo conexión. Revisa el internet y vuelve a intentarlo.", error: true };
+
+const ICONOS: Partial<Record<Herramienta, typeof X>> = { resumen: Gauge, agenda: CalendarDays, agendar: CalendarPlus, sin_confirmar: BellRinging, ingresos: Banknote, deudas: Wallet, recuperar: History, inventario: Package };
+
+/** Escala del dermatoscopio: 36 marcas, larga cada 30°. Un solo trazo para que pese poco. */
+const MARCAS = Array.from({ length: 36 }, (_, i) => {
+  const a = (i * Math.PI) / 18;
+  const p = (r: number) => `${(50 + r * Math.sin(a)).toFixed(1)} ${(50 - r * Math.cos(a)).toFixed(1)}`;
+  return `M${p(46)}L${p(i % 3 ? 42.5 : 39)}`;
+}).join("");
+
+/** El sello del agente: el monograma de la doctora visto por la lente del dermatoscopio. El aro sólo gira mientras busca. */
+function Sello({ className, piensa = false }: { className: string; piensa?: boolean }) {
+  return (
+    <span aria-hidden className={`relative grid shrink-0 place-items-center rounded-full bg-white ${className}`}>
+      <svg viewBox="0 0 100 100" className={`absolute inset-0 size-full ${piensa ? "animate-[spin_1.6s_linear_infinite]" : ""}`}>
+        <circle cx="50" cy="50" r="48.5" fill="none" stroke="var(--color-brand)" strokeWidth="3" />
+        <path d={MARCAS} stroke="var(--color-brand)" strokeWidth="1.8" />
+        <path d="M50 1.5A48.5 48.5 0 0 1 92 25.75" fill="none" stroke="var(--color-acento)" strokeWidth="3" />
+      </svg>
+      <Image src="/monograma.png" alt="" width={160} height={137} className="relative h-auto w-[54%]" />
+    </span>
+  );
+}
+
+/** Donde no cabe el nombre, dos letras dicen que no es sólo el logo. */
+const Etiqueta = ({ className = "" }: { className?: string }) => (
+  <span aria-hidden className={`absolute -bottom-1 -right-1 rounded-full border-2 border-white bg-brand px-1.5 text-xs font-bold leading-[1.15rem] text-white ${className}`}>
+    IA
+  </span>
+);
 
 /**
  * Chat del equipo con el software. Vive en el marco de la aplicación: la conversación sigue abierta al cambiar de pantalla
@@ -77,29 +108,35 @@ export function Ayudante() {
 
   return (
     <>
-      <button type="button" onClick={() => (abierto ? cerrar() : abrir())} aria-expanded={abierto} className="hidden h-10 cursor-pointer items-center gap-2 rounded-lg bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-brand-600 sm:inline-flex">
-        <Sparkles size={17} />
-        <span className="hidden lg:inline">Ayudante</span>
-        <span className="sr-only lg:hidden">Ayudante</span>
+      <button type="button" onClick={() => (abierto ? cerrar() : abrir())} aria-expanded={abierto} className="hidden h-11 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full relative bg-brand p-1 text-[15px] font-semibold text-white transition-colors hover:bg-brand-600 aria-expanded:bg-brand-700 sm:inline-flex xl:pr-5">
+        <Sello className="size-9" />
+        <span className="hidden xl:inline">{NOMBRE_AGENTE}</span>
+        <span className="sr-only xl:hidden">{NOMBRE_AGENTE}</span>
+        <Etiqueta className="xl:hidden" />
       </button>
       {/* En el celular no cabe arriba: va al alcance del pulgar, sobre el menú. */}
-      <button type="button" onClick={abrir} aria-label="Ayudante" aria-expanded={abierto} className={`${alto ? "bottom-44" : "bottom-[calc(5.75rem+env(safe-area-inset-bottom))]"} fixed right-4 z-20 grid size-14 cursor-pointer place-items-center rounded-full bg-brand text-white shadow-[var(--shadow-float)] sm:hidden`}>
-        <Sparkles size={24} />
+      <button type="button" onClick={abrir} aria-label={NOMBRE_AGENTE} aria-expanded={abierto} className={`${alto ? "bottom-44" : "bottom-[calc(5.75rem+env(safe-area-inset-bottom))]"} fixed right-4 z-20 cursor-pointer rounded-full shadow-[var(--shadow-float)] transition-transform active:scale-95 sm:hidden`}>
+        <Sello className="size-16" />
+        <Etiqueta />
       </button>
       {abierto && createPortal(
         <section
-          aria-label="Ayudante"
+          aria-label={NOMBRE_AGENTE}
           onKeyDown={(e) => e.key === "Escape" && cerrar()}
-          className="fixed inset-0 z-50 flex h-dvh flex-col bg-card text-ink lg:left-auto lg:w-[27rem] lg:border-l lg:border-line lg:shadow-[var(--shadow-float)]"
+          className="fixed inset-0 z-50 flex h-dvh flex-col bg-canvas text-ink motion-safe:animate-[entrar-lado_0.28s_var(--ease-suave)] sm:left-auto sm:w-[29rem] sm:border-l sm:border-line sm:shadow-[var(--shadow-float)]"
         >
-          <header className="flex items-center gap-2 border-b border-line px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <h2 className="flex-1 text-lg font-semibold">Ayudante</h2>
+          <header className="flex items-center gap-3 border-b border-line bg-card px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            {turnos.length > 0 && <Sello className="size-11" piensa={pendiente} />}
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-lg font-semibold leading-tight">{NOMBRE_AGENTE}</h2>
+              <p className="truncate text-sm text-muted">Dra. Angélica Gnecco</p>
+            </div>
             {turnos.length > 0 && (
-              <button type="button" onClick={() => setTurnos([])} disabled={pendiente} className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-well">
-                <ArrowLeft size={16} /> Empezar de nuevo
+              <button type="button" onClick={() => setTurnos([])} disabled={pendiente} className="h-11 shrink-0 cursor-pointer rounded-lg px-2 text-sm font-semibold text-brand hover:bg-well">
+                Nuevo chat
               </button>
             )}
-            <button type="button" onClick={cerrar} aria-label="Cerrar ayudante" className="grid size-10 cursor-pointer place-items-center rounded-lg text-muted hover:bg-well">
+            <button type="button" onClick={cerrar} aria-label="Cerrar el agente" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-well">
               <X size={18} />
             </button>
           </header>
@@ -107,8 +144,9 @@ export function Ayudante() {
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5" role="log" aria-live="polite" aria-busy={pendiente}>
             {turnos.length === 0 && (
               <div>
-                <p className="text-2xl font-semibold leading-tight">¿Qué necesitas?</p>
-                <p className="mt-2 text-[15px] text-muted">Escríbelo como se lo dirías a una persona: «agenda a Laura Gómez para el viernes a las 3».</p>
+                <Sello className="size-28" />
+                <p className="con-remate mt-5 text-[1.75rem] font-semibold leading-tight">¿Qué necesitas?</p>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted">Soy la agente de IA de la doctora. Escríbeme como se lo dirías a una persona: «agenda a Laura Gómez para el viernes a las 3».</p>
                 {inicio === null ? <span className="esqueleto mt-6 block h-40 w-full" /> : <Opciones lista={inicio} elegir={elegir} pendiente={pendiente} columna />}
               </div>
             )}
@@ -116,31 +154,35 @@ export function Ayudante() {
               {turnos.map((t, i) => (
                 <li key={t.id}>
                   {"mio" in t ? (
-                    <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand-50 px-4 py-2.5 text-[15px] [overflow-wrap:anywhere]">{t.mio}</p>
+                    <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 text-white py-2.5 text-[15px] [overflow-wrap:anywhere]">{t.mio}</p>
                   ) : (
                     <Contestacion r={t.r} activa={i === turnos.length - 1 && !pendiente} elegir={elegir} aceptar={aceptar} navegar={navegar} descartar={() => agregar({ r: { texto: "No guardé nada." } })} />
                   )}
                 </li>
               ))}
             </ol>
-            {pendiente && <p className="mt-5 text-[15px] text-muted">Buscando…</p>}
+            {pendiente && (
+              <p className="mt-5 flex items-center gap-3 text-[15px] text-muted">
+                <Sello className="size-9" piensa /> Buscando…
+              </p>
+            )}
             <div ref={fin} />
           </div>
 
           <form
-            className="border-t border-line px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+            className="border-t border-line bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
             onSubmit={(e) => {
               e.preventDefault();
               escribir(frase);
             }}
           >
-            <div className="flex gap-2">
-              <input ref={campo} value={frase} onChange={(e) => setFrase(e.target.value)} maxLength={500} autoComplete="off" enterKeyHint="send" aria-label="Tu pedido" placeholder={espera ? "Escribe tu respuesta" : "Escribe tu pedido"} className="input h-12 min-w-0 flex-1 text-base" />
-              <button className="btn-primary !px-4" disabled={pendiente || !frase.trim()} aria-label="Enviar pedido">
+            <div className="flex items-center gap-1 rounded-full border border-[#94a3b8] bg-card p-1 transition-shadow focus-within:border-brand focus-within:shadow-[var(--shadow-focus)]">
+              <input ref={campo} value={frase} onChange={(e) => setFrase(e.target.value)} maxLength={500} autoComplete="off" enterKeyHint="send" aria-label="Tu pedido" placeholder={espera ? "Escribe tu respuesta" : "Escribe tu pedido"} className="h-11 min-w-0 flex-1 bg-transparent px-4 text-base !outline-none placeholder:text-faint" />
+              <button className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-600 disabled:cursor-default disabled:bg-well disabled:text-faint" disabled={pendiente || !frase.trim()} aria-label="Enviar pedido">
                 <Send size={18} />
               </button>
             </div>
-            <p className="mt-2 text-[13px] text-muted">No da consejos médicos. Antes de cambiar algo, te lo muestra para que lo confirmes.</p>
+            <p className="mt-2 px-1 text-[13px] text-muted">No da consejos médicos. Nada cambia sin que lo confirmes.</p>
           </form>
         </section>,
         document.body, // fuera de la barra superior, para quedar por encima del menú del celular
@@ -151,8 +193,10 @@ export function Ayudante() {
 
 function Opciones({ lista, elegir, pendiente, columna = false }: { lista: { label: string; orden: Orden }[]; elegir: (l: string, o: Orden) => void; pendiente: boolean; columna?: boolean }) {
   return (
-    <div className={columna ? "mt-6 divide-y divide-line border-y border-line" : "mt-3 flex flex-wrap gap-2"}>
-      {lista.map((x, i) => (
+    <div className={columna ? "mt-6 grid grid-cols-2 gap-x-5 border-t border-line" : "mt-3 flex flex-wrap gap-2"}>
+      {lista.map((x, i) => {
+        const Icono = columna ? ICONOS[x.orden.herramienta] : undefined;
+        return (
         <button
           key={i}
           type="button"
@@ -160,13 +204,15 @@ function Opciones({ lista, elegir, pendiente, columna = false }: { lista: { labe
           onClick={() => elegir(x.label, x.orden)}
           className={
             columna
-              ? "block min-h-12 w-full cursor-pointer px-1 py-3 text-left text-[15px] font-semibold text-brand transition-colors hover:bg-well"
+              ? "flex min-h-14 cursor-pointer items-center gap-2.5 border-b border-line py-2 text-left text-[15px] font-semibold leading-snug transition-colors hover:text-brand"
               : "min-h-11 cursor-pointer rounded-lg border border-line bg-card px-3.5 py-2 text-left text-[15px] font-medium transition-colors hover:border-brand hover:text-brand disabled:cursor-default disabled:opacity-60"
           }
         >
+          {Icono && <Icono size={20} className="shrink-0 text-brand" />}
           {x.label}
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -185,7 +231,7 @@ function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: R
         </ol>
       )}
       {r.filas && r.filas.length > 0 && (
-        <ul className="mt-3 divide-y divide-line border-y border-line">
+        <ul className="mt-3 divide-y divide-line rounded-xl bg-card px-4 shadow-[var(--shadow-soft)]">
           {r.filas.map((f, i) => (
             <li key={i} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -209,7 +255,7 @@ function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: R
         </ul>
       )}
       {r.confirmar && (
-        <div className="mt-3 rounded-xl border border-brand p-4">
+        <div className="mt-3 rounded-xl border-2 border-brand bg-card p-4">
           <p className="text-lg font-semibold">{r.confirmar.titulo}</p>
           {r.confirmar.lineas.map((l) => (
             <p key={l} className="text-[15px] [overflow-wrap:anywhere]">
@@ -239,7 +285,7 @@ function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: R
   );
 }
 
-/** Mensaje listo para corregir. Lo envía la persona desde su WhatsApp, nunca el ayudante. */
+/** Mensaje listo para corregir. Lo envía la persona desde su WhatsApp, nunca el agente. */
 function Mensaje({ inicial, celular }: { inicial: string; celular: string | null }) {
   const [texto, setTexto] = useState(inicial);
   return (

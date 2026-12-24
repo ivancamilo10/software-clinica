@@ -30,7 +30,7 @@ La base de la consulta es el proyecto **dra-angelica-gnecco** de Supabase (us-ea
 | WhatsApp oficial de Meta (alternativa) | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` y plantillas | `WHATSAPP_MODO=real` |
 | Factus | `FACTUS_CLIENT_ID`, `FACTUS_CLIENT_SECRET`, `FACTUS_USERNAME`, `FACTUS_PASSWORD` | `FACTUS_MODO=real` y, para validez fiscal, `FACTUS_ENTORNO=production` |
 | IA | `OPENAI_API_KEY`, `IA_TOPE_USD` | basta la clave |
-| Ayudante del equipo | `AYUDANTE_IA_CLAVE` (Groq por defecto; otro con `AYUDANTE_IA_URL` y `AYUDANTE_IA_MODELO`) | funciona sin clave con reglas propias; con clave entiende frases libres |
+| Agente de IA (chat del equipo) | `AYUDANTE_IA_CLAVE` (Groq por defecto; otro con `AYUDANTE_IA_URL` y `AYUDANTE_IA_MODELO`) | funciona sin clave con reglas propias; con clave entiende frases libres |
 | Correo | `RESEND_API_KEY`, `CORREO_REMITENTE` | bastan las dos |
 
 ### Notas de voz y archivos del paciente

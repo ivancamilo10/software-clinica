@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { leerContinuacion, leerDia, leerHora, leerMes, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
+import { leerContinuacion, leerDia, leerHora, leerMes, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, preguntaQuienEs, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
 
 const HOY = "2026-12-23"; // miércoles
 
@@ -108,6 +108,11 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
   test("los textos para muchos no son un mensaje a un paciente", () => {
     for (const f of ["redacta una publicación de Instagram sobre el cuidado de la piel", "ayúdame a redactar un saludo de año nuevo para los pacientes", "escribe un texto para invitar a la clínica"]) expect(leerOrden(f, HOY), f).toBeNull();
     expect(leerOrden("redacta un mensaje para Laura", HOY)?.herramienta).toBe("mensaje");
+  });
+
+  test("sabe cuándo le preguntan quién es", () => {
+    for (const f of ["¿Cómo te llamas?", "quien eres", "¿cuál es tu nombre?", "¿eres un robot?"]) expect(preguntaQuienEs(f), f).toBe(true);
+    for (const f of ["¿quién es el siguiente?", "¿cómo se llama la paciente de las 3?", "busca a Laura"]) expect(preguntaQuienEs(f), f).toBe(false);
   });
 
   test("meses", () => {

@@ -7,7 +7,7 @@ import { db, schema } from "@/db";
 import { cambiarEstadoTurno } from "./actions";
 import { ejecutar, nombresEnBase, permitido, sugerencias } from "./ayudante";
 import { interpretar, modeloDelAyudante } from "./ayudante-modelo";
-import { HERRAMIENTAS, leerContinuacion, leerDia, leerHora, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, restaurarPersonas, type Accion, type Orden, type Respuesta } from "./ayudante-nlu";
+import { HERRAMIENTAS, leerContinuacion, leerDia, leerHora, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, preguntaQuienEs, PRESENTACION, restaurarPersonas, type Accion, type Orden, type Respuesta } from "./ayudante-nlu";
 import { getUsuarioActual, requerir } from "./auth";
 import { DIAS, desdeInputLocal, diaSemana, hoyISO } from "./fechas";
 import { pareceConsejoMedico } from "./ia-guardrail";
@@ -57,6 +57,7 @@ export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta>
     const { frase, espera } = d.data;
     const c = { u, sede, frase, memoria: d.data.memoria };
     const hoy = hoyISO();
+    if (preguntaQuienEs(frase)) return { texto: `${PRESENTACION} Te ayudo con las citas, los pacientes, los cobros, los productos y los mensajes. ¿Qué necesitas?`, opciones: sugerencias(u).slice(0, 4), memoria: d.data.memoria };
     if (pideCriterioMedico(frase)) return NO_CLINICO;
     const propia = leerOrden(frase, hoy) ?? (espera ? null : leerContinuacion(frase, d.data.memoria?.herramienta, hoy));
     // Lo que se le estaba preguntando, salvo que la persona cambie de tema.
@@ -88,7 +89,7 @@ export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta>
     if (conIA) return conIA;
     return (
       (await ejecutar(c, { herramienta: "ayuda" })) ?? {
-        texto: /^\W*(hola|ayuda|menu|men[uú]|buen[oa]s|qu[eé] (puedes|sabes))/i.test(frase) ? "Hola. Pídeme algo de la agenda, los pacientes, los cobros o los productos." : "No entendí. Prueba con otras palabras o elige una de estas.",
+        texto: /^\W*(hola|ayuda|menu|men[uú]|buen[oa]s|qu[eé] (puedes|sabes))/i.test(frase) ? `Hola. ${PRESENTACION} Pídeme algo de la agenda, los pacientes, los cobros o los productos.` : "No entendí. Prueba con otras palabras o elige una de estas.",
         opciones: sugerencias(u),
       }
     );

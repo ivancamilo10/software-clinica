@@ -90,6 +90,9 @@ export default async function ConfigFacturaPage() {
           <Casilla name="reenvioAutomatico" marcada={e.reenvioAutomatico}>
             Enviar la factura al paciente por WhatsApp apenas la DIAN la acepte
           </Casilla>
+          <Casilla name="sectorSalud" marcada={e.sectorSalud}>
+            Proponer factura del sector salud (con RIPS) en las citas sin IVA. Confírmalo antes con tu contador.
+          </Casilla>
         </ConfigForm>
       </section>
     </div>

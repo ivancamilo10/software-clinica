@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { borradorDeAnamnesis, buscarFaq, detectarIntencion, esNo, esSi, leerDocumento, leerFechaNacimiento, leerNombre, opcion } from "../src/lib/asistente-nlu";
 import { detectarAlertas, puntuarPorReglas, tiemposRespuesta, type MensajeEval } from "../src/lib/calidad-reglas";
-import { calcularFactura, calcularLinea, digitoVerificacion } from "../src/lib/fe-calculo";
+import { calcularFactura, calcularLinea, digitoVerificacion, prestadorFactura } from "../src/lib/fe-calculo";
 import { filtrarBorrador, pareceConsejoMedico } from "../src/lib/ia-guardrail";
 import { costoUsd, preciosUso } from "../src/lib/uso-precios";
 import { incluye, MODULOS, planDe, PLANES } from "../src/lib/plan";
@@ -139,6 +139,10 @@ test.describe("planes, perfiles y utilidades", () => {
     for (const p of ["editarPaciente", "operarAgenda", "agendar", "consultar", "clinico", "consentimientos", "caja", "inventario", "emitirFactura", "configuracion", "usuarios", "chat", "gestionarSupervision"] as const) expect(puede("auditor", p), p).toBe(false);
     expect(ROLES).toHaveLength(5);
   });
+  test("código de prestador: la factura lleva los 10 dígitos de habilitación", () => {
+    expect(["080010000001", "0800100000", "08001 00000-01", "08001", "", null].map(prestadorFactura)).toEqual(["0800100000", "0800100000", "0800100000", null, null, null]);
+  });
+
   test("celulares y CSV seguros", () => {
     expect([normalizarCelular("300 123 4567"), normalizarCelular("+57 300 123 4567"), normalizarCelular("605 555 0100")]).toEqual(["573001234567", "573001234567", null]);
     // De otro país: con indicativo. Un +57 que no es celular sigue sin servir.

@@ -32,7 +32,7 @@ const FORMULARIOS = {
     correo: z.union([z.literal(""), z.email("el correo no está bien escrito")]).default(""),
     horario: z.string().trim().default(""),
   }),
-  emisor: z.object({ razonSocial: z.string().default(""), nit: z.string().default(""), direccion: z.string().default(""), municipio: z.string().default("08001"), telefono: z.string().default(""), email: z.string().default(""), responsabilidad: z.string().default(""), reenvioAutomatico: si }).transform((d) => {
+  emisor: z.object({ razonSocial: z.string().default(""), nit: z.string().default(""), direccion: z.string().default(""), municipio: z.string().default("08001"), telefono: z.string().default(""), email: z.string().default(""), responsabilidad: z.string().default(""), reenvioAutomatico: si, sectorSalud: si }).transform((d) => {
     const nit = d.nit.split("-")[0].replace(/\D/g, "");
     return { ...d, nit, dv: nit ? (digitoVerificacion(nit) ?? "") : "" };
   }),

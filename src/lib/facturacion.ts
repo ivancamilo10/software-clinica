@@ -110,8 +110,45 @@ const fechaHora = (d: Date) => {
 export async function ripsDeFactura(id: number) {
   const fac = await getFactura(id);
   if (!fac) return null;
+  return armarRips(numeroFactura(fac.f.consecutivo), fac.lineas.map((l) => l.p.turnoId).filter((x): x is number => x != null));
+}
+
+/**
+ * RIPS de una factura electrónica del sector salud (una cita de un paciente particular). Si falta algo que no se puede
+ * suponer, no arma el archivo: devuelve la lista de lo que hay que completar.
+ */
+export async function ripsDeFacturaElectronica(f: typeof schema.facturasElectronicas.$inferSelect) {
+  if (!f.salud || !f.turnoId || !f.numero) return null;
+  const [d] = await db
+    .select({
+      codigo: servicios.codigo,
+      registro: profesionales.registro,
+      nacimiento: pacientes.fechaNacimiento,
+      sexo: pacientes.sexo,
+      cie10: sql<string | null>`(select ${consultas.codigoCie10} from ${consultas} where ${consultas.turnoId} = ${turnos.id} order by ${consultas.fecha} desc limit 1)`,
+    })
+    .from(turnos)
+    .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
+    .innerJoin(profesionales, eq(turnos.profesionalId, profesionales.id))
+    .leftJoin(servicios, eq(turnos.servicioId, servicios.id))
+    .where(eq(turnos.id, f.turnoId));
   const [org] = await db.select().from(organizacion).limit(1);
-  const turnoIds = fac.lineas.map((l) => l.p.turnoId).filter((x): x is number => x != null);
+  const falta = [
+    !org?.nit && "El NIT, en Organización",
+    !/^\d{12}$/.test(org?.codigoPrestador?.replace(/\D/g, "") ?? "") && "El código de prestador de 12 dígitos (con la sede), en Organización",
+    !d?.cie10 && "El diagnóstico CIE-10, en la historia de esta cita",
+    !/^\d{6}$/.test(d?.codigo ?? "") && "Un código CUPS de 6 dígitos en el servicio de la cita",
+    !d?.registro?.replace(/\D/g, "") && "El registro del profesional",
+    !d?.nacimiento && "La fecha de nacimiento del paciente",
+    !d?.sexo && "El sexo del paciente",
+  ].filter((x): x is string => !!x);
+  if (falta.length) return { falta, rips: null };
+  return { falta, rips: await armarRips(f.numero, [f.turnoId], Math.round(Number(f.total))) };
+}
+
+/** Con `particular` (lo facturado), el paciente paga todo: no hay cuota moderadora ni copago que informar. */
+async function armarRips(numFactura: string, turnoIds: number[], particular: number | null = null) {
+  const [org] = await db.select().from(organizacion).limit(1);
 
   const detalle = turnoIds.length
     ? await db
@@ -140,7 +177,7 @@ export async function ripsDeFactura(id: number) {
   return {
     // NIT sin dígito de verificación: "900.123.456-7" → "900123456".
     numDocumentoIdObligado: org?.nit?.split("-")[0].replace(/\D/g, "") ?? "",
-    numFactura: numeroFactura(fac.f.consecutivo),
+    numFactura,
     tipoNota: null,
     numNota: null,
     usuarios: [...porPaciente.values()].map((atenciones) => {
@@ -154,9 +191,9 @@ export async function ripsDeFactura(id: number) {
         tipoDocumentoIdentificacion: "CC",
         numDocumentoIdentificacion: d.profesionalDoc?.replace(/\D/g, "") ?? "",
         codDiagnosticoPrincipal: cie4(d.cie10) ?? "Z000",
-        vrServicio: Math.round(d.valorTotal),
-        conceptoRecaudo: d.valorPaciente > 0 ? "02" : "05", // 02 = cuota moderadora/copago, 05 = no aplica
-        valorPagoModerador: Math.round(d.valorPaciente),
+        vrServicio: particular ?? Math.round(d.valorTotal),
+        conceptoRecaudo: particular == null && d.valorPaciente > 0 ? "02" : "05", // 02 = cuota moderadora/copago, 05 = no aplica
+        valorPagoModerador: particular == null ? Math.round(d.valorPaciente) : 0,
         numFEVPagoModerador: null,
       });
       // Los códigos CUPS 89xxxx de "consulta" van en consultas; el resto (ej. 895100 electrocardiograma) en procedimientos.
@@ -164,7 +201,7 @@ export async function ripsDeFactura(id: number) {
       return {
         tipoDocumentoIdentificacion: p.tipoDocumento,
         numDocumentoIdentificacion: p.documento,
-        tipoUsuario: REGIMENES.find((r) => r.v === p.regimen)?.rips ?? "01", // sin dato: contributivo cotizante
+        tipoUsuario: particular != null ? "12" : (REGIMENES.find((r) => r.v === p.regimen)?.rips ?? "01"), // sin dato: contributivo cotizante
         fechaNacimiento: p.fechaNacimiento,
         codSexo: p.sexo === "F" ? "F" : p.sexo === "M" ? "M" : "I",
         codPaisResidencia: "170",

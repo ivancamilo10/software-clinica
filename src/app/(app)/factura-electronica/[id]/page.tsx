@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { ArrowLeft, Download } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
+import { ripsDeFacturaElectronica } from "@/lib/facturacion";
 import { ESTADOS_FE, getFacturaElectronica } from "@/lib/fe";
 import { actualizarArchivos, anularBorrador, corregirCliente, emitir, reenviar } from "@/lib/fe-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -22,6 +23,7 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
   const e = ESTADOS_FE[f.estado as keyof typeof ESTADOS_FE];
   const edita = puede(u.rol, "emitirFactura");
   const abierta = f.estado === "borrador" || f.estado === "rechazada";
+  const rips = f.salud && f.estado === "aceptada" && puede(u.rol, "facturacion") ? await ripsDeFacturaElectronica(f) : null;
   const qr = f.qr ? await QRCode.toDataURL(f.qr, { margin: 1, width: 220 }) : null;
 
   return (
@@ -34,6 +36,7 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
           <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">{f.numero ?? `Borrador #${f.id}`}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2">
             <span className={`pill ${e.cls}`}>{e.l}</span>
+            {f.salud && <span className="pill bg-brand-50 text-brand">Sector salud</span>}
             {f.simulada && <span className="pill bg-oro-50 text-oro">De prueba, sin validez fiscal</span>}
             <span className="text-2xl font-semibold tabular-nums">{fmtMoneda(f.total)}</span>
           </p>
@@ -167,6 +170,28 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
                   <input type="hidden" name="id" value={f.id} />
                   <button className="cursor-pointer text-[13px] font-semibold text-brand hover:underline">Traer de nuevo PDF y XML oficiales</button>
                 </ActionForm>
+              )}
+            </section>
+          )}
+          {rips && (
+            <section className="card p-5 text-sm">
+              <h2 className="section-title mb-2">RIPS de esta factura</h2>
+              {rips.falta.length ? (
+                <>
+                  <p>Para descargarlo falta completar:</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
+                    {rips.falta.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <>
+                  <a href={`/factura-electronica/${f.id}/rips`} className="btn-ghost">
+                    <Download size={16} /> RIPS (JSON)
+                  </a>
+                  <p className="mt-3 text-muted">{f.simulada ? "De una factura de prueba: no lo reportes." : "Revísalo antes de reportarlo: la causa, la finalidad, el tipo de diagnóstico y el país salen con valores generales. Luego pásalo con el XML por el validador del Ministerio (MUV) para obtener el CUV."}</p>
+                </>
               )}
             </section>
           )}

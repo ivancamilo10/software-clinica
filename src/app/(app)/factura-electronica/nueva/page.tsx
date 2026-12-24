@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
-import { borradorDesdeTurno, borradorDesdeVenta, clienteDePaciente } from "@/lib/fe";
+import { borradorDesdeTurno, borradorDesdeVenta, clienteDePaciente, impideSalud } from "@/lib/fe";
+import { getConfig } from "@/lib/configuracion";
 import { getPaciente } from "@/lib/queries";
 import { crearFactura } from "@/lib/fe-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -18,6 +19,8 @@ export default async function NuevaFacturaPage({ searchParams }: PageProps<"/fac
   const p = !base && paciente ? await getPaciente(paciente) : null;
   const cliente = base?.cliente ?? (p ? clienteDePaciente(p.paciente) : undefined);
 
+  const [emisor, motivoSalud] = turno && base ? await Promise.all([getConfig("emisor"), impideSalud(turno, base.lineas)]) : [null, null];
+
   return (
     <div className="max-w-4xl">
       <PageHeader title="Nueva factura" subtitle={turno ? "De una atención. Revisa los datos antes de crearla." : venta ? "De una venta de productos." : "Factura libre: escribe el cliente y lo que se cobra."} />
@@ -26,6 +29,17 @@ export default async function NuevaFacturaPage({ searchParams }: PageProps<"/fac
         {turno && <input type="hidden" name="turnoId" value={turno} />}
         {venta && <input type="hidden" name="ventaId" value={venta} />}
         {p && <input type="hidden" name="pacienteId" value={p.paciente.id} />}
+        {emisor && (
+          <section className="card p-6">
+            <label className={`flex items-start gap-3 ${motivoSalud ? "" : "cursor-pointer"}`}>
+              <input type="checkbox" name="salud" className="mt-1 size-4" defaultChecked={emisor.sectorSalud && !motivoSalud} disabled={!!motivoSalud} />
+              <span>
+                <span className="block font-semibold">Factura del sector salud</span>
+                <span className="block text-sm text-muted">{motivoSalud ?? "Para atenciones que se reportan con RIPS. Lleva el código de prestador y los datos de esta cita."}</span>
+              </span>
+            </label>
+          </section>
+        )}
         <section className="card p-6">
           <h2 className="section-title mb-4">Cliente</h2>
           <ClienteFactura c={cliente} metodoPago={base?.metodoPago} />

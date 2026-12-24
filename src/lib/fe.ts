@@ -8,9 +8,9 @@ import type { FacturaElectronica, FeItem } from "@/db/schema";
 import { guardarDocumento } from "./almacen";
 import { encolar, encolarYEnviar } from "./cola";
 import { leerConfig } from "./configuracion";
-import { fmtFechaHora, fmtMoneda, hoyISO, rangoDia } from "./fechas";
-import { calcularFactura, CONSUMIDOR_FINAL, type LineaFactura } from "./fe-calculo";
-import { buscarEmitida, descargarArchivos, emitirEnFactus, RechazoFactus, type Emision } from "./factus";
+import { fmtFechaHora, fmtMoneda, horaHHMM, hoyISO, rangoDia } from "./fechas";
+import { calcularFactura, CONSUMIDOR_FINAL, prestadorFactura, type LineaFactura } from "./fe-calculo";
+import { buscarEmitida, descargarArchivos, emitirEnFactus, RechazoFactus, type Emision, type SaludFactus } from "./factus";
 import { ErrorServicio, modo } from "./modos";
 import { Documento } from "./pdf";
 import { normalizarCelular } from "./telefono";
@@ -28,7 +28,7 @@ export const ESTADOS_FE = {
 } as const;
 
 export type Cliente = { tipoDoc: string; documento: string; dv?: string | null; nombre: string; email?: string | null; telefono?: string | null; direccion?: string | null; municipio?: string | null };
-type Nueva = { sedeId: number; pacienteId?: number | null; turnoId?: number | null; ventaId?: number | null; cliente: Cliente; metodoPago: string; venceEn?: string | null; observacion?: string | null; lineas: LineaFactura[]; creadoPor: number };
+type Nueva = { sedeId: number; pacienteId?: number | null; turnoId?: number | null; ventaId?: number | null; cliente: Cliente; metodoPago: string; venceEn?: string | null; observacion?: string | null; salud?: boolean; lineas: LineaFactura[]; creadoPor: number };
 
 const evento = (facturaId: number, estado: string, detalle: string | null, usuarioId: number | null) => db.insert(feEventos).values({ facturaId, estado, detalle, usuarioId });
 
@@ -45,6 +45,7 @@ export async function crearFacturaElectronica(n: Nueva) {
         pacienteId: n.pacienteId ?? null,
         turnoId: n.turnoId ?? null,
         ventaId: n.ventaId ?? null,
+        salud: n.salud ?? false,
         clienteTipoDoc: n.cliente.tipoDoc,
         clienteDocumento: n.cliente.documento,
         clienteDv: n.cliente.dv || null,
@@ -80,7 +81,7 @@ export async function crearFacturaElectronica(n: Nueva) {
         total: i.total.toFixed(2),
       })),
     );
-    await tx.insert(feEventos).values({ facturaId: f.id, estado: "borrador", detalle: `Creada por ${fmtMoneda(c.total)}`, usuarioId: n.creadoPor });
+    await tx.insert(feEventos).values({ facturaId: f.id, estado: "borrador", detalle: `Creada por ${fmtMoneda(c.total)}${n.salud ? ", sector salud" : ""}`, usuarioId: n.creadoPor });
     return f.id;
   });
 }
@@ -94,6 +95,26 @@ export const clienteDePaciente = (p: typeof pacientes.$inferSelect): Cliente => 
   direccion: p.direccion,
   municipio: p.municipioCodigo,
 });
+
+/** Por qué esta cita no puede ir en una factura del sector salud (null = sí puede). Cubre pacientes particulares, sin aseguradora. */
+export async function impideSalud(turnoId: number, lineas: LineaFactura[]) {
+  const [org] = await db.select({ codigo: schema.organizacion.codigoPrestador }).from(schema.organizacion).limit(1);
+  if (!prestadorFactura(org?.codigo)) return "Falta el código de prestador (REPS), de 10 o 12 dígitos, en Organización.";
+  if (lineas.some((l) => !l.excluido)) return "La factura de salud sólo lleva servicios excluidos de IVA. Lo que tenga IVA va en una factura libre aparte.";
+  const [seguro] = await db.select({ id: pagos.id }).from(pagos).where(and(eq(pagos.turnoId, turnoId), eq(pagos.metodo, "seguro"), sql`${pagos.estado} <> 'anulado'`)).limit(1);
+  return seguro ? "Esta cita tiene una parte a cargo de una aseguradora: se factura desde Convenios." : null;
+}
+
+async function datosSalud(f: FacturaElectronica): Promise<SaludFactus | null> {
+  if (!f.salud) return null;
+  const [org] = await db.select({ codigo: schema.organizacion.codigoPrestador }).from(schema.organizacion).limit(1);
+  const [t] = await db.select({ t: turnos, p: pacientes }).from(turnos).innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id)).where(eq(turnos.id, f.turnoId ?? 0));
+  const prestador = prestadorFactura(org?.codigo);
+  if (!prestador || !t) throw new ErrorServicio(t ? "Falta el código de prestador (REPS), de 10 o 12 dígitos, en Organización." : "La factura de salud necesita la cita atendida.");
+  const dia = hoyISO(t.t.inicio);
+  const fin = new Date(t.t.inicio.getTime() + t.t.duracion * 60_000);
+  return { prestador, dia, horaInicio: `${horaHHMM(t.t.inicio)}:00`, horaFin: hoyISO(fin) === dia ? `${horaHHMM(fin)}:00` : "23:59:59", paciente: { tipoDoc: t.p.tipoDocumento, documento: t.p.documento, nombres: t.p.nombres, apellidos: t.p.apellidos } };
+}
 
 /** Líneas y cliente sugeridos para facturar una cita atendida: lo que ya se cobró, o la tarifa vigente. */
 export async function borradorDesdeTurno(turnoId: number) {
@@ -143,6 +164,7 @@ async function pdfFactura(f: FacturaElectronica, items: FeItem[], e: Emision, ra
     encabezado: [em.razonSocial || "Dra. Angélica Gnecco", em.nit && `NIT ${em.nit}-${em.dv}`, em.direccion, em.telefono, em.responsabilidad],
   });
   if (e.simulada) doc.aviso("SIMULACIÓN: documento de prueba sin validez fiscal ante la DIAN.");
+  if (f.salud) doc.nota("Factura del sector salud: operación SS-SinAporte, cobertura particular, pago por evento.");
   doc.seccion("Cliente").escribir(`${f.clienteNombre}\n${f.clienteTipoDoc} ${f.clienteDocumento}${f.clienteDv ? `-${f.clienteDv}` : ""}`);
   if (f.clienteDireccion || f.clienteEmail) doc.nota([f.clienteDireccion, f.clienteEmail, f.clienteTelefono].filter(Boolean).join(" · "));
   doc.seccion("Detalle").tabla(
@@ -178,9 +200,10 @@ export async function emitirFactura(id: number, usuarioId: number | null): Promi
     if (!rango) throw new ErrorServicio("No hay un rango de numeración activo. Sincronízalo en Factura electrónica → Configuración.");
     if (rango.vigenteHasta && rango.vigenteHasta < hoyISO()) throw new ErrorServicio(`El rango ${rango.prefijo} venció el ${rango.vigenteHasta}. Solicita uno nuevo a la DIAN.`);
     if (rango.siguiente > rango.hasta) throw new ErrorServicio(`El rango ${rango.prefijo} se agotó. Solicita uno nuevo a la DIAN.`);
+    const salud = await datosSalud(f);
     // El consecutivo se toma de forma atómica: dos facturas a la vez nunca comparten número.
     const [tomado] = await db.update(feRangos).set({ siguiente: sql`${feRangos.siguiente} + 1` }).where(eq(feRangos.id, rango.id)).returning({ siguiente: feRangos.siguiente });
-    const e = (reintento ? await buscarEmitida(f.referencia) : null) ?? (await emitirEnFactus(f, items, { ...rango, siguiente: tomado.siguiente - 1 }));
+    const e = (reintento ? await buscarEmitida(f.referencia) : null) ?? (await emitirEnFactus(f, items, { ...rango, siguiente: tomado.siguiente - 1 }, salud));
 
     const comunes = { pacienteId: f.pacienteId, referenciaId: f.id, creadoPor: usuarioId };
     const pdfId = await guardarDocumento({ ...comunes, tipo: "factura_pdf", nombre: `${e.numero}.pdf`, mime: "application/pdf", datos: e.pdf ?? (await pdfFactura(f, items, e, rango)) });

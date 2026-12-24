@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
 import { requerir } from "./auth";
-import { borradorDesdeTurno, borradorDesdeVenta, completarArchivos, crearFacturaElectronica, emitirFactura, reenviarFactura } from "./fe";
+import { borradorDesdeTurno, borradorDesdeVenta, completarArchivos, crearFacturaElectronica, emitirFactura, impideSalud, reenviarFactura } from "./fe";
 import { digitoVerificacion, type LineaFactura } from "./fe-calculo";
 import { rangosFactus } from "./factus";
 import { auditar } from "./hc";
@@ -71,6 +71,11 @@ export async function crearFactura(_: ActionState, fd: FormData): Promise<Action
     pacienteId = base.paciente?.id ?? null;
   }
   const d = c.data;
+  const salud = fd.get("salud") === "on";
+  if (salud) {
+    const motivo = origen.turnoId ? await impideSalud(origen.turnoId, lineas) : "La factura de salud se hace desde una cita atendida.";
+    if (motivo) return { error: motivo };
+  }
   let id: number;
   try {
     id = await crearFacturaElectronica({
@@ -82,6 +87,7 @@ export async function crearFactura(_: ActionState, fd: FormData): Promise<Action
       metodoPago: d.metodoPago,
       venceEn: d.venceEn,
       observacion: d.observacion,
+      salud,
       lineas,
       creadoPor: u.id,
     });

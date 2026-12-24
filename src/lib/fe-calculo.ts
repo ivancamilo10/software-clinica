@@ -29,5 +29,10 @@ export function digitoVerificacion(nit: string) {
 
 /** Códigos DIAN que pide Factus (API v2). */
 export const DOC_DIAN: Record<string, string> = { RC: "11", TI: "12", CC: "13", CE: "22", NIT: "31", PA: "41", PE: "47", PT: "48" };
+/** Factus recibe la habilitación de 10 dígitos; el código REPS completo (12) añade la sede y va en los RIPS. */
+export const prestadorFactura = (codigo: string | null | undefined) => {
+  const d = (codigo ?? "").replace(/\D/g, "");
+  return d.length === 10 || d.length === 12 ? d.slice(0, 10) : null;
+};
 export const PAGO_DIAN: Record<string, string> = { efectivo: "10", tarjeta: "48", transferencia: "47", seguro: "1" };
 export const CONSUMIDOR_FINAL = { tipoDoc: "CC", documento: "222222222222", nombre: "Consumidor final" };

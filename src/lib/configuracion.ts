@@ -51,6 +51,7 @@ export const ESQUEMAS = {
     email: z.string().max(120).default(""),
     responsabilidad: z.string().max(120).default("No responsable de IVA"),
     reenvioAutomatico: z.boolean().default(true),
+    sectorSalud: z.boolean().default(false), // proponer la factura de salud en las citas; lo define el contador
   }),
 } as const;
 

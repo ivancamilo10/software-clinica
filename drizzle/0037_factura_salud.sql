@@ -1,0 +1,1 @@
+ALTER TABLE "facturas_electronicas" ADD COLUMN "salud" boolean DEFAULT false NOT NULL;

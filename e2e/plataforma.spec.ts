@@ -167,3 +167,47 @@ test("tableros: indicadores, plan y guía cargan y exportan", async ({ page }) =
   await page.getByRole("button", { name: /Guía/ }).click();
   await expect(page.getByRole("region", { name: "Guía: La agenda" })).toBeVisible();
 });
+
+test("factura del sector salud: sale de la cita, lleva el código de prestador y entrega el RIPS", async ({ page }) => {
+  // La cita de las 6:00 a. m. siempre existe en la demostración: paciente particular, sin aseguradora (scripts/seed.ts).
+  await ingresar(page, "contador", "/factura-electronica");
+  const cita = page.locator("li", { hasText: /6:00/ }).filter({ has: page.getByRole("link", { name: "Facturar atención" }) }).first();
+  const nueva = (await cita.getByRole("link", { name: "Facturar atención" }).getAttribute("href"))!;
+  await page.goto(nueva);
+  const salud = page.getByRole("checkbox", { name: /Factura del sector salud/ });
+  await expect(salud).not.toBeChecked(); // apagada hasta que el contador lo decida
+
+  // Con IVA no pasa: esa línea va en una factura normal.
+  await salud.check();
+  if (!(await page.locator('input[name="precioUnitario"]').inputValue())) await page.locator('input[name="precioUnitario"]').fill("180000");
+  await page.locator('select[name="iva"]').selectOption("19");
+  await page.getByRole("button", { name: "Crear borrador" }).click();
+  await expect(page.getByText(/sólo lleva servicios excluidos de IVA/)).toBeVisible();
+  await page.goto(nueva);
+  if (!(await page.locator('input[name="precioUnitario"]:visible').inputValue())) await page.locator('input[name="precioUnitario"]:visible').fill("180000");
+  await page.getByRole("checkbox", { name: /Factura del sector salud/ }).check();
+  await page.locator('select[name="iva"]:visible').selectOption("excluido");
+  await page.getByRole("button", { name: "Crear borrador" }).click();
+  await expect(page.getByRole("heading", { name: /Borrador #/ })).toBeVisible();
+  await expect(page.getByText("Sector salud", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Emitir ante la DIAN" }).click();
+  await expect(page.getByRole("heading", { name: /^SETP99\d+/ })).toBeVisible();
+  const xml = await (await page.request.get((await page.getByRole("link", { name: "XML", exact: true }).getAttribute("href"))!)).text();
+  expect(xml).toContain("SS-SinAporte");
+  expect(xml).toContain("<CODIGO_PRESTADOR>1100100000</CODIGO_PRESTADOR>"); // 10 de los 12 dígitos
+
+  // RIPS: o se descarga completo, o dice exactamente qué falta; nunca inventa datos.
+  await expect(page.getByRole("heading", { name: "RIPS de esta factura" })).toBeVisible();
+  const url = `${new URL(page.url()).pathname}/rips`;
+  const r = await page.request.get(url);
+  if (r.status() === 409) await expect(page.getByText("Para descargarlo falta completar:")).toBeVisible();
+  else {
+    const u = (await r.json()).usuarios[0];
+    expect(u.tipoUsuario).toBe("12");
+    const [s] = [...u.servicios.consultas, ...u.servicios.procedimientos];
+    expect([s.conceptoRecaudo, s.valorPagoModerador, s.codPrestador]).toEqual(["05", 0, "110010000001"]);
+  }
+  await page.context().clearCookies();
+  await ingresar(page, "recepcion");
+  expect((await page.request.get(url, { maxRedirects: 0 })).status()).not.toBe(200); // el diagnóstico no es para recepción
+});

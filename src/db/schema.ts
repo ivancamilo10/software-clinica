@@ -1400,6 +1400,7 @@ export const facturasElectronicas = pgTable(
     rangoId: integer("rango_id").references(() => feRangos.id),
     estado: varchar("estado", { length: 10 }).notNull().default("borrador"), // borrador | enviada | aceptada | rechazada | anulada
     // Datos fiscales del cliente, copiados al crear la factura
+    salud: boolean("salud").notNull().default(false), // factura del sector salud (SS-SinAporte): va con los RIPS de la cita
     clienteTipoDoc: varchar("cliente_tipo_doc", { length: 4 }).notNull(), // CC | TI | CE | PA | RC | NIT
     clienteDocumento: varchar("cliente_documento", { length: 30 }).notNull(),
     clienteDv: varchar("cliente_dv", { length: 1 }),

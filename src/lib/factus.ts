@@ -71,12 +71,24 @@ async function api<T>(metodo: "GET" | "POST" | "DELETE", ruta: string, cuerpo?: 
   throw new RechazoFactus(reglasDe(j, r.status));
 }
 
+/** Lo que añade la factura del sector salud: quién presta, a quién y cuándo. */
+export type SaludFactus = { prestador: string; dia: string; horaInicio: string; horaFin: string; paciente: { tipoDoc: string; documento: string; nombres: string; apellidos: string } };
+
 /** Cuerpo de POST /v2/bills/validate. Exportado para probar que se arma bien sin llamar a la red. */
-export function cuerpoFactus(f: FacturaElectronica, items: FeItem[], factusRangoId: number | null, enviarCorreo = false) {
+export function cuerpoFactus(f: FacturaElectronica, items: FeItem[], factusRangoId: number | null, enviarCorreo = false, salud: SaludFactus | null = null) {
   const juridica = f.clienteTipoDoc === "NIT";
   return {
     reference_code: f.referencia,
     ...(factusRangoId ? { numbering_range_id: factusRangoId } : {}),
+    ...(salud
+      ? {
+          operation_type: "SS-SinAporte",
+          billing_period: { start_date: salud.dia, start_time: salud.horaInicio, end_date: salud.dia, end_time: salud.horaFin },
+          // 04 pago por evento, 15 particular, 07 sin contrato por ser paciente particular
+          health: { provider_code: salud.prestador, payment_method_code: "04", coverage_code: "15", without_contract_code: "07" },
+          beneficiary: { identification_document_code: salud.paciente.tipoDoc, identification_number: salud.paciente.documento, names: salud.paciente.nombres, surnames: salud.paciente.apellidos },
+        }
+      : {}),
     observation: f.observacion ?? undefined,
     send_email: enviarCorreo && !!f.clienteEmail,
     payment_details: [
@@ -123,13 +135,15 @@ export const sinDatosDelCliente = (f: FacturaElectronica): FacturaElectronica =>
   clienteTelefono: null,
 });
 
+const PACIENTE_INVENTADO = { tipoDoc: "CC", documento: "1234567890", nombres: "Paciente", apellidos: "De Prueba" };
+
 type FacturaV2 = { data: { number: string; cufe?: string; qr?: string; links?: { qr?: string }; is_validated?: boolean; errors?: unknown; totals?: Record<string, string> } };
 
 const desdeBase64 = (s?: string) => (s ? new Uint8Array(Buffer.from(s, "base64")) : null);
 
-export async function emitirEnFactus(f: FacturaElectronica, items: FeItem[], rango: { factusId: number | null; prefijo: string; siguiente: number }): Promise<Emision> {
-  if (exigirServicio("factus") === "sandbox") return simular(f, items, rango);
-  const { data: d } = await api<FacturaV2>("POST", "/v2/bills/validate", cuerpoFactus(produccion() ? f : sinDatosDelCliente(f), items, rango.factusId, produccion()));
+export async function emitirEnFactus(f: FacturaElectronica, items: FeItem[], rango: { factusId: number | null; prefijo: string; siguiente: number }, salud: SaludFactus | null = null): Promise<Emision> {
+  if (exigirServicio("factus") === "sandbox") return simular(f, items, rango, salud);
+  const { data: d } = await api<FacturaV2>("POST", "/v2/bills/validate", cuerpoFactus(produccion() ? f : sinDatosDelCliente(f), items, rango.factusId, produccion(), salud && (produccion() ? salud : { ...salud, paciente: PACIENTE_INVENTADO })));
   if (d.is_validated === false) throw new RechazoFactus(reglasDe({ data: { errors: d.errors as string[] } }, 422));
   const archivos = await descargarArchivos(d.number).catch(() => ({ pdf: null, xml: null })); // la factura ya vale; los archivos se piden luego
   return { numero: d.number, cufe: d.cufe ?? "", qr: d.qr ?? d.links?.qr ?? "", total: Number(d.totals?.total ?? d.totals?.payable_amount) || null, simulada: !produccion(), ...archivos };
@@ -164,7 +178,7 @@ const xmlSeguro = (s: string) => s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">
 /** Documento que siempre se rechaza en sandbox, para practicar la corrección. */
 export const DOC_RECHAZO = "999999999";
 
-function simular(f: FacturaElectronica, items: FeItem[], rango: { prefijo: string; siguiente: number }): Emision {
+function simular(f: FacturaElectronica, items: FeItem[], rango: { prefijo: string; siguiente: number }, salud: SaludFactus | null): Emision {
   const reglas: string[] = [];
   if (f.clienteDocumento === DOC_RECHAZO) reglas.push("FAK21: el documento del adquiriente no existe en el registro (rechazo de prueba)");
   if (f.clienteTipoDoc === "NIT" && !f.clienteDv) reglas.push("FAK24: no está informado el DV del NIT");
@@ -173,7 +187,7 @@ function simular(f: FacturaElectronica, items: FeItem[], rango: { prefijo: strin
   if (reglas.length) throw new RechazoFactus(reglas);
   const numero = `${rango.prefijo}${rango.siguiente}`;
   const cufe = createHash("sha384").update([numero, f.total, f.iva, f.clienteDocumento, f.referencia].join("|")).digest("hex");
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- SIMULACIÓN LOCAL: sin validez fiscal -->\n<Invoice><ID>${numero}</ID><UUID schemeName="CUFE-SHA384">${cufe}</UUID><Customer><ID>${xmlSeguro(f.clienteDocumento)}</ID><Name>${xmlSeguro(f.clienteNombre)}</Name></Customer>${items
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- SIMULACIÓN LOCAL: sin validez fiscal -->\n<Invoice>${salud ? `<CustomizationID>SS-SinAporte</CustomizationID><CODIGO_PRESTADOR>${salud.prestador}</CODIGO_PRESTADOR>` : ""}<ID>${numero}</ID><UUID schemeName="CUFE-SHA384">${cufe}</UUID><Customer><ID>${xmlSeguro(f.clienteDocumento)}</ID><Name>${xmlSeguro(f.clienteNombre)}</Name></Customer>${items
     .map((i, n) => `<InvoiceLine><ID>${n + 1}</ID><Description>${xmlSeguro(i.descripcion)}</Description><Quantity>${i.cantidad}</Quantity><Amount>${i.total}</Amount></InvoiceLine>`)
     .join("")}<TaxAmount>${f.iva}</TaxAmount><PayableAmount currencyID="COP">${f.total}</PayableAmount></Invoice>`;
   return { numero, cufe, qr: `https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=${cufe}`, total: Number(f.total), simulada: true, pdf: null, xml: new TextEncoder().encode(xml) };

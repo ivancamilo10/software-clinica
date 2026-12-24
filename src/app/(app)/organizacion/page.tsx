@@ -131,7 +131,7 @@ export default async function OrganizacionPage({ searchParams }: PageProps<"/org
                 <Field label="NIT">
                   <input name="nit" className="input" defaultValue={org?.nit ?? ""} />
                 </Field>
-                <Field label="Código de prestador (REPS)" hint="Va en los RIPS.">
+                <Field label="Código de prestador (REPS)" hint="12 dígitos, con la sede. Va en los RIPS y en la factura de salud.">
                   <input name="codigoPrestador" className="input" defaultValue={org?.codigoPrestador ?? ""} maxLength={20} />
                 </Field>
                 <Field label="Teléfono">

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Download, LoaderCircle, Upload } from "@/components/iconos";
 import { Aviso, Cifra } from "@/components/ui";
 import { documentosRegistrados, importarPacientes } from "@/lib/importar-actions";
-import { CAMPOS, celda, detectar, filaTitulos, leerCSV, POR_LOTE, revisar, type Campo, type Fila } from "@/lib/importar-pacientes";
+import { CAMPOS, celda, detectar, filaTitulos, leerCSV, POR_LOTE, revisar, separarFilas, type Campo, type Fila } from "@/lib/importar-pacientes";
 
 type Hoja = { nombre: string; filas: string[][] };
 type Resultado = { nuevos: number; completados: number; saldos: number; deudas: number; pendientes: number };
@@ -15,6 +15,7 @@ const etiqueta = (k: Campo) => CAMPOS.find((c) => c.k === k)!.l;
 
 async function leer(archivo: File): Promise<Hoja[]> {
   if (/\.xls$/i.test(archivo.name)) throw new Error("Es un Excel antiguo (.xls). Ábrelo y guárdalo como «Libro de Excel (.xlsx)».");
+  if (/\.xlsb$/i.test(archivo.name)) throw new Error("Es un Excel binario (.xlsb). Sube el CSV tal como lo descargaste, o guárdalo como «Libro de Excel (.xlsx)».");
   if (/\.(csv|txt)$/i.test(archivo.name)) {
     const b = await archivo.arrayBuffer();
     let t: string;
@@ -29,7 +30,7 @@ async function leer(archivo: File): Promise<Hoja[]> {
   const hojas = await abrir(archivo).catch(() => {
     throw new Error("No se pudo abrir. Comprueba que sea un Excel (.xlsx) y que no tenga contraseña.");
   });
-  return hojas.map((h) => ({ nombre: h.sheet, filas: h.data.map((f) => f.map(celda)).filter((f) => f.some(Boolean)) })).filter((h) => h.filas.length);
+  return hojas.map((h) => ({ nombre: h.sheet, filas: separarFilas(h.data.map((f) => f.map(celda)).filter((f) => f.some(Boolean))) })).filter((h) => h.filas.length);
 }
 
 export function ImportarPacientes({ hoy }: { hoy: string }) {
@@ -155,7 +156,7 @@ export function ImportarPacientes({ hoy }: { hoy: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <label className="btn-primary cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
             <Upload size={16} /> {hojas.length ? "Cambiar archivo" : "Elegir archivo"}
-            <input type="file" accept=".xlsx,.csv,.xls,.txt" className="sr-only" disabled={avance !== undefined} onChange={(e) => (void subir(e.target.files?.[0]), (e.target.value = ""))} />
+            <input type="file" accept=".xlsx,.csv,.xls,.xlsb,.txt" className="sr-only" disabled={avance !== undefined} onChange={(e) => (void subir(e.target.files?.[0]), (e.target.value = ""))} />
           </label>
           <a href="/plantilla-pacientes.xlsx" download className="btn-ghost">
             <Download size={16} /> Descargar plantilla

@@ -11,7 +11,7 @@ export const CAMPOS = [
   { k: "segundoApellido", l: "Segundo apellido", alias: ["segundo apellido", "apellido materno"] },
   { k: "tipoDocumento", l: "Tipo de documento", alias: ["tipo de documento", "tipo documento", "tipo doc", "tipo id", "tipo identificacion", "tipo de identificacion"] },
   { k: "documento", l: "Documento", alias: ["documento", "numero de documento", "numero documento", "nro documento", "no documento", "cedula", "cc", "identificacion", "numero de identificacion", "numero identificacion", "n identificacion", "doc", "rut", "dni", "id"] },
-  { k: "telefono", l: "Celular", alias: ["celular", "telefono", "movil", "whatsapp", "telefono 1", "telefono celular", "numero de celular", "tel", "contacto"] },
+  { k: "telefono", l: "Celular", alias: ["celular", "telefono", "movil", "whatsapp", "telefono 1", "tel 1", "telefono celular", "numero de celular", "tel", "contacto"] },
   { k: "email", l: "Correo", alias: ["correo", "email", "e mail", "mail", "correo electronico"] },
   { k: "fechaNacimiento", l: "Fecha de nacimiento", alias: ["fecha de nacimiento", "fecha nacimiento", "nacimiento", "f nacimiento", "cumpleanos"] },
   { k: "sexo", l: "Sexo", alias: ["sexo", "genero"] },
@@ -182,6 +182,9 @@ export function revisar(f: Fila, hoy: string): Revision {
     errores,
   };
 }
+
+/** Si un CSV se abre y se guarda desde Excel, cada fila queda entera en una sola celda. Aquí se vuelve a separar. */
+export const separarFilas = (filas: string[][]) => (filas.length > 1 && filas.every((f) => f.filter(Boolean).length === 1) && filas[0].join("").split(/[,;]/).length > 2 ? leerCSV(filas.map((f) => f.join("")).join("\n")) : filas);
 
 /** CSV separado por coma, punto y coma o tabulación, con comillas. */
 export function leerCSV(texto: string): string[][] {

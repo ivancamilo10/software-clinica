@@ -8,7 +8,7 @@ import { sumarDias, rangoDia, edad, aMinutos, deMinutos, lunesDe, diaSemana } fr
 import { totalConteo } from "../src/lib/arqueo";
 import { hashPassword, verificarPassword } from "../src/lib/password";
 import { enVistas, fmtCantidad, nombreZonaFacial, totales, zonaCercana, ZONAS_FACIALES } from "../src/lib/mapa-facial";
-import { detectar, filaTitulos, leerCSV, leerDinero, leerFecha, revisar } from "../src/lib/importar-pacientes";
+import { detectar, filaTitulos, leerCSV, leerDinero, leerFecha, revisar, separarFilas } from "../src/lib/importar-pacientes";
 import { tiempoEntre } from "../src/lib/zonas-foto";
 import { rutaInternaSegura } from "../src/lib/rutas";
 
@@ -210,4 +210,11 @@ test.describe("lista de precios", () => {
     const r = comprobar([{ nombre: "Láser", precio: 650000, minutos: 30 }, { nombre: "Botox", precio: 900000, minutos: 9999 }], "láser 650 mil\nbotox");
     expect(r).toEqual([{ nombre: "Láser", precio: 650_000, minutos: 30 }, { nombre: "Botox", precio: null, minutos: null }]);
   });
+});
+
+test("una tabla CSV guardada desde Excel, con todo en una celda, se separa sola", () => {
+  const f = separarFilas([["#,N° Ficha,Nombre,Apellidos,Cliente,Identificación,Email,Tel 1"], ['1,,Ana,"Ruiz, Paz",Nombre Ana,10000 001,Ana@x.co,+573001112233']]);
+  expect(detectar(f[0])).toEqual(["", "", "nombres", "apellidos", "nombreCompleto", "documento", "email", "telefono"]);
+  expect(f[1]).toEqual(["1", "", "Ana", "Ruiz, Paz", "Nombre Ana", "10000 001", "Ana@x.co", "+573001112233"]);
+  expect(separarFilas([["Nombre", "Documento"], ["Ana", "1"]])).toEqual([["Nombre", "Documento"], ["Ana", "1"]]);
 });

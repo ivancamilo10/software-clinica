@@ -17,7 +17,17 @@ test.describe("ficha dermatológica", () => {
     await page.goto(`/pacientes/${pacienteId}/dermatologia`);
     await page.waitForLoadState("networkidle");
 
-    await page.getByRole("button", { name: "Cara", exact: true }).click();
+    // Un toque en la cabeza del cuerpo 3D deja elegida la cara; la lista gira y acerca el modelo.
+    await expect(page.locator('[data-cuerpo="listo"]:visible')).toBeVisible();
+    const zona = page.locator('select[name="zona"]');
+    await zona.selectOption("espalda_alta");
+    await page.getByRole("button", { name: "Frente", exact: true }).click();
+    const cuerpo = page.locator('canvas[aria-label^="Cuerpo en 3D"]');
+    const caja = (await cuerpo.boundingBox())!;
+    await expect(async () => {
+      await cuerpo.click({ position: { x: caja.width / 2, y: caja.height * 0.09 } });
+      await expect(zona).toHaveValue("cara", { timeout: 500 });
+    }).toPass();
     await page.locator('textarea[name="descripcion"]').fill("Mácula parda de bordes irregulares");
     await page.locator('input[name="presuntivo"]').fill("Nevo atípico");
     await page.locator('input[name="tamanoMm"]').first().fill("6");

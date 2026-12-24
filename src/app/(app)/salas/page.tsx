@@ -37,7 +37,7 @@ export default async function SalasPage() {
         <PageHeader title="Salas y servicios" subtitle="Cuánto dura cada servicio, dónde se hace, qué consentimiento exige y qué se le dice al paciente." />
         <h2 className="section-title mb-3">Servicios y procedimientos</h2>
         <div className="space-y-2">
-          {servicios.length === 0 && <Empty>Aún no hay servicios. Créalos con su precio en Convenios y tarifas.</Empty>}
+          {servicios.length === 0 && <Empty>Aún no hay servicios. Créalos con su precio en Convenios y tarifas: puedes pegar la lista completa.</Empty>}
           {servicios.map((s) => {
             const nombres = salas.filter((x) => s.salaIds.includes(x.s.id)).map((x) => x.s.nombre);
             const plantilla = plantillas.find((p) => p.id === s.plantillaConsentimientoId);

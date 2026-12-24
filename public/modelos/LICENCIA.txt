@@ -21,3 +21,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+Cuerpo (cuerpo-1.bin) derivado de MakeHuman (https://github.com/makehumancommunity/makehuman):
+malla base y morfologías publicadas por MakeHuman Team con licencia CC0 1.0 (dominio público),
+https://creativecommons.org/publicdomain/zero/1.0/. Maniquí neutro, simplificado y con las zonas del software.

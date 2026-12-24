@@ -28,6 +28,7 @@ const TIPOS = { eps: "EPS", prepagada: "Prepagada", poliza: "Póliza", otro: "Ot
 const MENSAJES: Record<string, string> = {
   aseguradora: "Aseguradora creada con un plan «General».",
   plan: "Plan guardado.",
+  servicios: "Servicios agregados con su precio particular. Ya salen al dar una cita.",
   servicio: "Servicio agregado al nomenclador con su precio particular.",
   tarifa: "Precio guardado. El anterior queda en el historial hasta el día previo.",
 };
@@ -241,7 +242,7 @@ export default async function ConveniosPage({ searchParams }: PageProps<"/conven
                   </div>
                 );
               })}
-              {tarifario.length === 0 && <Empty>El nomenclador está vacío. Agrega el primer servicio.</Empty>}
+              {tarifario.length === 0 && <Empty>Aún no hay servicios. Pega tu lista de precios en «Agregar servicios con IA» y se crean todos juntos.</Empty>}
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
@@ -345,7 +346,10 @@ export default async function ConveniosPage({ searchParams }: PageProps<"/conven
             </ActionForm>
           </Desplegable>
 
-          <Desplegable titulo="Nuevo servicio" abierto={!tarifario.some(({ s }) => s.activo)}>
+          <Link href="/convenios/servicios" className="btn-primary w-full">
+            Agregar servicios con IA
+          </Link>
+          <Desplegable titulo="Nuevo servicio">
             <ActionForm action={crearServicio} className="card space-y-4 p-5">
               <div className="grid grid-cols-[110px_1fr] gap-3">
                 <Field label="Código *">

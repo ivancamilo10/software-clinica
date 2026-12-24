@@ -46,7 +46,7 @@ export default async function DermatologiaPage({ params }: PageProps<"/pacientes
             <h2 className="section-title">Lesiones ({d.lesiones.length})</h2>
             {d.lesiones.length === 0 && (
               <div className="card p-2">
-                <Empty>Sin lesiones registradas. Elige una zona en el mapa para agregar la primera.</Empty>
+                <Empty>Sin lesiones registradas. Toca la zona en el cuerpo para agregar la primera.</Empty>
               </div>
             )}
             {d.lesiones.map(({ l, seguimientos, biopsias }) => (

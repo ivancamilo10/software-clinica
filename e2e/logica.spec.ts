@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { cadenaPara } from "../src/db/cadena";
+import { comprobar, leerLista } from "../src/lib/lista-servicios";
 import { atiende, puede, ROLES, veTodasLasSedes } from "../src/lib/permisos";
 import { repartir } from "../src/lib/copago";
 import { festivosColombia, pascua } from "../src/lib/festivos";
@@ -185,4 +186,28 @@ test.describe("importar pacientes", () => {
 
 test("tiempo entre fotos, dicho en palabras", () => {
   for (const [b, t] of [["2026-01-01", "El mismo día"], ["2026-01-02", "1 día"], ["2026-02-12", "6 semanas"], ["2026-04-01", "3 meses"], ["2028-01-05", "2 años"]]) expect(tiempoEntre("2026-01-01", b)).toBe(t);
+});
+
+test.describe("lista de precios", () => {
+  test("lee precios y duraciones como los escribe la gente", () => {
+    const casos: [string, string, number | null, number | null][] = [
+      ["láser manchas 650 mil", "Láser manchas", 650_000, null],
+      ["Botox: $1.200.000 (45 min)", "Botox", 1_200_000, 45],
+      ["- Ácido hialurónico 1 ml 1,2 millones", "Ácido hialurónico 1 ml", 1_200_000, null],
+      ["Peeling\t30 min\t180000", "Peeling", 180_000, 30],
+      ["1. Consulta 250k 1 hora", "Consulta", 250_000, 60],
+      ["Rinomodelación 1 millón 500 mil", "Rinomodelación", 1_500_000, null],
+      ["Paquete 6 sesiones láser axilas $ 540.000 pesos", "Paquete 6 sesiones láser axilas", 540_000, null],
+      ["Valoración", "Valoración", null, null],
+    ];
+    for (const [t, nombre, precio, minutos] of casos) expect(leerLista(t), t).toEqual([{ nombre, precio, minutos }]);
+  });
+  test("una sola línea con varios servicios", () => {
+    expect(leerLista("láser manchas 650 mil, botox 1.200.000").map((f) => f.precio)).toEqual([650_000, 1_200_000]);
+    expect(leerLista("Limpieza, hidratación y mascarilla 180 mil")).toHaveLength(1);
+  });
+  test("un precio que no está escrito en la lista se borra", () => {
+    const r = comprobar([{ nombre: "Láser", precio: 650000, minutos: 30 }, { nombre: "Botox", precio: 900000, minutos: 9999 }], "láser 650 mil\nbotox");
+    expect(r).toEqual([{ nombre: "Láser", precio: 650_000, minutos: 30 }, { nombre: "Botox", precio: null, minutos: null }]);
+  });
 });

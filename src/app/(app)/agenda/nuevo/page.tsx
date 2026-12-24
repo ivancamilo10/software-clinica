@@ -189,8 +189,8 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                       {puede(u.rol, "convenios") ? (
                         <>
                           o{" "}
-                          <Link href="/convenios" className="font-semibold text-brand hover:underline">
-                            crear el primero con su precio
+                          <Link href="/convenios/servicios" className="font-semibold text-brand hover:underline">
+                            crearlos pegando tu lista de precios
                           </Link>
                           .
                         </>

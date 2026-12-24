@@ -25,7 +25,7 @@ export default async function ConfigFacturaPage() {
         </Link>
         <PageHeader title="Configurar factura electrónica" subtitle="Quién factura y con qué numeración autorizada por la DIAN." />
         <Aviso tono={m === "real" ? "bien" : "aviso"}>
-          {m === "real" ? `Conectado a Factus (${process.env.FACTUS_ENTORNO === "production" ? "producción: las facturas son reales" : "ambiente de pruebas de Factus"}).` : m === "sandbox" ? "Modo de prueba local: las facturas se simulan y no llegan a la DIAN. Con el documento 999999999 puedes practicar un rechazo." : mensajeSinConfigurar("factus")}
+          {m === "real" ? `Conectado a Factus (${process.env.FACTUS_ENTORNO === "production" ? "producción: las facturas son reales" : "ambiente de pruebas: las facturas no valen y se envían con un cliente inventado, porque ese ambiente es público"}).` : m === "sandbox" ? "Modo de prueba local: las facturas se simulan y no llegan a la DIAN. Con el documento 999999999 puedes practicar un rechazo." : mensajeSinConfigurar("factus")}
         </Aviso>
       </div>
 

@@ -5,6 +5,7 @@ import { puede } from "@/lib/permisos";
 import { retoquesPorAgendar } from "@/lib/aplicaciones";
 import { tareasDePacientes } from "@/lib/cuenta";
 import { getTareas } from "@/lib/tareas";
+import { normalizarCelular } from "@/lib/telefono";
 import { nombreZona } from "@/lib/dermatologia-zonas";
 import { Empty, PageHeader } from "@/components/ui";
 import { fmtDiaISO, fmtMoneda } from "@/lib/fechas";
@@ -14,8 +15,8 @@ export const metadata: Metadata = { title: "Tareas" };
 type Fila = Record<string, string | number | null>;
 
 const waLink = (tel: Fila[string], texto: string) => {
-  const d = String(tel ?? "").replace(/\D/g, "");
-  return d ? `https://wa.me/${d.length === 10 ? "57" + d : d}?text=${encodeURIComponent(texto)}` : null;
+  const d = normalizarCelular(String(tel ?? ""));
+  return d ? `https://wa.me/${d}?text=${encodeURIComponent(texto)}` : null;
 };
 
 function Bloque({ titulo, hint, vacio, children, n }: { titulo: string; hint: string; vacio: string; children: React.ReactNode; n: number }) {

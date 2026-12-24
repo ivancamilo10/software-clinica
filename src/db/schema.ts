@@ -1422,7 +1422,7 @@ export const facturasElectronicas = pgTable(
     pdfId: integer("pdf_id").references(() => documentos.id),
     xmlId: integer("xml_id").references(() => documentos.id),
     errores: text("errores"),
-    simulada: boolean("simulada").notNull().default(false), // emitida en sandbox local: sin validez fiscal
+    simulada: boolean("simulada").notNull().default(false), // emitida en pruebas (simulador local o sandbox de Factus): sin validez fiscal
     creadoPor: integer("creado_por").references(() => usuarios.id),
     creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
     validadaEn: timestamp("validada_en", { withTimezone: true }),

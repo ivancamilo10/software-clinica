@@ -76,7 +76,7 @@ export async function simularMensaje(_: ActionState, fd: FormData): Promise<Acti
   await requerir("chat");
   if (modo("whatsapp") === "real") return { error: "El simulador sólo funciona en modo de prueba: con WhatsApp real, estos mensajes le llegarían a una persona." };
   const p = z
-    .object({ telefono: z.string().transform((t) => normalizarCelular(t) ?? "").refine((t) => t, "escribe un celular colombiano (10 dígitos)"), texto: z.string("escribe el mensaje").trim().min(1, "escribe el mensaje").max(2000), nombre: z.string().max(80).optional() })
+    .object({ telefono: z.string().transform((t) => normalizarCelular(t) ?? "").refine((t) => t, "escribe un celular de 10 dígitos, o con + e indicativo si es de otro país"), texto: z.string("escribe el mensaje").trim().min(1, "escribe el mensaje").max(2000), nombre: z.string().max(80).optional() })
     .safeParse(formToObject(fd));
   if (!p.success) return { error: primerError(p.error) };
   const conv = await registrarEntrante({ ...p.data, simulada: true });
@@ -151,6 +151,6 @@ export async function desconectarWhatsapp(): Promise<ActionState> {
 
 export async function probarWhatsapp(_: ActionState, fd: FormData): Promise<ActionState> {
   const telefono = normalizarCelular(String(fd.get("telefono") ?? ""));
-  if (!telefono) return { error: "Escribe un celular colombiano (10 dígitos)." };
+  if (!telefono) return { error: "Escribe un celular de 10 dígitos, o con + e indicativo si es de otro país." };
   return conPuente("Envió un mensaje de prueba de WhatsApp", () => enviarPorPuente({ telefono, texto: "Prueba de la agenda de la consulta: WhatsApp quedó conectado. Escribe «hola» para hablar con el asistente.", iniciado: true }));
 }

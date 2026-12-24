@@ -26,7 +26,7 @@ const FORMULARIOS = {
     nombre: z.string().trim().default(""),
     whatsapp: z.string().default("").transform((v, ctx) => {
       const n = normalizarCelular(v);
-      if (v.trim() && !n) ctx.addIssue({ code: "custom", message: "escribe un celular colombiano de 10 dígitos" });
+      if (v.trim() && !n) ctx.addIssue({ code: "custom", message: "escribe un celular de 10 dígitos" });
       return n ?? "";
     }),
     correo: z.union([z.literal(""), z.email("el correo no está bien escrito")]).default(""),

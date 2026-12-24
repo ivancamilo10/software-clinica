@@ -74,7 +74,7 @@ export async function guardarPaciente(_: ActionState, fd: FormData): Promise<Act
   const { id, autoriza, ...data } = parsed.data;
   const canal = data.canalRecordatorio ?? null;
   if (canal === "email" && !data.email) return { error: "Para recordatorios por correo falta el correo del paciente." };
-  if (canal === "whatsapp" && !normalizarCelular(data.telefonoWhatsapp ?? data.telefono)) return { error: "Para WhatsApp hace falta un celular colombiano válido (10 dígitos, empieza por 3)." };
+  if (canal === "whatsapp" && !normalizarCelular(data.telefonoWhatsapp ?? data.telefono)) return { error: "Para WhatsApp hace falta un celular válido: 10 dígitos, o con + e indicativo si es de otro país." };
   const [antes] = id ? await db.select({ canal: pacientes.canalRecordatorio }).from(pacientes).where(eq(pacientes.id, id)) : [];
   const cambiaCanal = (antes?.canal ?? null) !== canal;
   if (cambiaCanal && canal && !autoriza) return { error: "Marca que el paciente autorizó recibir recordatorios (queda registrado)." };

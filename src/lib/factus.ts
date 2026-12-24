@@ -19,7 +19,8 @@ export class RechazoFactus extends ErrorServicio {
   }
 }
 
-const base = () => process.env.FACTUS_URL || (process.env.FACTUS_ENTORNO === "production" ? "https://api.factus.com.co" : "https://api-sandbox.factus.com.co");
+const produccion = () => process.env.FACTUS_ENTORNO === "production";
+const base = () => process.env.FACTUS_URL || (produccion() ? "https://api.factus.com.co" : "https://api-sandbox.factus.com.co");
 let sesion: { token: string; expira: number } | null = null;
 
 async function token() {
@@ -107,16 +108,31 @@ export function cuerpoFactus(f: FacturaElectronica, items: FeItem[], factusRango
   };
 }
 
+/**
+ * El ambiente de pruebas de Factus es público: cualquiera con sus credenciales ve lo que se envía. Fuera de producción la
+ * factura viaja con un cliente inventado, del mismo tipo de documento.
+ */
+export const sinDatosDelCliente = (f: FacturaElectronica): FacturaElectronica => ({
+  ...f,
+  observacion: null,
+  clienteNombre: f.clienteTipoDoc === "NIT" ? "Empresa de prueba" : "Paciente de prueba",
+  clienteDocumento: f.clienteTipoDoc === "NIT" ? "900123456" : "1234567890",
+  clienteDv: f.clienteTipoDoc === "NIT" ? "8" : null,
+  clienteDireccion: null,
+  clienteEmail: null,
+  clienteTelefono: null,
+});
+
 type FacturaV2 = { data: { number: string; cufe?: string; qr?: string; links?: { qr?: string }; is_validated?: boolean; errors?: unknown; totals?: Record<string, string> } };
 
 const desdeBase64 = (s?: string) => (s ? new Uint8Array(Buffer.from(s, "base64")) : null);
 
 export async function emitirEnFactus(f: FacturaElectronica, items: FeItem[], rango: { factusId: number | null; prefijo: string; siguiente: number }): Promise<Emision> {
   if (exigirServicio("factus") === "sandbox") return simular(f, items, rango);
-  const { data: d } = await api<FacturaV2>("POST", "/v2/bills/validate", cuerpoFactus(f, items, rango.factusId, process.env.FACTUS_ENTORNO === "production"));
+  const { data: d } = await api<FacturaV2>("POST", "/v2/bills/validate", cuerpoFactus(produccion() ? f : sinDatosDelCliente(f), items, rango.factusId, produccion()));
   if (d.is_validated === false) throw new RechazoFactus(reglasDe({ data: { errors: d.errors as string[] } }, 422));
   const archivos = await descargarArchivos(d.number).catch(() => ({ pdf: null, xml: null })); // la factura ya vale; los archivos se piden luego
-  return { numero: d.number, cufe: d.cufe ?? "", qr: d.qr ?? d.links?.qr ?? "", total: Number(d.totals?.total ?? d.totals?.payable_amount) || null, simulada: false, ...archivos };
+  return { numero: d.number, cufe: d.cufe ?? "", qr: d.qr ?? d.links?.qr ?? "", total: Number(d.totals?.total ?? d.totals?.payable_amount) || null, simulada: !produccion(), ...archivos };
 }
 
 export async function descargarArchivos(numero: string) {
@@ -179,5 +195,5 @@ export async function buscarEmitida(referencia: string): Promise<Emision | null>
   }
   const { data: d } = await api<FacturaV2>("GET", `/v2/bills/${encodeURIComponent(hallada.number)}`);
   const archivos = await descargarArchivos(d.number).catch(() => ({ pdf: null, xml: null }));
-  return { numero: d.number, cufe: d.cufe ?? "", qr: d.qr ?? d.links?.qr ?? "", total: Number(d.totals?.total) || null, simulada: false, ...archivos };
+  return { numero: d.number, cufe: d.cufe ?? "", qr: d.qr ?? d.links?.qr ?? "", total: Number(d.totals?.total) || null, simulada: !produccion(), ...archivos };
 }

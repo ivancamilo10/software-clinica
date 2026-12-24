@@ -141,6 +141,9 @@ test.describe("planes, perfiles y utilidades", () => {
   });
   test("celulares y CSV seguros", () => {
     expect([normalizarCelular("300 123 4567"), normalizarCelular("+57 300 123 4567"), normalizarCelular("605 555 0100")]).toEqual(["573001234567", "573001234567", null]);
+    // De otro país: con indicativo. Un +57 que no es celular sigue sin servir.
+    expect(["+1 809 555 0123", "+56 9 1234 5678", "0056912345678", "56912345678", "+297 560 1234"].map(normalizarCelular)).toEqual(["18095550123", "56912345678", "56912345678", "56912345678", "2975601234"]);
+    expect(["+57 605 555 0100", "576055550100", "809 555 0123", "0300123456789", "+12", ""].map(normalizarCelular)).toEqual([null, null, null, null, null, null]);
     expect(csv([["=1+1", "a;b", -5]])).toBe("\uFEFF'=1+1;\"a;b\";-5\r\n");
   });
 });

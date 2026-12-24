@@ -45,7 +45,7 @@ export async function enviarSolicitud(id: number, reenvio = false) {
     .where(eq(sol.id, id));
   if (!s || s.s.estado !== "pendiente") return { error: "Esa solicitud ya no está pendiente." };
   const telefono = normalizarCelular(s.telefono);
-  if (!telefono) return { error: "El paciente no tiene un celular colombiano válido para WhatsApp." };
+  if (!telefono) return { error: "El paciente no tiene un celular válido para WhatsApp." };
   const r = await encolarYEnviar(`consentimiento-${id}${reenvio ? `-${Date.now()}` : ""}`, {
     tipo: "wa_texto",
     telefono,
@@ -134,7 +134,7 @@ export async function reenviarConsentimiento(id: number, usuarioId: number) {
     .innerJoin(pacientes, eq(firmados.pacienteId, pacientes.id))
     .where(eq(firmados.id, id));
   const telefono = normalizarCelular(f?.telefono);
-  if (!f || !telefono) return { error: "El paciente no tiene un celular colombiano válido para WhatsApp." };
+  if (!f || !telefono) return { error: "El paciente no tiene un celular válido para WhatsApp." };
   const documentoId = await pdfConsentimiento(id, usuarioId);
   if (!documentoId) return { error: "No se encontró el consentimiento." };
   const r = await encolarYEnviar(`cons-pdf-${id}-${Date.now()}`, { tipo: "wa_documento", telefono, pacienteId: f.pacienteId, documentoId, modulo: "consentimientos", texto: `Te enviamos copia de tu documento firmado: «${f.titulo}».` });

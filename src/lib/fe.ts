@@ -213,8 +213,9 @@ export async function emitirFactura(id: number, usuarioId: number | null): Promi
 export async function reenviarFactura(id: number, usuarioId: number | null, clave = String(Date.now())) {
   const [f] = await db.select().from(fe).where(eq(fe.id, id));
   if (!f?.pdfId || f.estado !== "aceptada") return { error: "Sólo se envía una factura aceptada." };
+  if (f.simulada && modo("whatsapp") === "real") return { error: "Es una factura de prueba, sin validez: no se envía al paciente." };
   const telefono = normalizarCelular(f.clienteTelefono);
-  if (!telefono) return { error: "El cliente no tiene un celular colombiano válido." };
+  if (!telefono) return { error: "El cliente no tiene un celular válido." };
   const r = await encolarYEnviar(`fe-wa-${id}-${clave}`, { tipo: "wa_documento", telefono, pacienteId: f.pacienteId, documentoId: f.pdfId, modulo: "facturacion", texto: `Hola, te enviamos tu factura electrónica ${f.numero} por ${fmtMoneda(f.total)}. Gracias por tu confianza.` });
   if (!r.error) {
     await db.update(fe).set({ enviadaPacienteEn: new Date() }).where(eq(fe.id, id));

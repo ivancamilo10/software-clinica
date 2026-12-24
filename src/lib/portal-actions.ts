@@ -65,7 +65,7 @@ export async function reservarOnline(_: ActionState, fd: FormData): Promise<Acti
   if (!pro) return { error: "Ese profesional no atiende en esa sede." };
 
   const canal = d.aceptaRecordatorios ? (d.canal ?? null) : null;
-  if (canal === "whatsapp" && !normalizarCelular(d.telefono ?? null)) return { error: "Para WhatsApp escribe un celular válido (10 dígitos, empieza por 3)." };
+  if (canal === "whatsapp" && !normalizarCelular(d.telefono ?? null)) return { error: "Para WhatsApp hace falta un celular válido: 10 dígitos, o con + e indicativo si es de otro país." };
   if (canal === "email" && !d.email) return { error: "Para recibir recordatorios por correo escribe tu correo." };
 
   // ¿Paciente conocido? Debe coincidir la fecha de nacimiento: así nadie reserva a nombre de otro.

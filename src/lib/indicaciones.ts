@@ -19,7 +19,7 @@ export async function enviarIndicaciones(turnoId: number, automatico = false): P
   if (!t?.indicaciones) return { error: "El servicio de esta cita no tiene indicaciones. Agrégalas en Salas y servicios." };
   if (automatico && (t.canal !== "whatsapp" || modo("whatsapp") === "sin_configurar" || !(await leerConfig("recordatorios")).indicacionesAlAtender)) return { error: null };
   const telefono = normalizarCelular(t.telefono);
-  if (!telefono) return { error: "El paciente no tiene un celular colombiano válido para WhatsApp." };
+  if (!telefono) return { error: "El paciente no tiene un celular válido para WhatsApp." };
   const r = await encolarYEnviar(`indicaciones-${turnoId}${automatico ? "" : `-${Date.now()}`}`, {
     tipo: "wa_texto",
     telefono,

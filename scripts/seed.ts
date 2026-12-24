@@ -733,6 +733,10 @@ async function main() {
       });
     }
   }
+  // Siempre hay algo "Por cobrar" en la primera sede, aunque el sorteo no la toque o hoy sea festivo.
+  const primera = Math.min(...franjas.map((f) => f.sedeId));
+  const deLaPrimera = pros.find((p) => franjas.some((f) => f.sedeId === primera && f.profesionalId === p.id))!;
+  valoresTurnos.push({ pacienteId: pacs[5].id, profesionalId: deLaPrimera.id, sedeId: primera, inicio: fechaEn(0, 6, 0), duracion: deLaPrimera.duracionTurno, motivo: pick(motivos), estado: "atendido", servicioId: servicioDe(deLaPrimera.especialidadId).id });
   const ts = await db.insert(turnos).values(valoresTurnos).returning();
 
   // Una consulta (evolución) y un pago por cada turno atendido

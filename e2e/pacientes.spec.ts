@@ -23,7 +23,7 @@ test.describe("pacientes", () => {
     await page.locator('select[name="canalRecordatorio"]').selectOption("whatsapp");
     await page.locator('input[name="telefono"]').fill("123");
     await page.getByRole("button", { name: "Registrar paciente" }).click();
-    await expect(page.getByText(/celular colombiano válido/)).toBeVisible();
+    await expect(page.getByText(/hace falta un celular válido/)).toBeVisible();
     await page.locator('input[name="telefono"]').fill("3001234567");
     await page.getByRole("button", { name: "Registrar paciente" }).click();
     await expect(page.getByText(/autorizó recibir recordatorios/)).toBeVisible();

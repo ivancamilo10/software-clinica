@@ -1,3 +1,4 @@
+import { normalizarCelular } from "@/lib/telefono";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { getEncuestas } from "@/lib/encuestas";
@@ -39,8 +40,8 @@ export default async function EncuestasPage() {
         {r.filas.length === 0 && <Empty>Aún no hay encuestas. Genera los enlaces de los pacientes atendidos.</Empty>}
         {r.filas.map(({ e, paciente, telefono, profesional }) => {
           const enlace = `${base}/encuesta/${e.token}`;
-          const tel = (telefono ?? "").replace(/\D/g, "");
-          const wa = tel ? `https://wa.me/${tel.length === 10 ? "57" + tel : tel}?text=${encodeURIComponent(`Hola ${paciente.split(" ")[0]}, gracias por visitarnos. ¿Nos cuentas cómo fue tu atención? ${enlace}`)}` : null;
+          const tel = normalizarCelular(telefono);
+          const wa = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(`Hola ${paciente.split(" ")[0]}, gracias por visitarnos. ¿Nos cuentas cómo fue tu atención? ${enlace}`)}` : null;
           return (
             <div key={e.id} className="fila md:grid-cols-[1.3fr_1fr_80px_80px_1.6fr]">
               <span className="min-w-0">

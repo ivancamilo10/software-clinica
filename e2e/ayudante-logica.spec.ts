@@ -105,6 +105,11 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
     expect(leerOrden("mueve la cita del viernes de Laura para el lunes a las 10", HOY)).toMatchObject({ fecha: "2026-12-28", hora: "10:00" });
   });
 
+  test("los textos para muchos no son un mensaje a un paciente", () => {
+    for (const f of ["redacta una publicación de Instagram sobre el cuidado de la piel", "ayúdame a redactar un saludo de año nuevo para los pacientes", "escribe un texto para invitar a la clínica"]) expect(leerOrden(f, HOY), f).toBeNull();
+    expect(leerOrden("redacta un mensaje para Laura", HOY)?.herramienta).toBe("mensaje");
+  });
+
   test("meses", () => {
     expect(leerMes("este mes", HOY)).toBe("2026-12");
     expect(leerMes("mes pasado", HOY)).toBe("2026-11");

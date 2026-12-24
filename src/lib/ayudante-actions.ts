@@ -108,6 +108,7 @@ async function preguntarAlModelo(c: Parameters<typeof ejecutar>[0], hoy: string)
   const texto = r.texto ? restaurarPersonas(r.texto, claves) : undefined;
   if (texto && pareceConsejoMedico(texto)) return NO_CLINICO;
   if (r.herramienta === "redactar") return texto && permitido(c.u, "tareas") ? { texto: "Un borrador para empezar. Léelo y corrígelo antes de usarlo.", mensaje: { celular: null, texto } } : null;
+  if (r.herramienta === "conversar") return texto ? { texto: texto.slice(0, 700), opciones: sugerencias(c.u).slice(0, 3) } : null;
   if (r.herramienta === "ninguna" || r.herramienta === "ayuda") return null;
   const o: Orden = { ...r, herramienta: r.herramienta, texto: texto?.slice(0, 1500), paciente: (r.paciente && restaurarPersonas(r.paciente, claves)) || undefined };
   if (o.herramienta === "tarea") o.texto = o.texto?.slice(0, 300);

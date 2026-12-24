@@ -102,11 +102,14 @@ const REGLAS: [Herramienta, RegExp][] = [
 
 export const CUMPLE = "De parte del equipo de la Dra. Angélica Gnecco te deseamos un feliz cumpleaños";
 
+/** Textos para muchos («una publicación de Instagram», «un saludo para los pacientes»): no van a la ficha de nadie, los redacta el modelo. */
+const TEXTO_GENERAL = /\b(publicacion|post|instagram|facebook|tiktok|redes|anuncio|volante|texto (para|sobre)|(para|a) (todos |todas )?(los|las|mis|nuestros|nuestras) (\w+ )?(pacientes|clientes|clientas))\b/;
+
 /** La orden que mejor describe lo escrito, o null si las reglas no la reconocen. */
 export function leerOrden(texto: string, hoy: string): Orden | null {
   const t = normalizar(texto).replace(/[¿¡]/g, "");
   const herramienta = REGLAS.find(([, re]) => re.test(t))?.[0];
-  if (!herramienta) return null;
+  if (!herramienta || (herramienta === "mensaje" && TEXTO_GENERAL.test(t))) return null;
   const o: Orden = { herramienta };
   // «Mueve la cita del viernes para el lunes»: vale el último día, que es el destino.
   const destino = herramienta === "reprogramar" ? /^.*\b(?:para|al)\b(.+)$/.exec(t)?.[1] : undefined;

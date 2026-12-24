@@ -41,7 +41,7 @@ export const GUIAS: [string, Guia][] = [
   ["/guia", { titulo: "Guía", para: "Aprender el sistema y dejarlo listo para atender.", pasos: ["Completa la puesta en marcha.", "Sigue el recorrido de tu perfil.", "Consulta el glosario cuando veas un término nuevo."] }],
 ];
 
-const PANEL: Guia = { titulo: "Tu día", para: "Ver de un vistazo cómo va la consulta y a quién sigue atender.", pasos: ["La lente es un reloj: cada arco es una cita y la aguja verde azulada, la hora actual.", "En el centro está el siguiente paciente.", "Abajo está la lista: marca quién llegó y quién confirmó."], consejo: "El verde azulado siempre significa «ahora»." };
+const PANEL: Guia = { titulo: "Tu día", para: "Ver de un vistazo cómo va la consulta y a quién sigue atender.", pasos: ["El reloj muestra la hora real. Cada cinta de color es una cita: tócala para abrir la ficha.", "Debajo del reloj está el siguiente paciente.", "Más abajo está la lista: marca quién llegó y quién confirmó."], consejo: "Si dos citas se cruzan, las cintas se reparten el ancho." };
 
 export const guiaDe = (ruta: string): Guia | null => (ruta === "/" ? PANEL : (GUIAS.find(([r]) => ruta.startsWith(r))?.[1] ?? null));
 

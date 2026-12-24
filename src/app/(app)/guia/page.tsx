@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Guía" };
 type Paso = { t: string; d: string; href: string };
 const RECORRIDO: Record<Rol, Paso[]> = {
   recepcion: [
-    { t: "Mira tu día", d: "La lente muestra quién sigue y quién ya llegó.", href: "/" },
+    { t: "Mira tu día", d: "El reloj muestra las citas del día y quién sigue.", href: "/" },
     { t: "Registra un paciente", d: "Con su celular de WhatsApp y la autorización de datos.", href: "/pacientes/nuevo" },
     { t: "Dale una cita", d: "Elige servicio y hora; el sistema cuida los cruces.", href: "/agenda/nuevo" },
     { t: "Marca su llegada", d: "Confirmar, Llegó y Pasó a consulta, desde la lista.", href: "/agenda?vista=lista" },
@@ -20,7 +20,7 @@ const RECORRIDO: Record<Rol, Paso[]> = {
   ],
   medico: [
     { t: "Carga tu firma", d: "Se estampa en cada consulta que cierres.", href: "/cuenta" },
-    { t: "Mira tu día", d: "El siguiente paciente está en el centro de la lente.", href: "/" },
+    { t: "Mira tu día", d: "El siguiente paciente está debajo del reloj.", href: "/" },
     { t: "Atiende", d: "Pulsa Atender: verás el resumen del historial al lado del formulario.", href: "/agenda?vista=lista" },
     { t: "Dicta y revisa", d: "La IA ordena tu dictado; tú corriges y firmas.", href: "/agenda?vista=lista" },
     { t: "Corrige con una nota", d: "Una consulta firmada no cambia: se aclara debajo.", href: "/historias" },

@@ -118,13 +118,10 @@ h2,
     transform: translateX(32px);
   }
 }
-/* El único momento con movimiento propio: la aguja de la lente gira hasta la hora actual al abrir el día. */
-@keyframes aguja {
+/* El único momento con movimiento propio: al abrir el día, el reloj dibuja las citas una tras otra. */
+@keyframes trazar {
   from {
-    transform: rotate(calc(var(--angulo) - 60deg));
-  }
-  to {
-    transform: rotate(var(--angulo));
+    stroke-dashoffset: 1;
   }
 }
 

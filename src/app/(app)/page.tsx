@@ -7,7 +7,7 @@ import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { atiende, puede } from "@/lib/permisos";
 import { Avatar, Empty, EstadoBadge } from "@/components/ui";
-import { LenteDia } from "@/components/lente-dia";
+import { RelojDia } from "@/components/reloj-dia";
 import { contarChats } from "@/lib/whatsapp";
 import { alertasAbiertas } from "@/lib/calidad";
 import { moduloActivo } from "@/lib/plan";
@@ -53,7 +53,7 @@ export default async function PanelPage() {
       </div>
 
       <section className="card grid items-center gap-8 p-6 lg:grid-cols-[440px_minmax(0,1fr)]">
-        <LenteDia citas={d.turnosHoy} ahora={new Date()}>
+        <RelojDia citas={d.turnosHoy} ahora={new Date()}>
           {siguiente ? (
             <>
               <p className="text-[13px] text-muted">{siguiente.estado === "en_atencion" ? "En consulta" : siguiente.estado === "en_sala" ? "Ya llegó" : "Sigue"}</p>
@@ -74,7 +74,7 @@ export default async function PanelPage() {
           ) : (
             <p className="text-sm text-muted">{d.turnosHoy.length ? "No queda nadie por atender hoy." : "Hoy no hay citas."}</p>
           )}
-        </LenteDia>
+        </RelojDia>
         <dl className="grid grid-cols-2 gap-x-5 gap-y-6 content-center sm:gap-x-8">
           <Dato href="/agenda" k={soloMios ? "Mis citas de hoy" : "Citas de hoy"} v={d.turnosHoy.length} sub={`${atendidos} atendida${atendidos === 1 ? "" : "s"}, ${pendientes} por atender`} />
           <Dato k="En sala de espera" v={enSala.length} sub={enSala.length ? enSala.map((t) => t.paciente.split(" ")[0]).join(", ") : "nadie esperando"} />

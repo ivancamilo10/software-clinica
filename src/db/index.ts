@@ -1,5 +1,6 @@
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { cadenaPara } from "./cadena";
 import * as schema from "./schema";
 
 /**
@@ -12,7 +13,7 @@ function createDb() {
   if (url) {
     // DATABASE_SSL=off sólo para un Postgres local/de pruebas sin TLS.
     const ssl = process.env.DATABASE_SSL === "off" ? false : { rejectUnauthorized: false };
-    const pool = new Pool({ connectionString: url, ssl, max: 5, idleTimeoutMillis: 20_000 });
+    const pool = new Pool({ connectionString: cadenaPara(url), ssl, max: 5, idleTimeoutMillis: 20_000 });
     return drizzlePg(pool, { schema });
   }
   // En la nube no hay disco persistente: sin DATABASE_URL los datos se perderían.

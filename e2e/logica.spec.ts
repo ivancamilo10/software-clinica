@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { cadenaPara } from "../src/db/cadena";
 import { atiende, puede, ROLES, veTodasLasSedes } from "../src/lib/permisos";
 import { repartir } from "../src/lib/copago";
 import { festivosColombia, pascua } from "../src/lib/festivos";
@@ -9,6 +10,14 @@ import { enVistas, fmtCantidad, nombreZonaFacial, totales, zonaCercana, ZONAS_FA
 import { detectar, filaTitulos, leerCSV, leerDinero, leerFecha, revisar } from "../src/lib/importar-pacientes";
 import { tiempoEntre } from "../src/lib/zonas-foto";
 import { rutaInternaSegura } from "../src/lib/rutas";
+
+test("en Vercel la base se usa por la entrada que admite muchas conexiones", () => {
+  const u = (p: number, h = "aws-0-us-east-1.pooler.supabase.com") => `postgresql://postgres.abc:cl%40ve:5432x@${h}:${p}/postgres?sslmode=require`;
+  expect(cadenaPara(u(5432), true)).toBe(u(6543));
+  expect(cadenaPara(u(6543), true)).toBe(u(6543));
+  expect(cadenaPara(u(5432), false)).toBe(u(5432)); // fuera de Vercel no se toca
+  expect(cadenaPara(u(5432, "db.interna.com"), true)).toBe(u(5432, "db.interna.com"));
+});
 
 test.describe("redirecciones tras ingresar", () => {
   test("acepta rutas internas", () => {

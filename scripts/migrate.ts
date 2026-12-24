@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { cadenaPara } from "../src/db/cadena";
 
 /** Aplica las migraciones de ./drizzle a PostgreSQL (si hay DATABASE_URL) o a PGlite local. */
 async function main() {
@@ -7,7 +8,7 @@ async function main() {
     const { Pool } = await import("pg");
     const { drizzle } = await import("drizzle-orm/node-postgres");
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
-    const pool = new Pool({ connectionString: url, ssl: process.env.DATABASE_SSL === "off" ? false : { rejectUnauthorized: false } });
+    const pool = new Pool({ connectionString: cadenaPara(url), ssl: process.env.DATABASE_SSL === "off" ? false : { rejectUnauthorized: false } });
     await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
     await pool.end();
     console.log("✔ Migraciones aplicadas en PostgreSQL");

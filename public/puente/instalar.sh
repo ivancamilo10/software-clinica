@@ -4,6 +4,22 @@
 # Se puede repetir: conserva las claves y el celular vinculado. Con dominio propio: … | sudo PUENTE_DOMINIO=whatsapp.ejemplo.com bash
 set -euo pipefail
 
+agregar_respaldo() {
+  if [ "$(df --output=avail -k / | tail -n 1)" -lt 6000000 ]; then
+    echo "No hay espacio en disco para el respaldo; se sigue sin él."
+    return 0
+  fi
+  if [ ! -f "$1" ]; then
+    (umask 077 && dd if=/dev/zero of="$1" bs=1M count=2048 status=none)
+    mkswap "$1" >/dev/null
+  fi
+  if swapon "$1"; then
+    grep -q "^$1 " /etc/fstab || echo "$1 none swap sw 0 0" >>/etc/fstab
+  else
+    echo "No se pudo activar el respaldo; se sigue sin él."
+  fi
+}
+
 instalar() {
   local app="${APP_URL:-https://software-clinica-rho.vercel.app}" carpeta="${CARPETA:-/opt/whatsapp-clinica}"
   app="${app%/}"
@@ -18,6 +34,23 @@ instalar() {
     x86_64) version=gows ;;
     *) salir "Este procesador no sirve: $(uname -m)." ;;
   esac
+
+  # Los puertos de la web deben estar libres, o ser ya de este mismo servidor de WhatsApp.
+  local puerto
+  if [ ! -f "$carpeta/.env" ]; then
+    for puerto in 80 443; do
+      if (exec 3<>"/dev/tcp/127.0.0.1/$puerto") 2>/dev/null; then
+        ss -ltnp "sport = :$puerto" 2>/dev/null || true
+        salir "Otro programa de este servidor ya usa el puerto $puerto. No se cambió nada. Arriba sale cuál es: apágalo si no lo necesitas y repite el comando."
+      fi
+    done
+  fi
+
+  # Con 1 GB de memoria se agrega espacio de respaldo en disco: evita que el servidor se cierre cuando se llena.
+  if [ "$(awk '/^MemTotal/{print $2}' /proc/meminfo)" -lt 1600000 ] && [ "$(awk '/^SwapTotal/{print $2}' /proc/meminfo)" -lt 1000000 ]; then
+    decir "Este servidor tiene poca memoria: agregando 2 GB de respaldo en disco…"
+    agregar_respaldo /respaldo.swap
+  fi
 
   if ! docker compose version >/dev/null 2>&1; then
     decir "1 de 4. Instalando Docker (unos 2 minutos)…"

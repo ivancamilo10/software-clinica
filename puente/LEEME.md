@@ -16,7 +16,7 @@ Mantiene vinculado el WhatsApp de las citas, como WhatsApp Web, y le pasa los me
    - *Image*: **Canonical Ubuntu 24.04**.
    - *Shape*: **Ampere → VM.Standard.A1.Flex**, con **1 OCPU y 2 GB**. No pidas más: Oracle puede apagar los servidores gratuitos que usan menos del 20 % del procesador, la red y la memoria, y uno grande parecería abandonado.
 2. En *Networking* deja que cree una red nueva y que asigne una dirección IPv4 pública. En *SSH keys* descarga la llave privada y guárdala.
-3. Si sale «Out of capacity», prueba otro *Availability domain* o inténtalo más tarde.
+3. Si sale «Out of capacity», prueba otro *Availability domain*, inténtalo más tarde o usa **Specialty and previous generation → VM.Standard.E2.1.Micro** (1 GB, también gratis): el instalador le agrega 2 GB de respaldo en disco. Queda más justo, y Oracle lo puede considerar inactivo con más facilidad.
 4. **Networking → Virtual cloud networks → tu red → Security → Default Security List → Add Ingress Rules.** Origen `0.0.0.0/0`, protocolo TCP, puertos de destino `80,443`. No abras ninguno más.
 
 ## 2. Instalar

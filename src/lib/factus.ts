@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { DOC_DIAN, PAGO_DIAN } from "./fe-calculo";
+import { DOC_DIAN, PAGO_DIAN, preciosFactus } from "./fe-calculo";
 import { ErrorServicio, exigirServicio } from "./modos";
 import type { FacturaElectronica, FeItem } from "@/db/schema";
 
@@ -77,6 +77,7 @@ export type SaludFactus = { prestador: string; dia: string; horaInicio: string; 
 /** Cuerpo de POST /v2/bills/validate. Exportado para probar que se arma bien sin llamar a la red. */
 export function cuerpoFactus(f: FacturaElectronica, items: FeItem[], factusRangoId: number | null, enviarCorreo = false, salud: SaludFactus | null = null) {
   const juridica = f.clienteTipoDoc === "NIT";
+  const { netos, ajuste } = preciosFactus(items.map((i) => ({ ...i, precioUnitario: Number(i.precioUnitario), descuentoPct: Number(i.descuentoPct) })), Number(f.total));
   return {
     reference_code: f.referencia,
     ...(factusRangoId ? { numbering_range_id: factusRangoId } : {}),
@@ -94,6 +95,7 @@ export function cuerpoFactus(f: FacturaElectronica, items: FeItem[], factusRango
     payment_details: [
       { payment_form: f.venceEn ? "2" : "1", payment_method_code: PAGO_DIAN[f.metodoPago] ?? "1", amount: Number(f.total).toFixed(2), ...(f.venceEn ? { due_date: f.venceEn } : {}) },
     ],
+    ...(ajuste ? { cash_rounding_amount: ajuste.toFixed(2) } : {}),
     customer: {
       identification_document_code: DOC_DIAN[f.clienteTipoDoc] ?? "13",
       identification: f.clienteDocumento,
@@ -107,12 +109,12 @@ export function cuerpoFactus(f: FacturaElectronica, items: FeItem[], factusRango
       country_code: "CO",
       municipality_code: f.clienteMunicipio ?? undefined,
     },
-    items: items.map((i) => ({
+    items: items.map((i, n) => ({
       code_reference: i.codigo,
       name: i.descripcion,
       quantity: i.cantidad,
       discount_rate: Number(i.descuentoPct).toFixed(2),
-      price: Number(i.precioUnitario).toFixed(2),
+      price: netos[n].toFixed(2),
       unit_measure_code: "94", // unidad
       standard_code: "999", // código propio del contribuyente
       taxes: [{ code: "01", rate: i.excluido ? "0.00" : i.ivaPct.toFixed(2), ...(i.excluido ? { is_excluded: true } : {}) }],

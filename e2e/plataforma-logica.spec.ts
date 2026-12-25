@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { borradorDeAnamnesis, buscarFaq, detectarIntencion, esNo, esSi, leerDocumento, leerFechaNacimiento, leerNombre, opcion } from "../src/lib/asistente-nlu";
 import { detectarAlertas, puntuarPorReglas, tiemposRespuesta, type MensajeEval } from "../src/lib/calidad-reglas";
-import { calcularFactura, calcularLinea, digitoVerificacion, prestadorFactura } from "../src/lib/fe-calculo";
+import { calcularFactura, calcularLinea, digitoVerificacion, preciosFactus, prestadorFactura } from "../src/lib/fe-calculo";
 import { filtrarBorrador, pareceConsejoMedico } from "../src/lib/ia-guardrail";
 import { costoUsd, preciosUso } from "../src/lib/uso-precios";
 import { incluye, MODULOS, planDe, PLANES } from "../src/lib/plan";
@@ -139,6 +139,15 @@ test.describe("planes, perfiles y utilidades", () => {
     for (const p of ["editarPaciente", "operarAgenda", "agendar", "consultar", "clinico", "consentimientos", "caja", "inventario", "emitirFactura", "configuracion", "usuarios", "chat", "gestionarSupervision"] as const) expect(puede("auditor", p), p).toBe(false);
     expect(ROLES).toHaveLength(5);
   });
+  test("a Factus va el precio sin IVA y el total sigue siendo lo que pagó el cliente", () => {
+    // Valores contrastados con el ambiente de pruebas de Factus.
+    const l = (precioUnitario: number, cantidad = 1, ivaPct = 19, descuentoPct = 0, excluido = false) => ({ precioUnitario, cantidad, ivaPct, descuentoPct, excluido });
+    expect(preciosFactus([l(450000), l(180000, 1, 0, 0, true), l(98000, 2)], 826000)).toEqual({ netos: [378151.26, 180000, 82352.94], ajuste: 0 });
+    expect(preciosFactus([l(98000, 7)], 686000).ajuste).toBe(0.01);
+    expect(preciosFactus([l(333333, 3, 19, 12.5)], 874999.13).ajuste).toBe(0.02);
+    expect(preciosFactus([l(72500, 13, 5, 7.77)], 869267.75).ajuste).toBe(-0.01);
+  });
+
   test("código de prestador: la factura lleva los 10 dígitos de habilitación", () => {
     expect(["080010000001", "0800100000", "08001 00000-01", "08001", "", null].map(prestadorFactura)).toEqual(["0800100000", "0800100000", "0800100000", null, null, null]);
   });

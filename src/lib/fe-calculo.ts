@@ -18,6 +18,23 @@ export function calcularFactura(lineas: LineaFactura[]) {
   return { items, descuento: suma("descuento"), subtotal: suma("subtotal"), iva: suma("iva"), total: suma("total") };
 }
 
+/**
+ * Lo que pide Factus: precio unitario SIN IVA. Aquí los precios lo llevan incluido, y al quitarlo pueden sobrar centavos;
+ * `ajuste` es lo que falta para que la factura dé exactamente lo que pagó el cliente.
+ */
+export function preciosFactus(lineas: Pick<LineaFactura, "cantidad" | "precioUnitario" | "descuentoPct" | "ivaPct" | "excluido">[], total: number) {
+  let suma = 0;
+  const netos = lineas.map((l) => {
+    const pct = l.excluido ? 0 : l.ivaPct;
+    const neto = Math.round(cent(l.precioUnitario) / (1 + pct / 100));
+    const bruto = neto * l.cantidad;
+    const base = bruto - Math.round((bruto * (l.descuentoPct ?? 0)) / 100);
+    suma += base + Math.round((base * pct) / 100);
+    return pesos(neto);
+  });
+  return { netos, ajuste: pesos(cent(total) - suma) };
+}
+
 /** Dígito de verificación de un NIT (módulo 11, Orden Administrativa 4 de 1989 de la DIAN). */
 export function digitoVerificacion(nit: string) {
   const pesosNit = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];

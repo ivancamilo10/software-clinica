@@ -12,6 +12,7 @@ import { agregarFotosPdf, consentimientoFotos, getFotosPaciente } from "./fotos"
 import { agregarAplicacionesPdf, getAplicaciones } from "./aplicaciones";
 import { paresAntesDespues } from "./zonas-foto";
 import { getDermatologia } from "./dermatologia";
+import { detalleMedicion, fotosDeMedicion, getMediciones, NOTA_MEDICION } from "./mediciones";
 import { ESTADOS_LESION, nombreZona, TECNICAS_BIOPSIA } from "./dermatologia-zonas";
 
 const DOC_FHIR: Record<string, string> = Object.fromEntries(TIPOS_DOCUMENTO.map((t) => [t.v, t.l]));
@@ -116,13 +117,14 @@ export async function bundleFhir(pacienteId: number) {
 
 /** Historia clínica completa en PDF, con cada evolución, sus notas aclaratorias, firmas y huellas. */
 export async function pdfHistoria(pacienteId: number, generadaPor: string, conFotos = false, para = "") {
-  const [data, [org], historia, consentimientos, aplicaciones, derma] = await Promise.all([
+  const [data, [org], historia, consentimientos, aplicaciones, derma, mediciones] = await Promise.all([
     getPaciente(pacienteId),
     db.select().from(schema.organizacion).limit(1),
     getHistoria(pacienteId),
     getConsentimientosPaciente(pacienteId),
     getAplicaciones(pacienteId),
     getDermatologia(pacienteId),
+    getMediciones(pacienteId),
   ]);
   if (!data) return null;
   const p = data.paciente;
@@ -184,6 +186,10 @@ export async function pdfHistoria(pacienteId: number, generadaPor: string, conFo
         [1.7, 2, 1.6, 3.2],
       );
     }
+  }
+  if (mediciones.length) {
+    d.separador().seccion("Comparación medida de fotos").nota(NOTA_MEDICION);
+    d.tabla(["Fecha", "Fotos comparadas", "Resultado", "Registró"], mediciones.toReversed().map((x) => [fmtFechaHoraDocumento(x.fecha), fotosDeMedicion(x), detalleMedicion(x), x.autor]), [1.7, 2.3, 3.4, 1.6]);
   }
   if (consentimientos.length) {
     const filas: string[][] = [];

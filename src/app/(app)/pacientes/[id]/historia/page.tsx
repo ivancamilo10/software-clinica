@@ -15,6 +15,8 @@ import { FotosImpresas } from "@/components/fotos-impresas";
 import { AplicacionVista } from "@/components/aplicacion-vista";
 import { getAplicaciones } from "@/lib/aplicaciones";
 import { getDermatologia } from "@/lib/dermatologia";
+import { getMediciones, NOTA_MEDICION } from "@/lib/mediciones";
+import { MedicionesLista } from "@/components/mediciones-lista";
 import { ESTADOS_LESION, nombreZona } from "@/lib/dermatologia-zonas";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { BotonImprimirHistoria } from "@/components/boton-imprimir-historia";
@@ -31,7 +33,7 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
   const { id } = await params;
   const pacienteId = Number(id);
   const verFotos = puede(u.rol, "fotos");
-  const [data, acceso, historia, [org], consentimientos, fotos, aplicaciones, derma] = await Promise.all([
+  const [data, acceso, historia, [org], consentimientos, fotos, aplicaciones, derma, mediciones] = await Promise.all([
     getPaciente(pacienteId),
     accesoHC(u, pacienteId),
     getHistoria(pacienteId),
@@ -40,6 +42,7 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
     verFotos ? consentimientoFotos(pacienteId).then((c) => (c ? getFotosPaciente(pacienteId) : [])) : [],
     getAplicaciones(pacienteId),
     getDermatologia(pacienteId),
+    getMediciones(pacienteId),
   ]);
   if (!data) notFound();
   if (!acceso.ok) {
@@ -144,6 +147,14 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
               Biopsia de {b.sitio}, {fmtFecha(b.tomadaEn)}: {b.resultado ?? "pendiente de resultado"}
             </p>
           ))}
+        </section>
+      )}
+
+      {mediciones.length > 0 && (
+        <section>
+          <h2 className="text-sm font-bold uppercase tracking-wide">Comparación medida de fotos</h2>
+          <p className="text-xs text-muted">{NOTA_MEDICION}</p>
+          <MedicionesLista mediciones={mediciones.toReversed()} conZona />
         </section>
       )}
 

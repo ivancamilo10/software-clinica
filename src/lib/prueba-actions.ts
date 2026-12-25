@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import type { ActionState } from "./action-state";
@@ -11,7 +11,7 @@ import { sembrarEjemplo } from "./ejemplo";
 import { auditar } from "./hc";
 import { esDePrueba } from "./prueba";
 
-const { casosVitrina, consultas, enmiendas, fotosPaciente, borradoresIa } = schema;
+const { casosVitrina, consultas, enmiendas, fotosPaciente, borradoresIa, medicionesFoto } = schema;
 const SOLO_PRUEBA = "Sólo se puede borrar en una historia de prueba.";
 const idDe = (fd: FormData) => z.coerce.number().int().positive().parse(fd.get("id"));
 
@@ -48,6 +48,7 @@ export async function borrarFotoPrueba(_: ActionState, fd: FormData): Promise<Ac
   await db.transaction(async (tx) => {
     await tx.delete(casosVitrina).where(and(eq(casosVitrina.pacienteId, f.pacienteId), eq(casosVitrina.antesId, id)));
     await tx.delete(casosVitrina).where(and(eq(casosVitrina.pacienteId, f.pacienteId), eq(casosVitrina.despuesId, id)));
+    await tx.delete(medicionesFoto).where(and(eq(medicionesFoto.pacienteId, f.pacienteId), or(eq(medicionesFoto.antesId, id), eq(medicionesFoto.despuesId, id))));
     await tx.delete(fotosPaciente).where(eq(fotosPaciente.id, id));
   });
   await auditar(u, "configuracion", { pacienteId: f.pacienteId, detalle: `Borró una foto de la historia de prueba (n.º ${id})` });

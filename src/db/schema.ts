@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -1738,6 +1739,44 @@ export const casosVitrina = pgTable(
     retiradoEn: timestamp("retirado_en", { withTimezone: true }),
   },
   (t) => [uniqueIndex("casos_vitrina_par").on(t.antesId, t.despuesId)],
+);
+
+/**
+ * Comparación medida de un par de fotos que el profesional revisó y guardó. No se corrige ni se borra: se anula con motivo.
+ * Es una medida de apoyo sobre la foto, no un diagnóstico.
+ */
+export const medicionesFoto = pgTable(
+  "mediciones_foto",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    antesId: integer("antes_id")
+      .notNull()
+      .references(() => fotosPaciente.id),
+    despuesId: integer("despues_id")
+      .notNull()
+      .references(() => fotosPaciente.id),
+    modo: varchar("modo", { length: 10 }).notNull(), // mancha | rojo
+    zonas: jsonb("zonas").$type<{ x: number; y: number; rx: number; ry: number }[]>().notNull(),
+    areaAntes: doublePrecision("area_antes").notNull(), // % de la zona marcada
+    areaDespues: doublePrecision("area_despues").notNull(),
+    tonoAntes: doublePrecision("tono_antes").notNull(), // diferencia con la piel de alrededor
+    tonoDespues: doublePrecision("tono_despues").notNull(),
+    cambio: doublePrecision("cambio").notNull(), // % ; positivo: se nota menos
+    avisos: jsonb("avisos").$type<string[]>().notNull(),
+    nota: varchar("nota", { length: 500 }),
+    autor: varchar("autor", { length: 120 }).notNull(),
+    registradoPor: integer("registrado_por")
+      .notNull()
+      .references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+    anuladaEn: timestamp("anulada_en", { withTimezone: true }),
+    anuladaPor: varchar("anulada_por", { length: 120 }),
+    motivoAnulacion: varchar("motivo_anulacion", { length: 300 }),
+  },
+  (t) => [index("mediciones_foto_paciente").on(t.pacienteId, t.fecha)],
 );
 
 /** A quién se le escribió para que vuelva y quién pidió que no le escriban. Manda la última marca de cada tipo. */

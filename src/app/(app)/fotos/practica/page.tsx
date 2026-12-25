@@ -8,6 +8,7 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { requerir } from "@/lib/auth";
 import { borrarPractica } from "@/lib/fotos-actions";
 import { DIAS_PRACTICA, getFotosPractica, PACIENTE_PRACTICA } from "@/lib/fotos-practica";
+import { puede } from "@/lib/permisos";
 import { porZona } from "@/lib/zonas-foto";
 import antes from "./antes.jpg";
 import despues from "./despues.jpg";
@@ -45,7 +46,7 @@ export default async function PracticaPage() {
         {fotos.length === 0 ? (
           <div className="card max-w-2xl space-y-3 p-5">
             <p className="text-muted">Arrastra la línea. Es una ilustración: toma dos fotos de la misma zona y aquí saldrán las tuyas.</p>
-            <ComparadorFotos zona="Mejillas" antes={[{ src: antes.src, etiqueta: "Primera consulta" }]} despues={[{ src: despues.src, etiqueta: "Seis semanas después" }]} />
+            <ComparadorFotos zona="Mejillas" antes={[{ src: antes.src, etiqueta: "Primera consulta" }]} despues={[{ src: despues.src, etiqueta: "Seis semanas después" }]} ajustar={{ medir: puede(u.rol, "clinico") }} />
           </div>
         ) : (
           <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -56,7 +57,7 @@ export default async function PracticaPage() {
               return (
                 <div key={g.zona} className="card space-y-4 p-5">
                   <h3 className="section-title">{g.zona}</h3>
-                  {a.length > 0 && d.length > 0 ? <ComparadorFotos key={`${a.length}-${d.length}`} zona={g.zona} antes={a} despues={d} /> : <p className="text-sm text-muted">Toma ahora la foto de {a.length ? "después" : "antes"} de esta zona para compararlas.</p>}
+                  {a.length > 0 && d.length > 0 ? <ComparadorFotos key={`${a.length}-${d.length}`} zona={g.zona} antes={a} despues={d} ajustar={{ medir: puede(u.rol, "clinico") }} /> : <p className="text-sm text-muted">Toma ahora la foto de {a.length ? "después" : "antes"} de esta zona para compararlas.</p>}
                   <ul className="flex gap-2 overflow-x-auto">
                     {g.fotos.map((f) => (
                       <li key={f.id} className="w-24 shrink-0 text-xs text-muted">

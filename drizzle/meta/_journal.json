@@ -267,6 +267,13 @@
       "when": 1798129618883,
       "tag": "0037_factura_salud",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798224450480,
+      "tag": "0038_mediciones_foto",
+      "breakpoints": true
     }
   ]
 }

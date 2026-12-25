@@ -8,7 +8,11 @@ import { fmtFecha } from "@/lib/fechas";
 import { getVitrina } from "@/lib/vitrina";
 import { consentimientoVigente, getFotosPaciente, nombreTipoFoto } from "@/lib/fotos";
 import { getPaciente } from "@/lib/queries";
-import { porZona } from "@/lib/zonas-foto";
+import { accesoHC, auditarLecturaDiferida } from "@/lib/hc";
+import { getMediciones } from "@/lib/mediciones";
+import { puede } from "@/lib/permisos";
+import { MedicionesLista } from "@/components/mediciones-lista";
+import { claveZona, porZona } from "@/lib/zonas-foto";
 import { ComparadorFotos } from "@/components/comparador-fotos";
 import { Eliminar } from "@/components/ui/crud";
 import { borrarFotoPrueba } from "@/lib/prueba-actions";
@@ -23,6 +27,11 @@ export default async function FotosPacientePage({ params }: PageProps<"/paciente
   const compartir = { pacienteId: id, autorizado: !!difusion, enVitrina: vitrina.map((v) => `${v.antesId}-${v.despuesId}`) };
   if (!data) notFound();
   const p = data.paciente;
+  // Medir es del profesional con acceso a la historia; las asesoras toman, comparan y comparten.
+  const acceso = puede(u.rol, "clinico") ? await accesoHC(u, id) : null;
+  const clinico = !!acceso?.ok;
+  const mediciones = clinico ? await getMediciones(id) : [];
+  if (acceso?.ok && mediciones.length) await auditarLecturaDiferida(u, id, acceso.via, "Comparaciones de fotos");
   return (
     <div className="max-w-5xl space-y-6">
       <PestanasPaciente id={id} rol={u.rol} activa="fotos" />
@@ -40,10 +49,17 @@ export default async function FotosPacientePage({ params }: PageProps<"/paciente
         const lados = (tipo: string) => g.fotos.filter((f) => f.tipo === tipo).map((f) => ({ id: f.id, fecha: f.fecha.toISOString(), src: `/api/fotos/${f.id}`, etiqueta: `${fmtFecha(f.fecha)}${f.nota ? `, ${f.nota.slice(0, 40)}` : ""}` }));
         const antes = lados("antes").reverse(); // la primera: muestra todo el cambio
         const despues = lados("despues");
+        const medidas = mediciones.filter((m) => claveZona(m.zona) === claveZona(g.zona) || (!m.zona && g.zona === "Sin zona"));
         return (
           <section key={g.zona} className="card space-y-4 p-5">
             <h2 className="section-title">{g.zona}</h2>
-            {antes.length && despues.length ? <ComparadorFotos zona={g.zona} antes={antes} despues={despues} compartir={compartir} /> : <p className="text-sm text-muted">{antes.length ? "Cuando tomes la foto de después, aquí podrás compararlas." : "Falta una foto de antes para comparar."}</p>}
+            {antes.length && despues.length ? <ComparadorFotos zona={g.zona} antes={antes} despues={despues} compartir={compartir} ajustar={{ medir: clinico, pacienteId: id }} /> : <p className="text-sm text-muted">{antes.length ? "Cuando tomes la foto de después, aquí podrás compararlas." : "Falta una foto de antes para comparar."}</p>}
+            {medidas.length > 0 && (
+              <div>
+                <h3 className="font-semibold">Comparaciones guardadas</h3>
+                <MedicionesLista mediciones={medidas} anular />
+              </div>
+            )}
             <ul className="flex gap-2 overflow-x-auto">
               {g.fotos.map((f) => (
                 <li key={f.id} className="w-28 shrink-0">

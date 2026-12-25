@@ -155,30 +155,43 @@ export async function borradorDesdeVenta(ventaId: number) {
   };
 }
 
-/** Representación gráfica propia: se usa en sandbox y como respaldo mientras Factus entrega su PDF. */
+/**
+ * Factura con la imagen y los datos de quien factura. En pruebas es la que se guarda (el ambiente de Factus sólo sabe
+ * imprimir con los suyos); en producción vale el PDF oficial de Factus y ésta queda de respaldo si aún no lo entregó.
+ */
 async function pdfFactura(f: FacturaElectronica, items: FeItem[], e: Emision, rango: typeof feRangos.$inferSelect) {
   const em = await leerConfig("emisor");
   const doc = await Documento.crear({
-    titulo: `Factura electrónica de venta ${e.numero}`,
-    subtitulo: `${fmtFechaHora(new Date())} · Resolución DIAN ${rango.resolucion ?? "—"}, prefijo ${rango.prefijo}, del ${rango.desde} al ${rango.hasta}`,
-    encabezado: [em.razonSocial || "Dra. Angélica Gnecco", em.nit && `NIT ${em.nit}-${em.dv}`, em.direccion, em.telefono, em.responsabilidad],
+    titulo: "Factura electrónica de venta",
+    subtitulo: `${fmtFechaHora(new Date())} · Resolución DIAN ${rango.resolucion ?? "sin dato"}, prefijo ${rango.prefijo}, del ${rango.desde} al ${rango.hasta}${rango.vigenteHasta ? `, vigente hasta ${rango.vigenteHasta}` : ""}${e.simulada ? " (de prueba)" : ""}`,
+    logo: true,
+    identidad: [`No. ${e.numero}`, fmtFechaHora(new Date())],
+    encabezado: [em.razonSocial || "Dra. Angélica Gnecco", em.nit && `NIT ${em.nit}-${em.dv}`, em.direccion, em.telefono && `Tel. ${em.telefono.replace(/\s/g, "")}`, em.email, em.responsabilidad],
   });
-  if (e.simulada) doc.aviso("SIMULACIÓN: documento de prueba sin validez fiscal ante la DIAN.");
+  if (e.simulada) doc.aviso("DOCUMENTO DE PRUEBA: sin validez fiscal ante la DIAN.");
   if (f.salud) doc.nota("Factura del sector salud: operación SS-SinAporte, cobertura particular, pago por evento.");
-  doc.seccion("Cliente").escribir(`${f.clienteNombre}\n${f.clienteTipoDoc} ${f.clienteDocumento}${f.clienteDv ? `-${f.clienteDv}` : ""}`);
-  if (f.clienteDireccion || f.clienteEmail) doc.nota([f.clienteDireccion, f.clienteEmail, f.clienteTelefono].filter(Boolean).join(" · "));
+  doc.seccion("Cliente").ficha([
+    ["Nombre o razón social", f.clienteNombre],
+    ["Documento", `${f.clienteTipoDoc} ${f.clienteDocumento}${f.clienteDv ? `-${f.clienteDv}` : ""}`],
+    ["Teléfono", f.clienteTelefono],
+    ["Dirección", f.clienteDireccion],
+    ["Correo", f.clienteEmail],
+    ["Pago", `${f.venceEn ? `Crédito, vence ${f.venceEn}` : "Contado"}, ${f.metodoPago}`],
+  ]);
   doc.seccion("Detalle").tabla(
-    ["Código", "Descripción", "Cant.", "Precio", "IVA", "Total"],
-    items.map((i) => [i.codigo, i.descripcion, i.cantidad, fmtMoneda(i.precioUnitario), i.excluido ? "Excl." : `${i.ivaPct}%`, fmtMoneda(i.total)]),
-    [12, 40, 8, 15, 9, 16],
-    [2, 3, 4, 5],
+    ["Código", "Descripción", "Cant.", "Precio con IVA", "Desc.", "IVA", "Total"],
+    items.map((i) => [i.codigo, i.descripcion, i.cantidad, fmtMoneda(i.precioUnitario), Number(i.descuentoPct) ? `${Number(i.descuentoPct)}%` : "", i.excluido ? "Excluido" : `${i.ivaPct}%`, fmtMoneda(i.total)]),
+    [12, 36, 8, 18, 9, 12, 16],
+    [2, 3, 4, 5, 6],
   );
-  doc.dato("Subtotal", fmtMoneda(f.subtotal)).dato("Descuento", Number(f.descuento) ? fmtMoneda(f.descuento) : null).dato("IVA", fmtMoneda(f.iva));
-  doc.escribir(`Total ${fmtMoneda(f.total)}`, { tam: 14, fuerte: true });
-  doc.nota(`Forma de pago: ${f.venceEn ? `crédito, vence ${f.venceEn}` : "contado"} · Medio: ${f.metodoPago}`);
-  if (e.qr) await doc.imagen(await QRCode.toDataURL(e.qr, { margin: 1, width: 300 }), 110);
+  await doc.cierre({
+    qr: e.qr ? await QRCode.toDataURL(e.qr, { margin: 1, width: 300 }) : null,
+    cifras: [["Subtotal sin IVA", fmtMoneda(f.subtotal)], ...(Number(f.descuento) ? [["Descuento aplicado", fmtMoneda(f.descuento)] as [string, string]] : []), ["IVA", fmtMoneda(f.iva)]],
+    total: fmtMoneda(f.total),
+  });
+  if (f.observacion) doc.dato("Observaciones", f.observacion);
   doc.nota(`CUFE: ${e.cufe}`);
-  return doc.terminar(`${e.numero} · Generada por el software de la consulta`);
+  return doc.terminar(`${e.numero} · Generada por el software de la consulta${e.simulada ? " · Documento de prueba" : ""}`);
 }
 
 /**
@@ -206,7 +219,7 @@ export async function emitirFactura(id: number, usuarioId: number | null): Promi
     const e = (reintento ? await buscarEmitida(f.referencia) : null) ?? (await emitirEnFactus(f, items, { ...rango, siguiente: tomado.siguiente - 1 }, salud));
 
     const comunes = { pacienteId: f.pacienteId, referenciaId: f.id, creadoPor: usuarioId };
-    const pdfId = await guardarDocumento({ ...comunes, tipo: "factura_pdf", nombre: `${e.numero}.pdf`, mime: "application/pdf", datos: e.pdf ?? (await pdfFactura(f, items, e, rango)) });
+    const pdfId = await guardarDocumento({ ...comunes, tipo: "factura_pdf", nombre: `${e.numero}.pdf`, mime: "application/pdf", datos: (!e.simulada && e.pdf) || (await pdfFactura(f, items, e, rango)) });
     const xmlId = e.xml ? await guardarDocumento({ ...comunes, tipo: "factura_xml", nombre: `${e.numero}.xml`, mime: "application/xml", datos: e.xml }) : null;
     await db.update(fe).set({ estado: "aceptada", numero: e.numero, cufe: e.cufe, qr: e.qr, pdfId, xmlId, rangoId: rango.id, simulada: e.simulada, validadaEn: new Date() }).where(eq(fe.id, id));
     await evento(id, "aceptada", `Número ${e.numero}${e.simulada ? " (simulación)" : ""}`, usuarioId);

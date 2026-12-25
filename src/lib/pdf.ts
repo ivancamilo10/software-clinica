@@ -238,6 +238,29 @@ export class Documento {
     return this;
   }
 
+  /** Cierre de una factura: el QR a la izquierda y las cifras con el total a la derecha, siempre en la misma hoja. */
+  async cierre(o: { qr: string | null; cifras: [string, string][]; total: string }) {
+    const alto = Math.max(112, o.cifras.length * 17 + 40);
+    this.espacio(alto + 14);
+    const arriba = this.y - 12;
+    const m = /^data:image\/png;base64,(.+)$/.exec(o.qr ?? "");
+    if (m) this.pagina.drawImage(await this.pdf.embedPng(bytesDeBase64(m[1])), { x: M, y: arriba - 104, width: 104, height: 104 });
+    const x = A4.w - M - 230;
+    const der = A4.w - M - 4;
+    let y = arriba - 11;
+    for (const [k, v] of o.cifras.map((c) => c.map(limpiar))) {
+      this.pagina.drawText(k, { x, y, size: 9.5, font: this.normal, color: GRIS });
+      this.pagina.drawText(v, { x: der - this.normal.widthOfTextAtSize(v, 9.5), y, size: 9.5, font: this.normal, color: TINTA });
+      y -= 17;
+    }
+    const total = limpiar(o.total);
+    this.pagina.drawLine({ start: { x, y: y + 9 }, end: { x: A4.w - M, y: y + 9 }, thickness: 1, color: AZUL });
+    this.pagina.drawText("Total", { x, y: y - 11, size: 13, font: this.fuerte, color: TINTA });
+    this.pagina.drawText(total, { x: der - this.fuerte.widthOfTextAtSize(total, 15), y: y - 11, size: 15, font: this.fuerte, color: TINTA });
+    this.y = arriba - alto;
+    return this;
+  }
+
   /** Dos fotos JPEG lado a lado (base64), con su rótulo. Si falta una, queda el recuadro con el aviso. */
   async pareja(fotos: { rotulo: string; jpeg: string | null; vacio?: string }[]) {
     const ancho = (A4.w - 2 * M - 16) / 2;

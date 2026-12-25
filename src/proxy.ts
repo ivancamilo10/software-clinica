@@ -10,7 +10,7 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   // Públicas: el login, el portal de reservas de pacientes y el disparador de recordatorios y el webhook de WhatsApp (ambos protegidos con secreto/firma).
-  const publica = pathname === "/login" || pathname === "/reservar" || pathname.startsWith("/encuesta/") || pathname.startsWith("/firmar/") || pathname === "/api/salud" || pathname.startsWith("/reservar/") || pathname === "/api/recordatorios" || pathname === "/api/whatsapp" || pathname === "/api/whatsapp/puente";
+  const publica = pathname === "/login" || pathname === "/reservar" || pathname.startsWith("/encuesta/") || pathname.startsWith("/firmar/") || pathname === "/api/salud" || pathname.startsWith("/reservar/") || pathname === "/api/recordatorios" || pathname === "/api/whatsapp" || pathname === "/api/whatsapp/puente" || pathname.startsWith("/puente/"); // el instalador del servidor de WhatsApp: no lleva claves
   if (!tieneCookie && !publica) {
     const url = new URL("/login", request.url);
     if (pathname !== "/") url.searchParams.set("siguiente", pathname + search);

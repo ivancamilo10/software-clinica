@@ -133,8 +133,11 @@ export default async function ConexionPage() {
           <h2 className="section-title">Falta el servidor de WhatsApp</h2>
           <p>El código QR necesita un servidor encendido todo el día que mantenga la sesión, como WhatsApp Web.</p>
           <ol className="list-decimal space-y-2 pl-5">
-            <li>Instala el servidor con la carpeta «puente» del proyecto. Los pasos están en puente/LEEME.md.</li>
-            <li>Agrega en el alojamiento de esta aplicación: {faltan.join(" y ")}.</li>
+            <li>
+              Crea un servidor con Ubuntu 24.04 y ejecuta en él:
+              <code className="mt-2 block overflow-x-auto rounded-xl bg-slate-900 px-4 py-3 text-sm whitespace-nowrap text-white select-all">curl -fsSL {(process.env.APP_URL ?? "https://software-clinica-rho.vercel.app").replace(/\/+$/, "")}/puente/instalar.sh | sudo bash</code>
+            </li>
+            <li>Al terminar muestra las claves. Agrégalas en el alojamiento de esta aplicación. Falta: {faltan.join(" y ")}.</li>
             <li>Publica de nuevo y vuelve aquí para escanear el código.</li>
           </ol>
         </section>

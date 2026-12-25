@@ -1,12 +1,12 @@
-# Servidor de WhatsApp por código QR. Corre en un VPS con Docker, encendido todo el día.
-# Pasos en LEEME.md. Copia .env.example como .env y complétalo antes de arrancar.
+# Servidor de WhatsApp por código QR. Lo instala instalar.sh, que también crea el archivo .env.
+name: whatsapp-clinica
 services:
   whatsapp:
-    image: devlikeapro/waha:latest
+    image: devlikeapro/waha:${WAHA_VERSION:-gows} # sin navegador; en servidores ARM, gows-arm
     restart: unless-stopped
     environment:
       WAHA_API_KEY: ${WHATSAPP_PUENTE_CLAVE:?define WHATSAPP_PUENTE_CLAVE en .env}
-      WHATSAPP_DEFAULT_ENGINE: GOWS # sin navegador: gasta poca memoria
+      WHATSAPP_DEFAULT_ENGINE: GOWS
       WAHA_BASE_URL: https://${PUENTE_DOMINIO}
       WAHA_DASHBOARD_ENABLED: "False"
       WHATSAPP_SWAGGER_ENABLED: "False"

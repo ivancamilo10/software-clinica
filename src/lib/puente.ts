@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { ErrorServicio, modo, proveedorWhatsapp } from "./modos";
 
 /**
- * Conexión de WhatsApp por código QR. Un servidor propio con WAHA (carpeta puente/) mantiene la sesión, como WhatsApp Web,
+ * Conexión de WhatsApp por código QR. Un servidor propio con WAHA (public/puente/) mantiene la sesión, como WhatsApp Web,
  * y la aplicación habla con él por HTTPS. No es la API oficial de Meta: WhatsApp puede bloquear el número.
  */
 const SESION = "default";

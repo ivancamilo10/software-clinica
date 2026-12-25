@@ -73,3 +73,11 @@ test.describe("permisos por rol en las pantallas", () => {
     await expect(nav.getByText("Usuarios", { exact: true })).toHaveCount(0);
   });
 });
+test("el instalador del servidor de WhatsApp se descarga sin entrar y no lleva claves", async ({ request }) => {
+  for (const f of ["instalar.sh", "docker-compose.yml", "Caddyfile"]) {
+    const r = await request.get(`/puente/${f}`, { maxRedirects: 0 });
+    expect(r.status(), f).toBe(200);
+    expect(await r.text()).not.toMatch(/(CLAVE|SECRET|API_KEY)[=:] *["']?[0-9a-f]{16}/);
+  }
+  expect((await request.get("/chat/conexion", { maxRedirects: 0 })).status()).toBe(307);
+});

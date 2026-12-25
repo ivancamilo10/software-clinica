@@ -131,7 +131,7 @@ Se cumplen aunque falle el código de la aplicación:
 
 **WhatsApp**
 - [ ] Celular con una línea sólo para citas (la conexión por QR puede terminar en bloqueo del número).
-- [ ] Servidor de `puente/` instalado y variables cargadas.
+- [ ] Servidor de WhatsApp instalado ([puente/LEEME.md](puente/LEEME.md)) y variables cargadas.
 - [ ] Código escaneado en *Chat → Conexión* y prueba con tres celulares del equipo.
 
 **DIAN y Factus**

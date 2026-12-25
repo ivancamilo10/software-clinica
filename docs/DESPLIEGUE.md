@@ -9,7 +9,7 @@ Proyecto **software-clinica**, conectado a GitHub: cada cambio en `main` publica
 1. En Vercel → *Settings → Environment Variables*, entorno **Production**: `DATABASE_URL` (Supabase → *Connect* → **Transaction pooler**, puerto 6543, que es la adecuada para Vercel) y `SEED_PASSWORD` (12 caracteres o más). `APP_URL` ya está puesta.
 2. Publica. `scripts/vercel.ts` compila, aplica las migraciones y crea el usuario `admin`. Si algo falla, sigue en línea la versión anterior.
 3. Entra, cambia la contraseña y borra `SEED_PASSWORD` de Vercel.
-4. Tarea cada 5 minutos: `GET /api/recordatorios` con `CRON_SECRET`. El plan Hobby de Vercel sólo permite tareas diarias: el servidor de `puente/` ya la hace.
+4. Tarea cada 5 minutos: `GET /api/recordatorios` con `CRON_SECRET`. El plan Hobby de Vercel sólo permite tareas diarias: el servidor de WhatsApp ya la hace.
 
 ## Base actual: Supabase
 

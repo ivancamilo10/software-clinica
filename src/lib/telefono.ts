@@ -12,5 +12,10 @@ export function normalizarCelular(tel: string | null | undefined) {
   return !d.startsWith("57") && /^[1-9]\d{10,14}$/.test(d) ? d : null;
 }
 
+/** Para probar con un WhatsApp personal: con WHATSAPP_SOLO_NUMEROS (separados por coma) los demás chats ni se guardan ni se contestan. */
+export function admitido(telefono: string, solo = process.env.WHATSAPP_SOLO_NUMEROS) {
+  return !solo?.trim() || solo.split(",").some((n) => normalizarCelular(n) === telefono);
+}
+
 /** Cómo se muestra en el chat. WhatsApp a veces oculta el celular y sólo entrega un código interno ("…@lid"). */
 export const numeroVisible = (telefono: string) => (telefono.includes("@") ? "Número oculto por WhatsApp" : `+${telefono}`);

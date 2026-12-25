@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Conversacion } from "@/db/schema";
-import { buscarFaq, detectarIntencion, esNo, esSalir, esSi, leerDocumento, leerFechaNacimiento, leerNombre, normalizar, opcion, PREGUNTAS_ANAMNESIS, type Intencion } from "./asistente-nlu";
+import { entenderPaciente } from "./asistente-ortografia";
+import { buscarFaq, esNo, esSalir, esSi, leerDocumento, leerFechaNacimiento, leerNombre, normalizar, opcion, PREGUNTAS_ANAMNESIS, type Intencion } from "./asistente-nlu";
 import { leerConfig } from "./configuracion";
 import { fmtDiaISO, fmtFechaHora, fmtMoneda, hoyISO, desdeInputLocal } from "./fechas";
 import { exigirCupo, generarJSON } from "./ia";
@@ -130,7 +131,8 @@ async function responder(conversacionId: number, texto: string) {
 
 async function pensar(conv: Conversacion, texto: string, config: { nombre: string; bienvenida: string }): Promise<Respuesta[]> {
   const ctx = leerContexto(conv);
-  let intencion: Intencion = detectarIntencion(texto);
+  const entendido = entenderPaciente(texto, !!ctx);
+  let intencion: Intencion = entendido.intencion;
 
   // 1. Seguridad primero: esto interrumpe cualquier paso en que esté la conversación.
   if (intencion === "urgencia") {
@@ -190,7 +192,7 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
   if (o === 4) return pensar(conv, "quiero hablar con una asesora", config);
 
   const faqs = await db.select().from(waReglas).where(and(eq(waReglas.activa, true), isNotNull(waReglas.validadaEn))).orderBy(asc(waReglas.id));
-  let faq = intencion === "otra" || intencion === "saludo" ? buscarFaq(texto, faqs) : null;
+  let faq = intencion === "otra" || intencion === "saludo" ? (buscarFaq(texto, faqs) ?? buscarFaq(entendido.texto, faqs)) : null;
   if (intencion === "otra" && !faq) ({ intencion, faq } = await clasificarConIA(conv, texto, faqs));
 
   switch (intencion) {
@@ -203,7 +205,7 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
     case "confirmar":
       return gestionarCitas(conv, intencion);
     case "documentos":
-      return entregarDocumento(conv, texto);
+      return entregarDocumento(conv, entendido.texto);
     case "clinica":
       return [
         { intencion, texto: "No puedo darte diagnósticos ni indicarte medicamentos por este medio: eso lo valora la doctora al verte. ¿Quieres que te muestre los horarios disponibles? Escribe «agendar», o «asesora» para hablar con una persona." },
@@ -212,7 +214,7 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
       return [{ intencion, texto: `${config.bienvenida.replace("{nombre}", config.nombre)}\n\n${MENU}` }];
     default:
       if (faq) return [{ intencion: "faq", texto: faq.respuesta }];
-      return responderPrecio(conv, texto);
+      return responderPrecio(conv, entendido.texto);
   }
 }
 

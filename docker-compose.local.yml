@@ -1,5 +1,6 @@
 # Prueba completa en tu computador, con WhatsApp de verdad por código QR. No es para producción.
-#   docker compose -f docker-compose.local.yml up -d --build
+#   PowerShell:  $env:CELULAR_DE_PRUEBA="3001234567"; docker compose -f docker-compose.local.yml up -d --build
+# Sólo le contesta a ese celular (o varios, separados por coma), aunque escanees el código con tu WhatsApp personal.
 # Entra a http://localhost:3000 con el usuario «admin» y la contraseña «PruebaLocal2026».
 # Empieza sin pacientes: sólo recibirán mensajes las personas que escriban o que tú registres.
 name: clinica-prueba
@@ -16,6 +17,7 @@ x-app: &app
     WHATSAPP_PUENTE_URL: http://whatsapp:3000
     WHATSAPP_PUENTE_CLAVE: prueba-local
     WHATSAPP_PUENTE_AVISOS: http://app:3000
+    WHATSAPP_SOLO_NUMEROS: ${CELULAR_DE_PRUEBA:?escribe primero el celular que va a hacer de paciente} # a los demás no les contesta
     CRON_SECRET: prueba-local
     TZ: America/Bogota
 
@@ -39,7 +41,7 @@ services:
     depends_on: { preparar: { condition: service_completed_successfully } }
 
   whatsapp:
-    image: devlikeapro/waha:latest
+    image: devlikeapro/waha:gows
     restart: unless-stopped
     environment:
       WAHA_API_KEY: prueba-local

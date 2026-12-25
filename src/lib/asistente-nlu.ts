@@ -19,13 +19,13 @@ const REGLAS: [Intencion, RegExp][] = [
   ["molestia", /\b(pesim[oa]|mal(a|isima)? (atencion|servicio)|molest[oa]|indignad|inconform|queja|reclamo|demanda|estafa|irrespet|grosera?|nadie (me )?(responde|contesta)|llevo (horas|dias|rato) esperando|hart[oa]|decepcion|falta de respeto|que falta de|descarad)/],
   ["humano", /\b(asesor[a]?|persona real|una persona|humano|hablar con (alguien|una|la doctora|un)|comunic(a|ar)me con|agente|recepcion(ista)?|operador)/],
   ["reprogramar", /\b(reprogram|reagend|cambiar (la |mi )?(cita|hora|fecha)|mover (la |mi )?cita|aplazar|otro dia para mi cita|correr (la |mi )?cita)/],
-  ["cancelar", /\b(cancel(ar|o|en|a)|anular|no (puedo|voy a|podre) (ir|asistir))/],
+  ["cancelar", /\b(cancel(ar|o|en|a)|anular|no (puedo|voy a( poder)?|podre|alcanzo a) (ir|asistir|llegar))/],
   ["confirmar", /\b(confirm(o|ar|ada|ado)|si asisto|alli estare|ahi estare)/],
   ["mis_citas", /\b(mis? citas?( programada| agendada)?s?|cuando (es|tengo) (mi )?(cita|turno)|a que hora (es|tengo))/],
   ["documentos", /\b(factura|consentimiento|indicaciones|mi (recibo|documento)|enviame (la|el|los|las))/],
   ["agendar", /\b(agend(ar|o|a|en)|(pedir|sacar|quiero|necesito|apartar|reservar|solicitar|programar)( una| un| mi)? (cita|turno|consulta|valoracion)|cita (para|con)|disponibilidad|hay (cita|cupo|espacio)|reservar)/],
   ["clinica", /\b(que (me )?(puedo|debo) (tomar|aplicar|echar)|que (tengo|sera|crema|medicamento)|es (grave|normal|cancer|maligno)|me (salio|salieron|pica|arde|duele)|(diagnostic|recet)(a|ar|ame|o)|dosis|cuanto (tomo|me aplico)|(puedo|debo) (tomar|dejar de tomar|usar) )/],
-  ["saludo", /^(hola|buen[oa]s?( dias| tardes| noches)?|hey|que tal|menu|inicio|ayuda)[\s!.,?]*$/],
+  ["saludo", /^(h?ola+s?|buen[oa]s?( dias| tardes| noches)?|hey|que tal|menu|inicio|ayuda)[\s!.,?]*$/],
 ];
 
 export function detectarIntencion(texto: string): Intencion {
@@ -33,8 +33,8 @@ export function detectarIntencion(texto: string): Intencion {
   return REGLAS.find(([, re]) => re.test(t))?.[0] ?? "otra";
 }
 
-export const esSi = (t: string) => /^(si+|sip|claro|ok(ay)?|dale|listo|de acuerdo|acepto|autorizo|confirmo|correcto|perfecto|1)\b/.test(normalizar(t));
-export const esNo = (t: string) => /^(no|nop|negativo|2)\b/.test(normalizar(t));
+export const esSi = (t: string) => /^(si+|sip|ci|zi|claro|ok(ay|ey|i)?|bueno|dale|listo|de acuerdo|acepto|autorizo|confirmo|correcto|perfecto|1)\b/.test(normalizar(t));
+export const esNo = (t: string) => /^(no+|nop|negativo|2)\b/.test(normalizar(t));
 export const esSalir = (t: string) => /^(menu|salir|volver|inicio|cancelar proceso|dejarlo asi)[\s!.]*$/.test(normalizar(t));
 
 /** Número de opción (1 a n) si el paciente respondió con un número suelto. */

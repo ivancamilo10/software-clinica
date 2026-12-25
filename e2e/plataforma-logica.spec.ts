@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { admitido } from "../src/lib/telefono";
+import { entenderPaciente } from "../src/lib/asistente-ortografia";
 import { borradorDeAnamnesis, buscarFaq, detectarIntencion, esNo, esSi, leerDocumento, leerFechaNacimiento, leerNombre, opcion } from "../src/lib/asistente-nlu";
 import { detectarAlertas, puntuarPorReglas, tiemposRespuesta, type MensajeEval } from "../src/lib/calidad-reglas";
 import { calcularFactura, calcularLinea, digitoVerificacion, preciosFactus, prestadorFactura } from "../src/lib/fe-calculo";
@@ -44,6 +46,33 @@ test.describe("comprensión del asistente", () => {
     ["me envías mi factura", "documentos"],
     ["¿Dónde están ubicados?", "otra"],
   ];
+  const torcidos = [
+    ["ola kiero ajendar una sita", "agendar"],
+    ["kisiera sacar una sita pa mañana", "agendar"],
+    ["ai cupo el biernes", "agendar"],
+    ["nesesito una balorasion", "agendar"],
+    ["ola", "saludo"],
+    ["kiero ablar con una acesora", "humano"],
+    ["no boy a poder ir", "cancelar"],
+    ["kiero canselar mi sita", "cancelar"],
+    ["kiero kambiar mi sita", "reprogramar"],
+    ["cuando es mi sita", "mis_citas"],
+    ["comfirmo", "confirmar"],
+    ["no puedo rrespirar", "urgencia"],
+    ["es una emerjencia", "urgencia"],
+    ["tengo fievre alta", "urgencia"],
+    ["pecima atension", "molestia"],
+    ["mandame la fatura", "documentos"],
+  ] as const;
+  for (const [t, i] of torcidos) test(`mal escrito «${t}» → ${i}`, () => expect(entenderPaciente(t).intencion).toBe(i));
+  test("corregir no cambia lo que ya estaba claro, y en medio de los datos sólo interrumpe lo urgente", () => {
+    for (const [t, i] of casos) expect(entenderPaciente(t).intencion, t).toBe(i);
+    for (const t of ["Rosa Elena Quintero Ruiz", "Marta Umaña Persano", "Calle 80 # 12-34", "me gustó mucho, gracias", "dónde quedan ubicados", "tengo la piel seca y quiero algo para el rostro", "reciben tarjeta", "tienen parqueadero", "atienden los sábados", "mi hija tiene quince años"]) expect(["urgencia", "molestia", "humano", "cancelar", "reprogramar"], t).not.toContain(entenderPaciente(t).intencion);
+    expect(entenderPaciente("kiero ablar con una acesora", true).intencion).toBe("otra");
+    expect(entenderPaciente("no puedo rrespirar", true).intencion).toBe("urgencia");
+    expect(entenderPaciente("kuanto kuesta la limpiesa fasial", false).texto).toMatch(/cuanto cuesta la limpieza facial/);
+    for (const t of ["zi", "sii", "okey", "bueno"]) expect(esSi(t), t).toBe(true);
+  });
   for (const [t, i] of casos) test(`«${t}» → ${i}`, () => expect(detectarIntencion(t)).toBe(i));
 
   test("lee nombre, documento, fecha y respuestas", () => {
@@ -174,4 +203,13 @@ test("las imágenes entran al PDF aunque Node comparta memoria entre buffers (No
   } finally {
     Buffer.poolSize = antes;
   }
+});
+
+test("en la prueba con un WhatsApp personal sólo se atiende a los celulares indicados", () => {
+  expect(admitido("573001112233", "")).toBe(true);
+  expect(admitido("573001112233", "300 111 2233, 3104445566")).toBe(true);
+  expect(admitido("573104445566", "300 111 2233, 3104445566")).toBe(true);
+  expect(admitido("573009998877", "3001112233")).toBe(false);
+  expect(admitido("111222@lid", "3001112233")).toBe(false);
+  expect(admitido("573001112233", "mal escrito")).toBe(false);
 });

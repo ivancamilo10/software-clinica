@@ -92,12 +92,12 @@ export const dudosas = (texto: string, servicios: string[] = []) => {
 
 /**
  * Corrige las palabras del pedido y deja el resto igual, con sus tildes y mayúsculas.
- * `nombres`: palabras que existen como nombre de un paciente. `servicios`: también se aprenden sus palabras.
+ * `nombres`: palabras que existen como nombre de un paciente. `servicios`: también se aprenden sus palabras. `extra`: vocabulario propio de quien escribe.
  */
-export function corregir(texto: string, nombres: string[] = [], servicios: string[] = []): string {
-  const dudas = new Set(dudosas(texto, servicios));
+export function corregir(texto: string, nombres: string[] = [], servicios: string[] = [], extra: readonly string[] = []): string {
+  const dudas = new Set(dudosas(texto, servicios).filter((p) => !extra.includes(p)));
   const protegidas = new Set(nombres);
-  const conocidas = new Set([...VOCABULARIO, ...servicios.flatMap((s) => normalizar(s).split(/[^a-z0-9ñ]+/)).filter((p) => p.length > 4)]);
+  const conocidas = new Set([...VOCABULARIO, ...extra, ...servicios.flatMap((s) => normalizar(s).split(/[^a-z0-9ñ]+/)).filter((p) => p.length > 4)]);
   return texto
     .replace(/[\p{L}\p{M}]+/gu, (v, i: number) => {
       const p = normalizar(v);

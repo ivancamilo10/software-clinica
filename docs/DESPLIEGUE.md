@@ -134,10 +134,10 @@ La **auditoría** y las **consultas firmadas** están protegidas en la base (no 
 
 ## Probar todo en un computador con Docker
 
-Con Docker Desktop abierto, levanta la aplicación, PostgreSQL, el servidor de WhatsApp y las tareas:
+Con Docker Desktop abierto, levanta la aplicación, PostgreSQL, el servidor de WhatsApp y las tareas. En PowerShell, dentro de la carpeta del proyecto, con el celular que va a hacer de paciente (el bot sólo le contesta a ese):
 
-```bash
-docker compose -f docker-compose.local.yml up -d --build
+```powershell
+$env:CELULAR_DE_PRUEBA="3001234567"; docker compose -f docker-compose.local.yml up -d --build
 ```
 
-Entra a http://localhost:3000 (usuario `admin`, contraseña `PruebaLocal2026`), abre *Chat → Conexión* y escanea el código. WhatsApp es real; Factus, IA y correo son simulados. Para apagarlo, `docker compose -f docker-compose.local.yml down`; con `-v` además se borran los datos y la vinculación.
+Entra a http://localhost:3000 (usuario `admin`, contraseña `PruebaLocal2026`), abre *Chat → Conexión* y escanea el código. WhatsApp es real; Factus, IA y correo son simulados. Para apagarlo, `docker compose -p clinica-prueba down`; con `-v` además se borran los datos y la vinculación.

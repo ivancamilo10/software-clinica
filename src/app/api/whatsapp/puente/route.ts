@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { procesarAdjunto, textoAdjunto, type Adjunto } from "@/lib/adjuntos";
 import { atender } from "@/lib/asistente";
 import { claveMensaje, firmaValida, telefonoDe } from "@/lib/puente";
+import { admitido } from "@/lib/telefono";
 import { actualizarEntrega, registrarDesdeCelular, registrarEntrante } from "@/lib/whatsapp";
 
 type Aviso = {
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
   const texto = p.body?.trim().slice(0, 4000);
   if (!adjunto && !texto) return listo();
   const telefono = await telefonoDe(chat, p.fromMe ? p._data?.Info?.RecipientAlt : p._data?.Info?.SenderAlt);
+  if (!admitido(telefono)) return listo();
 
   if (p.fromMe) {
     // Alguien del equipo contestó desde el celular: queda en el historial y el asistente se calla.

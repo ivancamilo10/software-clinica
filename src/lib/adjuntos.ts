@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { guardarDocumento } from "./almacen";
 import { atender, escalar } from "./asistente";
-import { detectarIntencion } from "./asistente-nlu";
+import { entenderPaciente } from "./asistente-ortografia";
 import { exigirCupo, transcribir } from "./ia";
 import { ErrorServicio, exigirServicio, proveedorWhatsapp } from "./modos";
 import { descargarDelPuente } from "./puente";
@@ -93,7 +93,7 @@ export async function procesarAdjunto(conversacionId: number, waId: string, a: A
 
   // Con una persona al frente, el asistente no interviene. Una urgencia escrita junto a la foto sigue su camino normal.
   if (conv.modo !== "bot") return;
-  if (a.leyenda && detectarIntencion(a.leyenda) === "urgencia") return atender(conv.id, a.leyenda);
+  if (a.leyenda && entenderPaciente(a.leyenda).intencion === "urgencia") return atender(conv.id, a.leyenda);
   await escalar(conv, `Envió: ${(NOMBRE[a.tipo] ?? "archivo").toLowerCase()}`, "normal");
   await enviarEnConversacion(conv, { origen: "bot", intencion: "humano", texto: "Recibí tu archivo y se lo paso a una asesora para que lo revise. Por aquí no podemos dar un diagnóstico: eso lo valora la doctora en la consulta.\n\nSi tienes dificultad para respirar, hinchazón en la cara o sangrado que no para, ve a urgencias o llama al 123." });
 }

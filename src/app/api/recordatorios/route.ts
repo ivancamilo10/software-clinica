@@ -7,6 +7,7 @@ import { procesarPendientes } from "@/lib/recordatorios";
 import { procesarCola } from "@/lib/cola";
 import { informeAutomatico } from "@/lib/informe-mensual";
 import { avisarRetoques } from "@/lib/aplicaciones";
+import { mandarSeguimientos } from "@/lib/seguimiento";
 import { limpiarPracticaVencida } from "@/lib/fotos-practica";
 import { enviarAnamnesisPendientes } from "@/lib/asistente";
 import { modo, proveedorWhatsapp } from "@/lib/modos";
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
   return Response.json({
     recordatorios: await tarea("recordatorios", () => procesarPendientes({ limite: poco ? 20 : 100 })),
     retoques: await tarea("retoques", () => avisarRetoques(poco ? 5 : 20)), // antes de la cola: salen en esta misma corrida
+    seguimientos: await tarea("seguimientos", () => mandarSeguimientos(poco ? 5 : 20)),
     cola: await tarea("cola", () => procesarCola({ limite: poco ? 10 : 50 })),
     cuestionarios: await tarea("cuestionarios", () => enviarAnamnesisPendientes()),
     informe: (await tarea("informe", () => informeAutomatico())) ?? "ok",

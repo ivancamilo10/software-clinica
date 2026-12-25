@@ -28,6 +28,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
   const vieja = Number(sp.reprogramar) ? await getTurno(Number(sp.reprogramar)) : null;
   const reprogramar = vieja && vieja.sedeId === sede.id && ["pendiente", "confirmado", "ausente", "cancelado"].includes(vieja.estado) ? vieja : null;
   const fecha = typeof sp.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) && sp.fecha >= hoy ? sp.fecha : hoy;
+  const hora = typeof sp.hora === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(sp.hora) ? sp.hora : undefined;
   const pacienteSel = reprogramar ? String(reprogramar.pacienteId) : typeof sp.paciente === "string" ? sp.paciente : "";
   const [pacInicial, pros] = await Promise.all([pacientePorId(Number(pacienteSel)), listProfesionales({ soloActivos: true, sedeId: sede.id })]);
   // Si en la sede sólo atiende una persona, no hace falta elegirla.
@@ -37,7 +38,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
   // El servicio define cuánto dura la cita y en qué salas se puede hacer.
   const servicioId = Number(sp.servicio) || reprogramar?.servicioId || svDefecto || undefined;
   const servicio = svs.find((s) => s.id === servicioId);
-  const [disp, salas] = pro ? await Promise.all([getDisponibilidad(pro.p.id, sede.id, fecha, servicio?.duracion), salasCompatibles(sede.id, servicio?.id)]) : [null, []];
+  const [disp, salas] = pro ? await Promise.all([getDisponibilidad(pro.p.id, sede.id, fecha, servicio?.duracion, hora), salasCompatibles(sede.id, servicio?.id)]) : [null, []];
 
   const sinHorario = pro && disp && !disp.bloqueo && disp.slots.length === 0 ? await proximoConHorario(pro.p.id, sede.id, fecha) : null;
 
@@ -152,7 +153,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                     }`}
                     title={s.estado === "ocupado" ? "Ocupado: sólo como sobreturno" : s.estado === "pasado" ? "Ya pasó" : "Libre"}
                   >
-                    <input type="radio" name="inicio" value={s.valor} disabled={s.estado === "pasado"} className="sr-only" required />
+                    <input type="radio" name="inicio" value={s.valor} disabled={s.estado === "pasado"} defaultChecked={s.estado === "libre" && s.hora === hora} className="sr-only" required />
                     {s.hora}
                   </label>
                 ))}

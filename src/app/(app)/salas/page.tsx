@@ -94,6 +94,18 @@ export default async function SalasPage() {
                   <Field label="Cuidados después de la atención" hint="Se envían por WhatsApp al firmar la consulta.">
                     <textarea name="indicaciones" className="input" defaultValue={s.indicaciones ?? ""} maxLength={3000} />
                   </Field>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Preguntarle cómo sigue" hint="Sale en «Seguimiento» el día que toca.">
+                      <select name="seguimiento" className="input" defaultValue={s.seguimientoDias == null ? "automatico" : s.seguimientoDias ? "dias" : "no"}>
+                        <option value="automatico">Automático: al día siguiente y a los 7, si pide consentimiento</option>
+                        <option value="dias">En los días que yo escriba</option>
+                        <option value="no">No hace falta</option>
+                      </select>
+                    </Field>
+                    <Field label="Días después de la cita" hint="Sólo si elegiste escribirlos.">
+                      <input name="seguimientoDias" className="input" defaultValue={s.seguimientoDias ?? ""} maxLength={40} placeholder="Ej. 1, 7, 30" />
+                    </Field>
+                  </div>
                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                     <label className="inline-flex items-center gap-2">
                       <input type="checkbox" name="agendableWhatsapp" defaultChecked={s.agendableWhatsapp} className="size-4" /> Se puede agendar por WhatsApp

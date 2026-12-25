@@ -12,6 +12,9 @@ import { contarChats } from "@/lib/whatsapp";
 import { alertasAbiertas } from "@/lib/calidad";
 import { moduloActivo } from "@/lib/plan";
 import { AtenderBtn, EstadoBtn } from "@/components/turno-botones";
+import { Escuchar } from "@/components/escuchar";
+import { getManana } from "@/lib/manana";
+import { enVoz, fraseDelDia, frasePendiente } from "@/lib/manana-texto";
 import { fmtDiaISO, fmtHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PanelPage() {
@@ -21,7 +24,7 @@ export default async function PanelPage() {
   const soloMios = u.rol === "medico" && !!u.profesionalId;
   const d = await getPanel(sede.id, { profesionalId: soloMios ? (u.profesionalId ?? undefined) : undefined, conCaja: verCaja });
 
-  const [esperan, alertas] = await Promise.all([puede(u.rol, "chat") && moduloActivo("whatsapp") ? contarChats().then((c) => c.espera) : 0, puede(u.rol, "supervision") && moduloActivo("supervision") ? alertasAbiertas() : 0]);
+  const [manana, esperan, alertas] = await Promise.all([puede(u.rol, "clinico") ? getManana(u, sede.id) : null, puede(u.rol, "chat") && moduloActivo("whatsapp") ? contarChats().then((c) => c.espera) : 0, puede(u.rol, "supervision") && moduloActivo("supervision") ? alertasAbiertas() : 0]);
   const operaAgenda = puede(u.rol, "operarAgenda");
   const atendidos = d.turnosHoy.filter((t) => t.estado === "atendido").length;
   const enSala = d.turnosHoy.filter((t) => t.estado === "en_sala");
@@ -89,6 +92,33 @@ export default async function PanelPage() {
         </dl>
       </section>
 
+      {manana && (
+        <section className="card grid gap-x-10 gap-y-5 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" aria-labelledby="manana">
+          <div className="space-y-4">
+            <h2 id="manana" className="section-title">
+              Lo de hoy en un minuto
+            </h2>
+            <p className="max-w-md text-xl leading-snug">{fraseDelDia(manana.dia)}</p>
+            <Escuchar texto={enVoz(manana.dia, manana.pendientes)} />
+          </div>
+          {manana.pendientes.length ? (
+            <ul className="divide-y divide-line self-center">
+              {manana.pendientes.map((p) => (
+                <li key={p.clave}>
+                  <Link href={p.href} className="group flex min-h-12 items-center gap-3 py-2.5">
+                    <span className={`size-2.5 shrink-0 rounded-full ${p.urgente ? "bg-danger" : "bg-brand"}`} aria-hidden />
+                    <span className={`flex-1 group-hover:text-brand ${p.urgente ? "font-semibold" : ""}`}>{frasePendiente(p)}</span>
+                    <span className="text-sm font-semibold text-brand">Ver</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="self-center text-muted">Nada pendiente: consentimientos, resultados y pacientes al día.</p>
+          )}
+        </section>
+      )}
+
       {verCaja && (
         <Suspense fallback={<div className="esqueleto h-96" />}>
           <TableroAdmin sedeId={sede.id} />
@@ -118,6 +148,15 @@ export default async function PanelPage() {
                     {!soloMios && ` · ${t.profesional}`}
                     {t.sobreturno && <span className="ml-1.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-danger">SOBRETURNO</span>}
                   </p>
+                  {!!manana?.fichas[t.id]?.length && (
+                    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px]">
+                      {manana.fichas[t.id].map((f) => (
+                        <span key={f.texto} className={f.tono === "alerta" ? "font-semibold text-danger" : f.tono === "bien" ? "font-semibold text-success" : "text-muted"}>
+                          {f.texto}
+                        </span>
+                      ))}
+                    </p>
+                  )}
                 </div>
                 <EstadoBadge estado={t.estado} />
                 <div className="flex items-center gap-1.5">

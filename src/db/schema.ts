@@ -127,6 +127,7 @@ export const servicios = pgTable("servicios", {
   ivaPorcentaje: integer("iva_porcentaje").notNull().default(0), // salud: excluido (0). Estética: suele ser 19
   preparacion: text("preparacion"), // indicaciones antes de la cita
   indicaciones: text("indicaciones"), // cuidados después: se envían por WhatsApp
+  seguimientoDias: varchar("seguimiento_dias", { length: 40 }), // "1, 7, 30" después de la cita; null = automático si pide consentimiento; vacío = sin seguimiento
   agendableWhatsapp: boolean("agendable_whatsapp").notNull().default(true),
   precioPublico: boolean("precio_publico").notNull().default(false), // el asistente sólo informa precios autorizados
 });
@@ -1792,4 +1793,66 @@ export const contactosRecuperacion = pgTable(
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("contactos_recuperacion_idx").on(t.pacienteId, t.fecha)],
+);
+
+/** Pacientes que quieren venir antes si se libera una hora. */
+export const listaEspera = pgTable(
+  "lista_espera",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    sedeId: integer("sede_id")
+      .notNull()
+      .references(() => sedes.id),
+    servicioId: integer("servicio_id").references(() => servicios.id),
+    nota: varchar("nota", { length: 200 }),
+    creadoPor: integer("creado_por").references(() => usuarios.id),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+    cerradaEn: timestamp("cerrada_en", { withTimezone: true }),
+  },
+  (t) => [index("lista_espera_sede").on(t.sedeId, t.cerradaEn)],
+);
+
+/** A quién se le ofreció la hora de una cita cancelada. */
+export const ofertasHueco = pgTable(
+  "ofertas_hueco",
+  {
+    id: serial("id").primaryKey(),
+    turnoId: integer("turno_id")
+      .notNull()
+      .references(() => turnos.id, { onDelete: "cascade" }),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    respuesta: varchar("respuesta", { length: 10 }).notNull(), // escrito | no
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ofertas_hueco_unica").on(t.turnoId, t.pacienteId)],
+);
+
+/** Contacto con el paciente después de un procedimiento: cuándo se le escribió, qué contestó y qué hizo el profesional. */
+export const seguimientos = pgTable(
+  "seguimientos",
+  {
+    id: serial("id").primaryKey(),
+    turnoId: integer("turno_id")
+      .notNull()
+      .references(() => turnos.id, { onDelete: "cascade" }),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    dia: integer("dia").notNull(), // días después de la cita
+    estado: varchar("estado", { length: 15 }).notNull(), // escrito | bien | molestias | revisar | sin_respuesta
+    nota: varchar("nota", { length: 500 }),
+    escritoEn: timestamp("escrito_en", { withTimezone: true }).notNull().defaultNow(),
+    respondidoEn: timestamp("respondido_en", { withTimezone: true }),
+    registradoPor: integer("registrado_por").references(() => usuarios.id), // null: lo mandó el sistema
+    revision: varchar("revision", { length: 500 }),
+    revisadoEn: timestamp("revisado_en", { withTimezone: true }),
+    revisadoPor: varchar("revisado_por", { length: 120 }),
+  },
+  (t) => [uniqueIndex("seguimientos_turno_dia").on(t.turnoId, t.dia), index("seguimientos_estado").on(t.estado, t.escritoEn)],
 );

@@ -274,6 +274,20 @@
       "when": 1798224450480,
       "tag": "0038_mediciones_foto",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798224979953,
+      "tag": "0039_huecos_agenda",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798225185636,
+      "tag": "0040_seguimientos",
+      "breakpoints": true
     }
   ]
 }

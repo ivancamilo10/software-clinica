@@ -9,6 +9,7 @@ import { formToObject, idsDe, primerError, type ActionState } from "./action-sta
 import { requerir } from "./auth";
 import { requerirSede } from "./sede";
 import { enviarIndicaciones } from "./indicaciones";
+import { leerDias } from "./seguimiento-reglas";
 
 const { salas, servicioSalas, servicios } = schema;
 
@@ -42,6 +43,8 @@ const ServicioSchema = z.object({
   ivaPorcentaje: z.coerce.number().int().refine((n) => [0, 5, 19].includes(n), "el IVA es 0, 5 o 19 %").default(0),
   preparacion: z.string().trim().max(1500).optional(),
   indicaciones: z.string().trim().max(3000).optional(),
+  seguimiento: z.enum(["automatico", "no", "dias"]).default("automatico"),
+  seguimientoDias: z.string().trim().max(40).optional(),
 });
 
 export async function configurarServicio(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -49,6 +52,8 @@ export async function configurarServicio(_: ActionState, fd: FormData): Promise<
   const p = ServicioSchema.safeParse(formToObject(fd));
   if (!p.success) return { error: primerError(p.error) };
   const { id, ...d } = p.data;
+  const dias = leerDias(d.seguimientoDias);
+  if (d.seguimiento === "dias" && !dias?.length) return { error: "Escribe los días de seguimiento separados por comas. Ej. 1, 7, 30." };
   const salaIds = idsDe(fd, "salaIds");
   await db.transaction(async (tx) => {
     await tx
@@ -59,6 +64,7 @@ export async function configurarServicio(_: ActionState, fd: FormData): Promise<
         ivaPorcentaje: d.ivaPorcentaje,
         preparacion: d.preparacion ?? null,
         indicaciones: d.indicaciones ?? null,
+        seguimientoDias: d.seguimiento === "automatico" ? null : d.seguimiento === "no" ? "" : dias!.join(", "),
         agendableWhatsapp: fd.get("agendableWhatsapp") === "on",
         precioPublico: fd.get("precioPublico") === "on",
       })

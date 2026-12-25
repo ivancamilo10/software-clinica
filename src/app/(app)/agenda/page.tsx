@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -10,6 +11,7 @@ import type { EstadoTurno } from "@/db/schema";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { atiende, puede } from "@/lib/permisos";
+import { getHuecos } from "@/lib/huecos";
 import { listSalas } from "@/lib/salas";
 import { moduloActivo } from "@/lib/plan";
 import { mandarCuestionario } from "@/lib/chat-actions";
@@ -21,6 +23,17 @@ import { FiltrosAgenda, leerFiltros, qsFiltros } from "@/components/filtros-agen
 export const metadata: Metadata = { title: "Agenda" };
 
 const ORIGEN: Record<string, string> = { portal: "Web", whatsapp: "WhatsApp" };
+
+/** No retrasa la agenda: aparece cuando está calculado. */
+async function AvisoHuecos({ sedeId }: { sedeId: number }) {
+  const n = (await getHuecos(sedeId)).length;
+  if (!n) return null;
+  return (
+    <Link href="/huecos" className="mb-4 flex w-fit items-center gap-2 rounded-lg bg-brand-50 px-4 py-2.5 text-sm font-semibold text-brand hover:underline">
+      {n === 1 ? "Se liberó una hora: mira a quién ofrecérsela" : `Se liberaron ${n} horas: mira a quién ofrecérselas`}
+    </Link>
+  );
+}
 
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   await connection(); // la fecha de "hoy" se calcula por request
@@ -74,6 +87,12 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
           <button className="btn-accion">Ir</button>
         </form>
       </div>
+
+      {puedeAgendar && (
+        <Suspense>
+          <AvisoHuecos sedeId={sede.id} />
+        </Suspense>
+      )}
 
       <FiltrosAgenda base="/agenda" oculto={{ fecha, ...(vista !== "profesionales" && { vista }) }} sedeId={sede.id} filtro={filtro} />
 

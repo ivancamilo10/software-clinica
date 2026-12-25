@@ -46,7 +46,7 @@ export type Slot = { hora: string; valor: string; estado: "libre" | "ocupado" | 
  * en turnos de `duracionTurno` minutos y marca cuáles están libres.
  * Los turnos ocupados se miran en TODAS las sedes (un médico no está en dos lugares a la vez).
  */
-export async function getDisponibilidad(profesionalId: number, sedeId: number, fecha: string, duracionServicio?: number | null) {
+export async function getDisponibilidad(profesionalId: number, sedeId: number, fecha: string, duracionServicio?: number | null, horaExtra?: string) {
   await connection();
   const { inicio, fin } = rangoDia(fecha);
   const [[pro], bloques, bloqueo, franjas, ocupados] = await Promise.all([
@@ -69,7 +69,12 @@ export async function getDisponibilidad(profesionalId: number, sedeId: number, f
   const duracion = duracionServicio || pro.duracion; // un procedimiento largo necesita un hueco más largo
   const slots: Slot[] = [];
   for (const b of bloques) {
-    for (let m = aMinutos(b.desde); m + duracion <= aMinutos(b.hasta); m += pro.duracion) {
+    const minutos: number[] = [];
+    for (let m = aMinutos(b.desde); m + duracion <= aMinutos(b.hasta); m += pro.duracion) minutos.push(m);
+    // Una hora que se liberó puede no caer en los turnos regulares: se ofrece igual.
+    const extra = horaExtra ? aMinutos(horaExtra) : -1;
+    if (extra >= aMinutos(b.desde) && extra + duracion <= aMinutos(b.hasta) && !minutos.includes(extra)) minutos.push(extra);
+    for (const m of minutos.sort((x, y) => x - y)) {
       const hora = deMinutos(m);
       const valor = `${fecha}T${hora}`;
       const ini = desdeInputLocal(valor).getTime();

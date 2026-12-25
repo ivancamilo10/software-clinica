@@ -8,6 +8,7 @@ test("seguimiento: se le escribe, se anota la respuesta y lo que preocupa le lle
   const admin = await (await browser.newContext()).newPage();
   await ingresar(admin, "admin", "/salas");
   const servicio = admin.locator("details").filter({ hasText: "Cuidados después de la atención" });
+  await expect(servicio.first()).toBeAttached(); // la lista llega después que la página
   const n = await servicio.count();
   expect(n).toBeGreaterThan(0);
   for (let i = 0; i < n; i++) {

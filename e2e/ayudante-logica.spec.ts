@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { leerContinuacion, leerDia, leerHora, leerMes, leerOrden, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, preguntaQuienEs, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
+import { leerContinuacion, leerDia, leerGasto, leerHora, leerMes, leerOrden, leerPacienteNuevo, leerRango, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, preguntaQuienEs, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
+import { corregir, nombreParecido } from "../src/lib/ortografia";
 
 const HOY = "2026-12-23"; // miércoles
+const NOMBRES = ["laura", "gomez", "carlos", "mateo", "torres"];
 
 test.describe("ayudante: entiende al equipo sin IA", () => {
   test("cada pedido llega a su herramienta", () => {
@@ -11,6 +13,8 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
       ["¿quién viene el viernes?", "agenda"],
       ["Agenda a Laura Gómez para botox el viernes a las 3", "agendar"],
       ["dale una cita a Laura", "agendar"],
+      ["agenda control de botox a Laura mañana 10 am", "agendar"],
+      ["agenda de la próxima doctora", "agenda"],
       ["quiero reservar un espacio para Carlos", "agendar"],
       ["horas libres el lunes para láser", "huecos"],
       ["¿hay cupo mañana?", "huecos"],
@@ -75,8 +79,132 @@ test.describe("ayudante: entiende al equipo sin IA", () => {
       ["gracias", "ayuda"],
       ["hola", "ayuda"],
     ];
-    for (const [frase, h] of casos) expect(leerOrden(frase, HOY)?.herramienta, frase).toBe(h);
+    for (const [frase, h] of casos) {
+      expect(leerOrden(frase, HOY)?.herramienta, frase).toBe(h);
+      // Lo bien escrito no cambia al pasar por el corrector
+      expect(corregir(frase, NOMBRES)).toBe(frase);
+    }
     expect(leerOrden("el gato es azul", HOY)).toBeNull();
+  });
+
+  test("lo nuevo que sabe hacer", () => {
+    const casos: [string, string][] = [
+      ["¿quién sigue?", "siguiente"],
+      ["prepárame al que sigue", "siguiente"],
+      ["¿qué debo saber de Laura?", "siguiente"],
+      ["historial de Laura", "historial"],
+      ["¿cuándo fue la última vez que vino Laura?", "historial"],
+      ["¿qué le hicimos a Laura?", "historial"],
+      ["¿cuántas sesiones le quedan a Laura?", "sesiones"],
+      ["paquetes por vencer", "sesiones"],
+      ["¿cuánto cuesta el peeling?", "precio"],
+      ["precio de la limpieza facial", "precio"],
+      ["¿cuánto cobramos por el láser?", "precio"],
+      ["¿cuánto cobramos el mes pasado?", "ingresos"],
+      ["¿qué horas se liberaron?", "liberadas"],
+      ["ayúdame a llenar los huecos", "liberadas"],
+      ["anota a Laura en la lista de espera", "espera"],
+      ["Laura quiere venir antes", "espera"],
+      ["¿quién está en lista de espera?", "espera"],
+      ["¿quién suele faltar?", "riesgo"],
+      ["¿a quién hay que llamar?", "riesgo"],
+      ["¿a quién le pregunto cómo sigue?", "seguimiento"],
+      ["seguimientos de hoy", "seguimiento"],
+      ["¿quién falta por firmar?", "firmas"],
+      ["consentimientos pendientes", "firmas"],
+      ["¿cómo viene la semana?", "semana"],
+      ["citas de la próxima semana", "semana"],
+      ["¿cuántos pacientes atendimos este mes?", "estadisticas"],
+      ["¿cuántos pacientes nuevos hubo?", "estadisticas"],
+      ["¿cuál es el servicio más pedido?", "estadisticas"],
+      ["presupuestos pendientes", "presupuestos"],
+      ["Laura no vino", "no_vino"],
+      ["¿quién no vino hoy?", "no_vino"],
+      ["ponle una alerta a Laura: llega siempre tarde", "alerta"],
+      ["ya hice la tarea de Laura", "tarea_hecha"],
+      ["marca la tarea como hecha", "tarea_hecha"],
+      ["registra un gasto de 80 mil en guantes", "gasto"],
+      ["pagamos 250.000 de internet", "gasto"],
+      ["bloquea el viernes de 2 a 5", "bloquear"],
+      ["no atiendo el lunes", "bloquear"],
+      ["registra a Laura Gómez, cédula 1045678901", "nuevo_paciente"],
+      ["¿quién falta por llegar?", "sala"],
+      ["¿cuánto gastamos este mes?", "ingresos"],
+    ];
+    for (const [frase, h] of casos) {
+      expect.soft(leerOrden(frase, HOY)?.herramienta, frase).toBe(h);
+      expect.soft(corregir(frase, NOMBRES)).toBe(frase);
+    }
+  });
+
+  test("entiende aunque venga mal escrito", () => {
+    const casos: [string, string][] = [
+      ["ajendale una sita a laura pal biernes alas 3", "agendar"],
+      ["ke sitas ay mañna", "agenda"],
+      ["kien falto oy", "no_vino"],
+      ["cuanto deve laura", "deudas"],
+      ["que debo saver de laura", "siguiente"],
+      ["kien sige", "siguiente"],
+      ["kien zuele faltar", "riesgo"],
+      ["laura kiere benir antes", "espera"],
+      ["cuanto kuesta la limpiesa fasial", "precio"],
+      ["ya yego carlos", "llego"],
+      ["canselale la sita a laura", "cancelar"],
+      ["mueve la zita de laura para el juebes", "reprogramar"],
+      ["cuanto faturamos este mez", "ingresos"],
+      ["rrecuerdame yamar a laura mañana", "tarea"],
+      ["oras livres el lunez", "huecos"],
+      ["quien cumple añios", "cumpleanos"],
+      ["quienes dejaron de benir", "recuperar"],
+      ["que se esta acavando", "inventario"],
+      ["kien esta sin comfirmar", "sin_confirmar"],
+      ["busca la fixa de laura", "paciente"],
+      ["quien esta en la lizta de espera", "espera"],
+      ["como biene la semana", "semana"],
+      ["bloquea el biernes en la tarde", "bloquear"],
+      ["escrivele a laura que su pedido llego", "mensaje"],
+      ["registra un gazto de 80 mil en guantes", "gasto"],
+      ["cuantos pasientes atendimos este mes", "estadisticas"],
+      ["consentimientos pendientez", "firmas"],
+    ];
+    for (const [frase, h] of casos) {
+      const limpia = corregir(frase, NOMBRES, ["Limpieza facial", "Láser para manchas"]);
+      expect.soft(leerOrden(limpia, HOY, frase)?.herramienta, `${frase} → ${limpia}`).toBe(h);
+    }
+    expect(leerOrden(corregir("ajendale una sita a laura pal biernes alas 3", NOMBRES), HOY)).toMatchObject({ fecha: "2026-12-25", hora: "15:00" });
+  });
+
+  test("no cambia nombres, correos ni lo que hay que guardar", () => {
+    expect(corregir("busca a Marla Citra", [])).toBe("busca a Marla Citra"); // con mayúscula es un nombre
+    expect(corregir("busca a sita gomez", ["sita", "gomez"])).toBe("busca a sita gomez");
+    expect(corregir("el correo es sitas@ajenda.com")).toContain("@ajenda.com");
+    expect(leerOrden(corregir("recuerdame yamar a laura por la krema", ["laura"]), HOY, "recuerdame yamar a laura por la krema")?.texto).toBe("Yamar a laura por la krema");
+    expect(nombreParecido("gomes", ["gomez", "gamez"], false)).toBe("gomez");
+    expect(nombreParecido("jimenes", ["jimenez"], false)).toBe("jimenez");
+    expect(nombreParecido("lauda", ["laura", "lauca"], true)).toBeNull(); // dos posibles: no adivina
+    expect(nombreParecido("cuenta", ["cuesta"], false)).toBeNull();
+  });
+
+  test("qué se cierra en la agenda", () => {
+    expect(leerRango("bloquea el viernes de 2 a 5", HOY)).toEqual({ fecha: "2026-12-25", hora: "14:00", horaHasta: "17:00" });
+    expect(leerRango("no atiendo del 5 al 10 de enero", HOY)).toEqual({ fecha: "2027-01-05", hasta: "2027-01-10" });
+    expect(leerRango("bloquea el lunes en la tarde", HOY)).toEqual({ fecha: "2026-12-28", hora: "12:00", horaHasta: "23:59" });
+    expect(leerRango("bloquea el lunes de 8 am a 11 am", HOY)).toEqual({ fecha: "2026-12-28", hora: "08:00", horaHasta: "11:00" });
+    expect(leerRango("no atiendo mañana", HOY)).toEqual({ fecha: "2026-12-24" });
+  });
+
+  test("gastos", () => {
+    expect(leerGasto("registra un gasto de 80 mil en guantes por transferencia")).toEqual({ monto: 80000, texto: "Guantes", metodo: "transferencia", categoria: "insumos" });
+    expect(leerGasto("pagamos $250.000 de internet")).toMatchObject({ monto: 250000, texto: "Internet", categoria: "servicios", metodo: undefined });
+    expect(leerGasto("rejistra un gazto de 83 mil en guantes de prueba").texto).toBe("Guantes de prueba");
+    expect(leerGasto("registra un gasto").monto).toBeUndefined();
+    expect(leerGasto("pagué 80 mil y 20 mil de luz").monto).toBeUndefined(); // dos cifras: se pregunta
+  });
+
+  test("paciente nuevo", () => {
+    expect(leerPacienteNuevo("Registra a Laura Gómez Ruiz, cédula 1.045.678.901, celular 300 123 4567")).toEqual({ nombres: "Laura", apellidos: "Gómez Ruiz", tipoDocumento: "CC", documento: "1045678901", telefono: "3001234567" });
+    expect(leerPacienteNuevo("registra a maría josé de la hoz perez cc 22456789")).toMatchObject({ nombres: "María José", apellidos: "de la Hoz Perez", documento: "22456789", telefono: undefined });
+    expect(leerPacienteNuevo("registra a Laura")).toBeNull();
   });
 
   test("días", () => {

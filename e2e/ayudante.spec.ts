@@ -83,6 +83,97 @@ test.describe("ayudante", () => {
     await expect(panel.getByText(/no ha autorizado que le escribamos/)).toBeVisible();
   });
 
+  test("registra a alguien, lo anota en espera, pone un aviso y cierra una tarea; aunque se escriba mal", async ({ page }) => {
+    test.setTimeout(90_000);
+    await ingresar(page, "recepcion");
+    const documento = documentoUnico();
+    const panel = await abrir(page);
+    await pedir(panel, `rejistra a Yolima Quesedo Rúa, cedula ${documento}, celular 300 456 7788`);
+    await expect(panel.getByText("Apellidos: Quesedo Rúa")).toBeVisible();
+    await panel.getByRole("button", { name: "Registrar al paciente" }).click();
+    await expect(panel.getByText(/Listo, quedó registrado/)).toBeVisible();
+    // El mismo documento no se repite
+    await pedir(panel, `registra a Yolima Quesedo Rúa, cédula ${documento}`);
+    await expect(panel.getByText("Ese documento ya es de Yolima Quesedo Rúa.")).toBeVisible();
+
+    // «kezedo»: se reconoce el apellido por cómo suena
+    await pedir(panel, "anota a yolima kezedo en la lizta de espera");
+    await panel.getByRole("button", { name: "Anotar en la lista" }).click();
+    await expect(panel.getByText("Listo, quedó en la lista de espera.")).toBeVisible();
+    await pedir(panel, "kien esta en lista de espera");
+    await expect(panel.getByRole("log").getByRole("link", { name: "Yolima Quesedo Rúa" }).last()).toBeVisible();
+
+    await pedir(panel, "ponle una alerta a Yolima: siempre llega tarde");
+    await panel.getByRole("button", { name: "Poner el aviso" }).click();
+    await expect(panel.getByText("Listo, el aviso quedó en su ficha.")).toBeVisible();
+    await pedir(panel, "que debo saver de yolima");
+    await expect(panel.getByText("no ha venido todavía", { exact: false })).toBeVisible();
+    await expect(panel.getByText("Siempre llega tarde").last()).toBeVisible();
+
+    await pedir(panel, "recuerdame pedirle los examenes a yolima");
+    await panel.getByRole("button", { name: "Crear la tarea" }).click();
+    await expect(panel.getByText("Listo, la tarea quedó creada.")).toBeVisible();
+    await pedir(panel, "ya hice la tarea de yolima");
+    await panel.getByRole("button", { name: "Marcar como hecha" }).click();
+    await expect(panel.getByText("Listo, la tarea quedó hecha.")).toBeVisible();
+    await pedir(panel, "ya hice la tarea de yolima");
+    await expect(panel.getByText("no tiene tareas por hacer", { exact: false })).toBeVisible();
+
+    // Sale de la lista para no quedar de primera en las otras pruebas
+    await page.goto("/huecos");
+    const quitar = page.getByRole("button", { name: "Quitar a Yolima Quesedo Rúa de la lista" });
+    await quitar.click();
+    await expect(quitar).toHaveCount(0);
+  });
+
+  test("registra un gasto y cierra la agenda de un día", async ({ page }) => {
+    await ingresar(page, "admin");
+    const panel = await abrir(page);
+    await pedir(panel, "registra un gasto");
+    await pedir(panel, "mejor no");
+    await expect(panel.getByText("Listo, lo dejamos así. ¿Algo más?")).toBeVisible();
+    await pedir(panel, "registra un gazto de 83 mil en guantes de prueba");
+    await panel.getByRole("button", { name: "Transferencia", exact: true }).click();
+    await panel.getByRole("button", { name: "Registrar el gasto" }).click();
+    await expect(panel.getByText("Listo, el gasto quedó registrado.")).toBeVisible();
+
+    const dia = proximoDiaHabil(60, FESTIVOS);
+    const [a, m, d] = dia.split("-").map(Number);
+    await pedir(panel, `bloquea el ${d}/${m}/${a} de 2 a 5`);
+    if (await panel.getByText("¿La agenda de quién?").isVisible()) await panel.getByRole("log").locator("button").first().click();
+    await expect(panel.getByText("De 14:00 a 17:00")).toBeVisible();
+    await panel.getByRole("button", { name: "Cerrar la agenda" }).click();
+    await expect(panel.getByText("Listo, la agenda quedó cerrada en ese tiempo.")).toBeVisible();
+    await page.goto("/caja");
+    await expect(page.locator("main:visible")).toContainText("Guantes de prueba"); // la lista está plegada
+    await page.goto("/disponibilidad");
+    await expect(page.getByText("Sin consulta").filter({ visible: true }).first()).toBeVisible();
+  });
+
+  for (const usuario of ["admin", "recepcion", "hragheb", "contador", "auditor"] as const)
+    test(`todo lo que ofrece la lista responde: ${usuario}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await ingresar(page, usuario);
+      const panel = await abrir(page);
+      const log = panel.getByRole("log");
+      await pedir(panel, "ke puedes hacer");
+      await expect(log.getByRole("heading", { name: "Agenda", exact: true }).or(log.getByRole("heading", { name: "Dinero y productos" })).first()).toBeVisible();
+      const nombres = await log.locator("section").getByRole("button").allTextContents();
+      expect(nombres.length).toBeGreaterThan(3);
+      expect(nombres.includes("Cuánto entró este mes")).toBe(usuario === "admin");
+      if (usuario !== "admin") expect(nombres).not.toContain("Cuánto entró este mes");
+      for (const n of nombres) {
+        await log.locator("section").getByRole("button", { name: n, exact: true }).click();
+        await expect(log).toHaveAttribute("aria-busy", "false");
+        await expect(log.getByRole("alert"), n).toHaveCount(0);
+        await expect(log.getByText("No tienes permiso"), n).toHaveCount(0);
+        await expect(log.getByText("Tu usuario no tiene permiso"), n).toHaveCount(0);
+        await expect(log.locator("ol > li").last(), n).toHaveText(/\S{3,}/);
+        // Aunque esté preguntando algo, se puede cambiar de tema
+        await pedir(panel, "¿qué puedes hacer?");
+      }
+    });
+
   test("respeta los permisos y no da consejos médicos", async ({ page }) => {
     await ingresar(page, "recepcion");
     let panel = await abrir(page);

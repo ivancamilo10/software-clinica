@@ -4,20 +4,19 @@ import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { UsuarioSesion } from "./auth";
 import { normalizar } from "./asistente-nlu";
-import { CUMPLE, posiblesNombres, serviciosEn, type Fila, type Memoria, type Orden, type Respuesta } from "./ayudante-nlu";
+import { elDia, enlaceWa, MAX, nombresEnBase, permitido, plural, primero, resolverPaciente, resolverServicio, serviciosDe, type Contexto } from "./ayudante-base";
+import { CATALOGO, MAS, PERMISO_MAS } from "./ayudante-mas";
+import { CUMPLE, pideCatalogo, posiblesNombres, serviciosEn, type Fila, type Orden, type Respuesta } from "./ayudante-nlu";
 import { PREGUNTAS } from "./ayuda";
 import { GUIAS, PERMISO_RUTA } from "./guias";
-import { buscarPacientes, pacientePorId, type PacienteEncontrado } from "./buscar-actions";
 import { getDeudores } from "./deudas";
 import { filas } from "./facturacion";
 import { aMinutos, desdeInputLocal, fmtDiaISO, fmtFecha, fmtHora, fmtMoneda, hoyISO, rangoDia, sumarDias } from "./fechas";
 import { getPorVencer, getProductosConStock } from "./inventario";
-import { MODULO_DE, puede, type Permiso } from "./permisos";
-import { moduloActivo } from "./plan";
+import type { Permiso } from "./permisos";
 import { getAgenda } from "./queries";
 import { getPorRecuperar } from "./recuperar";
 import { buscarHuecos, type Hueco } from "./reservas";
-import type { SedeBasica } from "./sede";
 import { getFinanzas, nombreMes } from "./tablero";
 import { getTareas } from "./tareas";
 import { normalizarCelular } from "./telefono";
@@ -44,93 +43,8 @@ const PERMISO: Partial<Record<Orden["herramienta"], Permiso>> = {
   sala: "agenda",
   fotos: "fotos",
   mensaje: "tareas",
+  ...PERMISO_MAS,
 };
-const MAX = 8;
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
-const primero = (nombre: string) => nombre.split(" ")[0];
-export const permitido = (u: UsuarioSesion, p: Permiso) => puede(u.rol, p) && (!MODULO_DE[p] || moduloActivo(MODULO_DE[p]));
-const enlaceWa = (telefono: string | null | undefined, texto: string) => {
-  const c = normalizarCelular(telefono);
-  return c ? `https://wa.me/${c}?text=${encodeURIComponent(texto)}` : undefined;
-};
-/** "hoy", "mañana" o "el viernes, 26 de diciembre". */
-const elDia = (f: string) => (f === hoyISO() ? "hoy" : f === sumarDias(hoyISO(), 1) ? "mañana" : `el ${fmtDiaISO(f).toLocaleLowerCase("es")}`);
-
-export type Contexto = { u: UsuarioSesion; sede: SedeBasica; frase: string; memoria?: Memoria };
-
-/** Palabras de la frase que existen como nombre, apellido o documento de algún paciente. */
-export async function nombresEnBase(palabras: string[]) {
-  if (!palabras.length) return [];
-  const r = await db.execute(sql`
-    select v.w from (values ${sql.join(palabras.slice(0, 40).map((w) => sql`(${w}::text)`), sql`, `)}) v(w)
-    where exists (select 1 from pacientes p where p.documento = v.w
-      or ' ' || translate(lower(p.nombres || ' ' || p.apellidos), 'áéíóúüñ', 'aeiouun') || ' ' like '% ' || v.w || ' %')`);
-  return filas<{ w: string }>(r).map((x) => x.w);
-}
-
-/** El paciente de la orden, o la respuesta que pide aclararlo. */
-async function resolverPaciente(c: Contexto, o: Orden, pregunta?: string): Promise<{ p: PacienteEncontrado } | { r: Respuesta }> {
-  const res = await hallarPaciente(c, o, pregunta);
-  if ("p" in res) c.memoria = { ...c.memoria, pacienteId: res.p.id };
-  return res;
-}
-
-async function hallarPaciente({ u, sede, frase, memoria }: Contexto, o: Orden, pregunta = "¿De qué paciente? Escribe su nombre o documento."): Promise<{ p: PacienteEncontrado } | { r: Respuesta }> {
-  if (o.pacienteId) {
-    const p = await pacientePorId(o.pacienteId);
-    return p ? { p } : { r: { texto: "Ese paciente ya no está.", error: true } };
-  }
-  const dichas = posiblesNombres(o.paciente ?? frase);
-  // Si contestó sólo el nombre, vale aunque lo haya escrito a medias.
-  const palabras = o.paciente ? dichas : await nombresEnBase(dichas);
-  if (!palabras.length && !o.paciente && memoria?.pacienteId) {
-    // Se sigue hablando del mismo, salvo que la frase traiga una palabra que podría ser otro nombre.
-    const deServicios = normalizar((await serviciosDe(sede.id)).map((s) => s.nombre).join(" "));
-    const seguido = await pacientePorId(memoria.pacienteId);
-    // En «escríbele que su pedido llegó» el texto no nombra a nadie; en una tarea sí puede, salvo «llamarla», «pedirle».
-    const delTexto = o.herramienta !== "tarea" || /[a-z]{2}r(la|lo|le)\b|\bell[ao]\b/.test(normalizar(frase)) ? posiblesNombres(o.texto ?? "") : [];
-    if (seguido && dichas.every((w) => delTexto.includes(w) || deServicios.includes(w.slice(0, 5)))) return { p: seguido };
-  }
-  if (!palabras.length) return { r: { texto: pregunta, espera: { campo: "paciente", orden: { ...o, paciente: undefined } } } };
-  let lista = await buscarPacientes(palabras.join(" "));
-  if (!lista.length && palabras.length > 1) {
-    const sueltas = (await Promise.all(palabras.map((w) => buscarPacientes(w)))).flat();
-    lista = [...new Map(sueltas.map((x) => [x.id, x])).values()];
-  }
-  if (!lista.length) return { r: { texto: "No encontré a ese paciente. Escribe otro nombre, un apellido o el documento.", espera: { campo: "paciente", orden: { ...o, paciente: undefined } }, enlace: permitido(u, "editarPaciente") ? { href: "/pacientes/nuevo", label: "Registrar un paciente nuevo" } : undefined } };
-  if (lista.length === 1) return { p: lista[0] };
-  return {
-    r: {
-      texto: lista.length > MAX ? "Hay muchos con ese nombre. Elige uno o escribe el documento." : "¿Cuál de estos?",
-      opciones: lista.slice(0, MAX).map((x) => ({ label: `${x.nombre} · ${x.documento}`, orden: { ...o, paciente: undefined, pacienteId: x.id } })),
-      espera: { campo: "paciente", orden: { ...o, paciente: undefined } },
-    },
-  };
-}
-
-/** Servicios que alguien atiende en esta sede: no se ofrece lo que no tendría ninguna hora. */
-const serviciosDe = (sedeId: number) =>
-  db
-    .select({ id: servicios.id, nombre: servicios.nombre })
-    .from(servicios)
-    .where(
-      and(
-        eq(servicios.activo, true),
-        sql`exists (select 1 from horarios h join profesionales pr on pr.id = h.profesional_id where h.sede_id = ${sedeId} and pr.activo and (${servicios.especialidadId} is null or pr.especialidad_id = ${servicios.especialidadId}))`,
-      ),
-    )
-    .orderBy(asc(servicios.nombre));
-
-async function resolverServicio({ frase, sede }: Contexto, o: Orden, pregunta: string): Promise<{ s: { id: number; nombre: string } } | { r: Respuesta }> {
-  const todos = await serviciosDe(sede.id);
-  const fijo = o.servicioId ? todos.find((s) => s.id === o.servicioId) : undefined;
-  if (fijo) return { s: fijo };
-  const hallados = serviciosEn(o.servicio ?? frase, todos);
-  if (hallados.length === 1) return { s: hallados[0] };
-  const base = { ...o, servicio: undefined };
-  return { r: { texto: pregunta, opciones: (hallados.length ? hallados : todos).slice(0, 14).map((s) => ({ label: s.nombre, orden: { ...base, servicioId: s.id } })), espera: { campo: "servicio", orden: base } } };
-}
-
 const horaDe = (valor: string) => valor.slice(11, 16);
 const etiqueta = (h: Hueco, variosPros: boolean, conDia: boolean) =>
   `${conDia ? `${fmtFecha(desdeInputLocal(h.valor))}, ` : ""}${fmtHora(desdeInputLocal(h.valor))}${variosPros ? ` · ${h.profesional}` : ""}`;
@@ -500,8 +414,10 @@ const raices = (s: string) =>
   );
 
 /** Preguntas de uso: la respuesta o la guía de pantalla que más se parece. Nunca se inventa. */
-function responderAyuda({ u, frase }: Contexto): Respuesta | null {
+async function responderAyuda(c: Contexto): Promise<Respuesta | null> {
+  const { u, frase } = c;
   const t = normalizar(frase);
+  if (pideCatalogo(c.frase)) return catalogo(c);
   if (/^(muchas )?gracias/.test(t)) return { texto: "Con gusto. ¿Algo más?" };
   const dichas = raices(frase);
   if (!dichas.size) return null;
@@ -538,17 +454,26 @@ async function abrir(c: Contexto, o: Orden): Promise<Respuesta | null> {
   return mejor && mejor.n > 0.5 ? { texto: mejor.g.para, enlace: { href: mejor.ruta, label: `Abrir ${mejor.g.titulo}` } } : null;
 }
 
+/** Todo lo que esta persona puede pedir, según su permiso. */
+function catalogo({ u }: Contexto): Respuesta {
+  const grupos = CATALOGO.map((g) => ({ ...g, opciones: g.opciones.filter(({ orden: { herramienta: h } }) => !PERMISO[h] || permitido(u, PERMISO[h]!)) })).filter((g) => g.opciones.length);
+  return { texto: "Toca lo que necesites o escríbelo con tus palabras; no importa si va con errores.", grupos };
+}
+
 /** Ejemplos que sí puede usar quien pregunta. Son los mismos botones del comienzo. */
 export function sugerencias(u: UsuarioSesion): { label: string; orden: Orden }[] {
   const todas: { label: string; orden: Orden }[] = [
     { label: "¿Cómo va el día?", orden: { herramienta: "resumen" } },
     { label: "Citas de mañana", orden: { herramienta: "agenda", fecha: sumarDias(hoyISO(), 1) } },
+    { label: "Preparar al que sigue", orden: { herramienta: "siguiente" } },
     { label: "Dar una cita", orden: { herramienta: "agendar" } },
     { label: "Recordar las citas de mañana", orden: { herramienta: "sin_confirmar" } },
     { label: "¿Cuánto entró este mes?", orden: { herramienta: "ingresos" } },
     { label: "¿Quién debe?", orden: { herramienta: "deudas" } },
-    { label: "¿Quiénes dejaron de venir?", orden: { herramienta: "recuperar" } },
+    { label: "Llenar horas que se liberaron", orden: { herramienta: "liberadas" } },
+    { label: "¿A quién preguntarle cómo sigue?", orden: { herramienta: "seguimiento" } },
     { label: "¿Qué hay que comprar?", orden: { herramienta: "inventario" } },
+    { label: "Todo lo que sé hacer", orden: { herramienta: "catalogo" } },
   ];
   return todas.filter((x) => !PERMISO[x.orden.herramienta] || permitido(u, PERMISO[x.orden.herramienta]!));
 }
@@ -562,6 +487,8 @@ export async function ejecutar(c: Contexto, o: Orden): Promise<Respuesta | null>
 async function hacer(c: Contexto, o: Orden): Promise<Respuesta | null> {
   const p = PERMISO[o.herramienta];
   if (p && !permitido(c.u, p)) return { texto: o.herramienta === "ingresos" ? "Los totales de la clínica sólo los ve la administración." : "Tu usuario no tiene permiso para eso." };
+  const extra = MAS[o.herramienta];
+  if (extra) return extra(c, o);
   switch (o.herramienta) {
     case "agenda": return agenda(c, o);
     case "huecos": return huecos(c, o);
@@ -584,6 +511,8 @@ async function hacer(c: Contexto, o: Orden): Promise<Respuesta | null> {
     case "sala": return sala(c);
     case "fotos": return fotos(c, o);
     case "abrir": return abrir(c, o);
+    case "catalogo": return catalogo(c);
     case "ayuda": return responderAyuda(c);
+    default: return null;
   }
 }

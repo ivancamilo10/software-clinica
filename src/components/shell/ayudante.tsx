@@ -5,14 +5,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
-import { Banknote, BellRinging, CalendarDays, CalendarPlus, ChatsCircle, Gauge, History, Package, Send, Wallet, X } from "@/components/iconos";
+import { Banknote, BellRinging, CalendarDays, CalendarPlus, ChatsCircle, Clock, Eye, Gauge, History, ListChecks, Package, Send, Wallet, X } from "@/components/iconos";
 import { hacerConAyudante, pedirAyudante, sugerenciasAyudante, type PedidoAyudante } from "@/lib/ayudante-actions";
 import { NOMBRE_AGENTE, type Accion, type Espera, type Herramienta, type Orden, type Respuesta } from "@/lib/ayudante-nlu";
 
 type Turno = { id: number; mio: string } | { id: number; r: Respuesta };
 const FALLO: Respuesta = { texto: "No hubo conexión. Revisa el internet y vuelve a intentarlo.", error: true };
 
-const ICONOS: Partial<Record<Herramienta, typeof X>> = { resumen: Gauge, agenda: CalendarDays, agendar: CalendarPlus, sin_confirmar: BellRinging, ingresos: Banknote, deudas: Wallet, recuperar: History, inventario: Package };
+const ICONOS: Partial<Record<Herramienta, typeof X>> = { resumen: Gauge, agenda: CalendarDays, agendar: CalendarPlus, sin_confirmar: BellRinging, ingresos: Banknote, deudas: Wallet, recuperar: History, inventario: Package, siguiente: Eye, liberadas: Clock, seguimiento: ChatsCircle, catalogo: ListChecks };
 
 /** Escala del dermatoscopio: 36 marcas, larga cada 30°. Un solo trazo para que pese poco. */
 const MARCAS = Array.from({ length: 36 }, (_, i) => {
@@ -52,7 +52,7 @@ export function Ayudante() {
   const [inicio, setInicio] = useState<{ label: string; orden: Orden }[] | null>(null);
   const [frase, setFrase] = useState("");
   const [pendiente, empezar] = useTransition();
-  const fin = useRef<HTMLDivElement>(null);
+  const pregunta = useRef<HTMLLIElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const origen = useRef<Element | null>(null); // a dónde vuelve el foco al cerrar
   const cuenta = useRef(0);
@@ -62,6 +62,8 @@ export function Ayudante() {
 
   const ultimo = turnos.at(-1);
   const espera: Espera | undefined = ultimo && "r" in ultimo ? ultimo.r.espera : undefined;
+
+  const ultimaMia = turnos.findLast((t) => "mio" in t)?.id;
 
   // Lo último de lo que se habló, aunque en medio haya habido una confirmación.
   const memoria = turnos.findLast((t): t is { id: number; r: Respuesta } => "r" in t && !!t.r.memoria)?.r.memoria;
@@ -80,7 +82,8 @@ export function Ayudante() {
     campo.current?.focus({ preventScroll: true });
   }, [abierto]);
   useEffect(() => {
-    fin.current?.scrollIntoView({ block: "end" });
+    // Lo último que se pidió queda arriba: una respuesta larga se lee desde el comienzo.
+    pregunta.current?.scrollIntoView({ block: "start" });
   }, [turnos, pendiente]);
 
   const agregar = (t: { mio: string } | { r: Respuesta }) => setTurnos((v) => [...v.slice(-60), { ...t, id: ++cuenta.current }]);
@@ -152,7 +155,7 @@ export function Ayudante() {
             )}
             <ol className="space-y-5">
               {turnos.map((t, i) => (
-                <li key={t.id}>
+                <li key={t.id} ref={t.id === ultimaMia ? pregunta : undefined} className="scroll-mt-5">
                   {"mio" in t ? (
                     <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 text-white py-2.5 text-[15px] [overflow-wrap:anywhere]">{t.mio}</p>
                   ) : (
@@ -166,7 +169,6 @@ export function Ayudante() {
                 <Sello className="size-9" piensa /> Buscando…
               </p>
             )}
-            <div ref={fin} />
           </div>
 
           <form
@@ -276,6 +278,12 @@ function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: R
       )}
       {r.mensaje && <Mensaje inicial={r.mensaje.texto} celular={r.mensaje.celular} />}
       {r.opciones && r.opciones.length > 0 && activa && <Opciones lista={r.opciones} elegir={elegir} pendiente={false} />}
+      {r.grupos?.map((g) => (
+        <section key={g.titulo} className="mt-5">
+          <h3 className="font-semibold">{g.titulo}</h3>
+          {activa ? <Opciones lista={g.opciones} elegir={elegir} pendiente={false} /> : <p className="mt-1 text-sm text-muted">{g.opciones.map((x) => x.label).join(", ")}</p>}
+        </section>
+      ))}
       {r.enlace && (
         <Link href={r.enlace.href} onClick={navegar} className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand hover:underline">
           {r.enlace.label}

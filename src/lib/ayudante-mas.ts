@@ -8,7 +8,7 @@ import { elDia, enlaceWa, MAX, nombrado, permitido, plural, primero, resolverPac
 import { leerGasto, leerPacienteNuevo, posiblesNombres, serviciosEn, type Fila, type Herramienta, type Orden, type Respuesta } from "./ayudante-nlu";
 import { getNotas, tareasDePacientes } from "./cuenta";
 import { filas } from "./facturacion";
-import { diaSemana, fmtDiaISO, fmtFecha, fmtHora, fmtMoneda, hoyISO, rangoDia, sumarDias } from "./fechas";
+import { diaSemana, fmtDiaISO, fmtFecha, fmtHora, fmtMoneda, hoyISO, rangoDia, SIN_VENCIMIENTO, sumarDias } from "./fechas";
 import { getHuecosConCandidatos, getListaEspera, getPorConfirmar } from "./huecos";
 import { getManana } from "./manana";
 import { corregir } from "./ortografia";
@@ -118,7 +118,7 @@ async function historial(c: Contexto, o: Orden): Promise<Respuesta> {
 
 async function sesiones(c: Contexto, o: Orden): Promise<Respuesta> {
   const hoy = hoyISO();
-  const detalle = (v: Awaited<ReturnType<typeof packsEnCurso>>[number]) => `${v.pack}. Usó ${v.consumidas} de ${v.v.sesiones}${v.agendadas ? `, tiene ${v.agendadas} con cita` : ""}. Vence el ${fmtDiaISO(v.v.venceEn).toLocaleLowerCase("es")}`;
+  const detalle = (v: Awaited<ReturnType<typeof packsEnCurso>>[number]) => `${v.pack}. Usó ${v.consumidas} de ${v.v.sesiones}${v.agendadas ? `, tiene ${v.agendadas} con cita` : ""}. ${v.v.venceEn >= SIN_VENCIMIENTO ? "No vence" : `Vence el ${fmtDiaISO(v.v.venceEn).toLocaleLowerCase("es")}`}`;
   const quedan = (v: Parameters<typeof detalle>[0]) => ({ sesiones: v.v.sesiones, consumidas: v.consumidas, agendadas: v.agendadas });
   if (await nombrado(c, o)) {
     const rp = await resolverPaciente(c, o);

@@ -46,6 +46,10 @@ export const fmtFechaHoraDocumento = (d: Date) => `${fmtFechaDocumento(d)}, ${fm
 
 export const fmtFechaHora = (d: Date) => `${fmtFecha(d)} · ${fmtHora(d)}`;
 
+/** Paquetes traídos de otro software sin fecha: no vencen. */
+export const SIN_VENCIMIENTO = "2099-12-31";
+export const fmtVence = (ymd: string, hoy = hoyISO()) => (ymd >= SIN_VENCIMIENTO ? "sin vencimiento" : `${ymd < hoy ? "venció" : "vence"} el ${fmtDiaISO(ymd)}`);
+
 export function fmtDiaISO(ymd: string) {
   return new Intl.DateTimeFormat(LOCALE, { timeZone: APP_TIMEZONE, weekday: "long", day: "numeric", month: "long" }).format(
     new Date(`${ymd}T12:00:00${TZ_OFFSET}`),

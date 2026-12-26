@@ -5,12 +5,14 @@ import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
 import { getSedeActual } from "@/lib/sede";
 import { getIndicadores } from "@/lib/indicadores";
+import { getMesesAnteriores } from "@/lib/anterior";
 import { leerRango } from "@/lib/rango";
 import { listProfesionales } from "@/lib/queries";
 import { serviciosConSalas } from "@/lib/salas";
 import { fmtDiaISO, fmtMoneda } from "@/lib/fechas";
 import { Cifra, Empty, PageHeader } from "@/components/ui";
 import { Barras, Columnas } from "@/components/ui/charts";
+import { HistorialAnterior } from "@/components/historial-anterior";
 import { FiltroRango } from "@/components/filtro-rango";
 import { SERIES_CITAS } from "@/lib/series";
 
@@ -36,7 +38,7 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
   const propio = u.rol === "medico" ? (u.profesionalId ?? -1) : undefined;
   const profesionalId = propio ?? (Number(sp.profesional) || undefined);
   const servicioId = Number(sp.servicio) || undefined;
-  const [d, pros, servicios] = await Promise.all([getIndicadores({ desde, hasta, sedeId: sede?.id, profesionalId, servicioId }), listProfesionales({ soloActivos: true }), serviciosConSalas()]);
+  const [d, pros, servicios, antes] = await Promise.all([getIndicadores({ desde, hasta, sedeId: sede?.id, profesionalId, servicioId }), listProfesionales({ soloActivos: true }), serviciosConSalas(), propio ? [] : getMesesAnteriores(sede?.id)]);
   const { actual: a, previo: b } = d;
   const pct = (n: number) => `${n.toFixed(1).replace(".", ",")} %`;
   const extra: Record<string, string> = { ...(profesionalId && !propio && { profesional: String(profesionalId) }), ...(servicioId && { servicio: String(servicioId) }) };
@@ -135,6 +137,7 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
           )}
         </section>
       </div>
+      <HistorialAnterior meses={antes} verIngresos={verIngresos} />
     </div>
   );
 }

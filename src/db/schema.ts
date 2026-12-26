@@ -1891,3 +1891,47 @@ export const avisosPaciente = pgTable(
   },
   (t) => [uniqueIndex("avisos_paciente_unico").on(t.tipo, t.referencia), index("avisos_paciente_idx").on(t.pacienteId, t.enviadoEn)],
 );
+
+/* ───────────── Historial del software anterior ───────────── */
+
+/**
+ * Cajas cerradas antes de empezar con este software. Sólo traen el total recaudado (sin medios de pago ni conteo),
+ * por eso no son `cajas`: un arqueo inventado saldría como faltante. Suman a los ingresos del día.
+ */
+export const cajasAnteriores = pgTable(
+  "cajas_anteriores",
+  {
+    id: serial("id").primaryKey(),
+    sedeId: integer("sede_id")
+      .notNull()
+      .references(() => sedes.id),
+    fecha: date("fecha").notNull(),
+    responsable: varchar("responsable", { length: 120 }).notNull(),
+    abiertaEn: timestamp("abierta_en", { withTimezone: true }).notNull(),
+    cerradaEn: timestamp("cerrada_en", { withTimezone: true }), // null = seguía abierta allá al traerla
+    recaudado: numeric("recaudado", { precision: 14, scale: 2 }).notNull(),
+  },
+  (t) => [uniqueIndex("cajas_anteriores_unica").on(t.sedeId, t.fecha, t.responsable, t.abiertaEn)],
+);
+
+/** Totales por mes del software anterior. `ventas`, si está, manda sobre la suma de las cajas de ese mes. */
+export const mesesAnteriores = pgTable(
+  "meses_anteriores",
+  {
+    id: serial("id").primaryKey(),
+    sedeId: integer("sede_id")
+      .notNull()
+      .references(() => sedes.id),
+    mes: varchar("mes", { length: 7 }).notNull(), // YYYY-MM
+    ventas: numeric("ventas", { precision: 14, scale: 2 }),
+    citas: integer("citas").notNull().default(0),
+    atendidas: integer("atendidas").notNull().default(0),
+    llegaron: integer("llegaron").notNull().default(0), // llegaron y nadie las marcó como atendidas
+    confirmadas: integer("confirmadas").notNull().default(0),
+    sinConfirmar: integer("sin_confirmar").notNull().default(0),
+    ausentes: integer("ausentes").notNull().default(0),
+    suspendidas: integer("suspendidas").notNull().default(0),
+    eliminadas: integer("eliminadas").notNull().default(0),
+  },
+  (t) => [uniqueIndex("meses_anteriores_unico").on(t.sedeId, t.mes)],
+);

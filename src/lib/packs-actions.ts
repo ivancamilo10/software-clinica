@@ -129,7 +129,7 @@ export async function agendarSerie(_: ActionState, fd: FormData): Promise<Action
   const objetivo = Math.min(d.cantidad, libres);
   let creadas = 0;
   let omitidas = 0;
-  for (let fecha = d.desde; creadas < objetivo && fecha <= v.v.venceEn; fecha = sumarDias(fecha, 1)) {
+  for (let fecha = d.desde; creadas < objetivo && fecha <= v.v.venceEn && fecha <= sumarDias(d.desde, 366); fecha = sumarDias(fecha, 1)) {
     if (!dias.includes(diaSemana(fecha))) continue;
     const inicio = desdeInputLocal(`${fecha}T${d.hora}`);
     if (inicio.getTime() < Date.now()) continue;

@@ -2,6 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { recaudadoAnterior } from "./anterior";
 import { filas } from "./facturacion";
 import { rangoDia, sumarDias } from "./fechas";
 
@@ -17,7 +18,7 @@ export async function getIndicadores(f: FiltroIndicadores) {
     const fin = rangoDia(hasta).fin.toISOString();
     const t = sql`t.inicio >= ${ini} and t.inicio < ${fin} ${f.sedeId ? sql`and t.sede_id = ${f.sedeId}` : sql``} ${f.profesionalId ? sql`and t.profesional_id = ${f.profesionalId}` : sql``} ${f.servicioId ? sql`and t.servicio_id = ${f.servicioId}` : sql``}`;
     const porTurno = f.profesionalId || f.servicioId;
-    const [citas, pacientes, dinero, fe, cons] = await Promise.all([
+    const [citas, pacientes, dinero, fe, cons, antes] = await Promise.all([
       uno<{ agendadas: number; confirmadas: number; atendidas: number; canceladas: number; ausentes: number; whatsapp: number; portal: number }>(sql`
         select count(*) filter (where t.estado <> 'reprogramado')::int as agendadas, count(*) filter (where t.estado in ('confirmado', 'en_sala', 'en_atencion', 'atendido'))::int as confirmadas,
           count(*) filter (where t.estado = 'atendido')::int as atendidas, count(*) filter (where t.estado = 'cancelado')::int as canceladas, count(*) filter (where t.estado = 'ausente')::int as ausentes,
@@ -39,9 +40,11 @@ export async function getIndicadores(f: FiltroIndicadores) {
       uno<{ firmados: number; pendientes: number }>(sql`
         select (select count(*) from consentimientos_firmados c where c.fecha >= ${ini} and c.fecha < ${fin} ${f.profesionalId ? sql`and c.profesional_id = ${f.profesionalId}` : sql``} ${f.servicioId ? sql`and c.servicio_id = ${f.servicioId}` : sql``})::int as firmados,
           (select count(*) from solicitudes_consentimiento s where s.estado = 'pendiente' and s.creado_en >= ${ini} and s.creado_en < ${fin} ${f.profesionalId ? sql`and s.profesional_id = ${f.profesionalId}` : sql``} ${f.servicioId ? sql`and s.servicio_id = ${f.servicioId}` : sql``})::int as pendientes`),
+      // Las cajas del software anterior no dicen profesional ni servicio: con esos filtros no cuentan.
+      porTurno ? 0 : recaudadoAnterior(desde, hasta, f.sedeId),
     ]);
     const cerradas = citas.atendidas + citas.ausentes;
-    return { ...citas, ...pacientes, ...dinero, ...fe, ...cons, inasistencia: cerradas ? (citas.ausentes / cerradas) * 100 : 0 };
+    return { ...citas, ...pacientes, ...dinero, ingresos: dinero.ingresos + antes, ...fe, ...cons, inasistencia: cerradas ? (citas.ausentes / cerradas) * 100 : 0 };
   };
   const dias = Math.round((Date.parse(f.hasta) - Date.parse(f.desde)) / 86_400_000) + 1;
   const ini = rangoDia(f.desde).inicio.toISOString();

@@ -17,11 +17,10 @@ export const METODOS: Record<string, string> = { efectivo: "Efectivo", tarjeta: 
 
 /** Cifras de un mes en todas las sedes. Sólo totales: por correo no viaja ningún nombre de paciente ni dato clínico. */
 export async function getInforme(mes: string) {
-  const previo = moverMes(mes, -1);
   const hoy = hoyISO();
   const enCurso = mes === hoy.slice(0, 7);
   const rango = (m: string) => ({ desde: `${m}-01`, hasta: finDeMes(m) });
-  const [a, b, finanzas, [org]] = await Promise.all([getIndicadores(rango(mes)), getIndicadores(rango(previo)), getFinanzas(mes, 6), db.select({ nombre: schema.organizacion.nombre }).from(schema.organizacion).limit(1)]);
+  const [a, finanzas, [org]] = await Promise.all([getIndicadores(rango(mes)), getFinanzas(mes, 6), db.select({ nombre: schema.organizacion.nombre }).from(schema.organizacion).limit(1)]);
   const actual = finanzas.meses.at(-1)!;
   const anterior = finanzas.meses.at(-2)!;
   return {
@@ -34,13 +33,13 @@ export async function getInforme(mes: string) {
     gastos: actual.gastos,
     resultado: actual.ingresos - actual.gastos,
     productos: a.actual.productos,
-    atendidas: a.actual.atendidas,
-    atendidasAntes: b.actual.atendidas,
+    atendidas: actual.atendidas,
+    atendidasAntes: anterior.atendidas,
     nuevos: a.actual.nuevos,
     recurrentes: a.actual.recurrentes,
-    ausentes: a.actual.ausentes,
-    canceladas: a.actual.canceladas,
-    inasistencia: a.actual.inasistencia,
+    ausentes: actual.ausentes,
+    canceladas: actual.canceladas,
+    inasistencia: actual.atendidas + actual.ausentes ? (actual.ausentes / (actual.atendidas + actual.ausentes)) * 100 : 0,
     whatsapp: a.actual.whatsapp,
     ...finanzas,
   };

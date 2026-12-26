@@ -515,6 +515,17 @@ async function sembrarChats(recepcion: number, karen: number) {
 
 const sumarDiasISO = (ymd: string, dias: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 
+/** Un par de cajas y un mes «del software anterior», lejos de los meses que se comparan en las demás pruebas. */
+async function sembrarAnterior() {
+  if ((await db.select({ id: schema.cajasAnteriores.id }).from(schema.cajasAnteriores).limit(1)).length) return;
+  const [sede] = await db.select({ id: schema.sedes.id }).from(schema.sedes).orderBy(schema.sedes.id).limit(1);
+  await db.insert(schema.cajasAnteriores).values([
+    { sedeId: sede.id, fecha: "2024-03-04", responsable: "Asesora Ficticia", abiertaEn: new Date("2024-03-04T09:00:00-05:00"), cerradaEn: new Date("2024-03-04T18:30:00-05:00"), recaudado: "1200000" },
+    { sedeId: sede.id, fecha: "2024-03-05", responsable: "Asesora Ficticia", abiertaEn: new Date("2024-03-05T09:00:00-05:00"), cerradaEn: null, recaudado: "300000" },
+  ]);
+  await db.insert(schema.mesesAnteriores).values({ sedeId: sede.id, mes: "2024-03", ventas: "1500000", citas: 40, atendidas: 25, llegaron: 5, confirmadas: 1, sinConfirmar: 3, ausentes: 2, suspendidas: 4 });
+}
+
 /** Meses anteriores con atenciones cobradas y gastos, para que los gráficos de la administración tengan historia. */
 async function sembrarHistorico() {
   if (VARIOS || (await db.select({ id: egresos.id }).from(egresos).where(eq(egresos.concepto, "Arriendo del consultorio")).limit(1)).length) return;
@@ -584,6 +595,7 @@ async function main() {
     await sembrarPacks();
     await sembrarPlataforma();
     await sembrarHistorico();
+    await sembrarAnterior();
     await sembrarPorRecuperar();
     await sembrarEjemplo();
     return;
@@ -796,6 +808,7 @@ async function main() {
   await sembrarPacks();
   await sembrarPlataforma();
   await sembrarHistorico();
+  await sembrarAnterior();
   await sembrarPorRecuperar();
   await sembrarEjemplo();
 }

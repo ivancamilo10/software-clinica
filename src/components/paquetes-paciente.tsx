@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PackProgreso } from "@/components/pack-progreso";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { fmtMoneda } from "@/lib/fechas";
+import { fmtMoneda, fmtVence } from "@/lib/fechas";
 import type { packsDePaciente, packsParaVender } from "@/lib/packs";
 import { venderPack } from "@/lib/packs-actions";
 
@@ -15,7 +15,7 @@ export function PaquetesPaciente({ pacienteId, packs, catalogo, saldo = 0 }: { p
                 <Link key={x.v.id} href={`/packs/${x.v.id}`} className={`block rounded-xl bg-well/60 p-3 hover:ring-1 hover:ring-brand ${x.v.anulado ? "opacity-50" : ""}`}>
                   <p className="flex justify-between gap-2 text-[13px] font-semibold">
                     <span className="truncate">{x.pack}</span>
-                    <span className="shrink-0 text-[11px] font-normal text-muted">{x.v.anulado ? "Anulado" : `vence ${x.v.venceEn}`}</span>
+                    <span className="shrink-0 text-[11px] font-normal text-muted">{x.v.anulado ? "Anulado" : fmtVence(x.v.venceEn)}</span>
                   </p>
                   <div className="mt-2">
                     <PackProgreso sesiones={x.v.sesiones} consumidas={x.consumidas} agendadas={x.agendadas} />

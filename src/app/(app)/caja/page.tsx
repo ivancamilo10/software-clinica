@@ -42,7 +42,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
   const verIngresos = puede(u.rol, "verIngresos");
   // Sin permiso de ingresos sólo se trabaja el día: ni meses anteriores ni sumas.
   const mes = verIngresos && typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : hoyISO().slice(0, 7);
-  const [{ movimientos, cobrado, pendiente, productos }, turnosSinCobro, abierta, gastos] = await Promise.all([
+  const [{ movimientos, cobrado, pendiente, productos, anterior }, turnosSinCobro, abierta, gastos] = await Promise.all([
     getCaja(mes, sede.id),
     getPorCobrar(sede.id),
     getCajaAbierta(sede.id),
@@ -137,7 +137,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
         </Link>}
 
         {verIngresos && <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-          <Cifra k={productos > 0 ? "Cobrado (con productos)" : "Cobrado en el mes"} v={fmtMoneda(cobrado)} />
+          <Cifra k={productos > 0 ? "Cobrado (con productos)" : "Cobrado en el mes"} v={fmtMoneda(cobrado)} sub={anterior ? `${fmtMoneda(anterior)} del software anterior` : undefined} />
           <Cifra k="Pendiente de cobro" v={fmtMoneda(pendiente)} tono={pendiente > 0 ? "alerta" : undefined} />
           <Cifra k="Egresos del mes" v={fmtMoneda(gastos.total)} />
           <Cifra k="Resultado (cobrado − egresos)" v={fmtMoneda(cobrado - gastos.total)} tono={cobrado - gastos.total < 0 ? "alerta" : undefined} />

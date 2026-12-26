@@ -9,7 +9,7 @@ import { agendarSerie, anularPack } from "@/lib/packs-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { EstadoBadge, Field } from "@/components/ui";
 import { PackProgreso } from "@/components/pack-progreso";
-import { DIAS_CORTOS, fmtDiaISO, fmtFecha, fmtFechaHora, fmtMoneda, hoyISO } from "@/lib/fechas";
+import { DIAS_CORTOS, fmtFecha, fmtFechaHora, fmtMoneda, fmtVence, hoyISO } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Paquete" };
 
@@ -34,9 +34,9 @@ export default async function PackPage({ params, searchParams }: PageProps<"/pac
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight">{v.pack}</h1>
           <p className="text-sm text-muted">
-            {v.paciente} · comprado {fmtFecha(v.v.vendidoEn)} por {fmtMoneda(v.v.precio)} ({fmtMoneda(Number(v.v.precio) / v.v.sesiones)} por sesión) ·{" "}
+            {v.paciente} · {Number(v.v.precio) ? `comprado ${fmtFecha(v.v.vendidoEn)} por ${fmtMoneda(v.v.precio)} (${fmtMoneda(Number(v.v.precio) / v.v.sesiones)} por sesión)` : "comprado antes de usar este software"} ·{" "}
             <span className={vencido ? "font-semibold text-danger" : ""}>
-              {vencido ? "venció" : "vence"} el {fmtDiaISO(v.v.venceEn)}
+              {fmtVence(v.v.venceEn)}
             </span>
           </p>
         </div>

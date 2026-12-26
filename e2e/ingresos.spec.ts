@@ -33,6 +33,19 @@ test.describe("quién ve cuánto genera la clínica", () => {
     await expect(page.getByText(/Resultado \(cobrado/)).toBeVisible();
   });
 
+  test("lo traído del software anterior suma en caja, cierres, informe e indicadores", async ({ page }) => {
+    await ingresar(page, "admin", "/caja/cierres?mes=2024-03");
+    await expect(page.getByText(/1\.500\.000\s+en 2 cajas/)).toBeVisible();
+    await expect(page.getByText("seguía abierta al traerla")).toBeVisible();
+    await page.goto("/caja?mes=2024-03");
+    await expect(page.getByText(/1\.500\.000 del software anterior/)).toBeVisible();
+    await page.goto("/informe-mensual?mes=2024-03");
+    await expect(page.frameLocator("iframe").getByText(/1\.500\.000/).first()).toBeVisible();
+    await page.goto("/indicadores");
+    await expect(page.getByRole("heading", { name: "Historial del software anterior" })).toBeVisible();
+    await expect(page.getByRole("row", { name: /marzo de 2024 40 25 5 1 3 2 4/i })).toBeVisible();
+  });
+
   test("el informe mensual se configura, se envía y el automático sale una sola vez", async ({ page }) => {
     await ingresar(page, "admin", "/informe-mensual");
     await page.getByLabel(/Correo de la doctora/).fill("no-es-correo");

@@ -10,7 +10,7 @@ import { Desplegable } from "@/components/ui/desplegable";
 import { PackProgreso } from "@/components/pack-progreso";
 import { Editar, Eliminar } from "@/components/ui/crud";
 import { editarPack, eliminarPack } from "@/lib/crud-actions";
-import { fmtDiaISO, fmtMoneda, hoyISO, sumarDias } from "@/lib/fechas";
+import { fmtMoneda, fmtVence, hoyISO, sumarDias } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Paquetes de sesiones" };
 
@@ -44,7 +44,7 @@ export default async function PacksPage() {
                   <span className="truncate text-xs text-muted">{x.terapeuta ?? "Sin terapeuta asignado"}</span>
                   <PackProgreso sesiones={x.v.sesiones} consumidas={x.consumidas} agendadas={x.agendadas} />
                   <span className={`text-xs ${vencido ? "font-semibold text-danger" : porVencer ? "font-semibold text-amber-700" : "text-muted"}`}>
-                    {vencido ? "Vencido" : "Vence"} {fmtDiaISO(x.v.venceEn)}
+                    {fmtVence(x.v.venceEn)}
                   </span>
                 </Link>
               );

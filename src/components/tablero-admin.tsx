@@ -12,6 +12,8 @@ export async function TableroAdmin({ sedeId }: { sedeId: number }) {
   const { meses, metodos, servicios } = await getFinanzas(mes, 6, sedeId);
   const a = meses.at(-1)!;
   const titulo = nombreMes(mes).split(" ")[0];
+  // Lo cargado del software anterior trae el total, no el medio de pago ni el servicio.
+  const sinDetalle = a.ingresos ? "Lo registrado hasta ahora viene de las cajas anteriores, que sólo traen el total. Aquí saldrá el detalle de lo que cobres con este software." : "Aún no hay cobros este mes.";
   return (
     <section className="space-y-4" aria-label="Cómo va la consulta">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -42,7 +44,7 @@ export async function TableroAdmin({ sedeId }: { sedeId: number }) {
         </div>
         <div className="card p-5">
           <h3 className="mb-4 font-semibold">Cómo pagaron en {titulo}</h3>
-          {metodos.length ? <Dona etiqueta={`Medios de pago de ${titulo}`} centro="cobrado" datos={Object.keys(METODOS).flatMap((k, i) => metodos.filter((m) => m.metodo === k).map((m) => ({ nombre: METODOS[k], v: m.v, serie: i })))} /> : <Empty>Aún no hay cobros este mes.</Empty>}
+          {metodos.length ? <Dona etiqueta={`Medios de pago de ${titulo}`} centro="cobrado" datos={Object.keys(METODOS).flatMap((k, i) => metodos.filter((m) => m.metodo === k).map((m) => ({ nombre: METODOS[k], v: m.v, serie: i })))} /> : <Empty>{sinDetalle}</Empty>}
         </div>
         <div className="card p-5">
           <h3 className="mb-4 font-semibold">Citas por mes</h3>
@@ -50,7 +52,7 @@ export async function TableroAdmin({ sedeId }: { sedeId: number }) {
         </div>
         <div className="card p-5">
           <h3 className="mb-4 font-semibold">Lo que más generó en {titulo}</h3>
-          {servicios.length ? <Barras datos={servicios.map((s) => ({ nombre: s.nombre, v: s.v, texto: fmtMoneda(s.v), sub: s.n ? `${s.n} ${s.n === 1 ? "atención" : "atenciones"}` : undefined }))} /> : <Empty>Aún no hay cobros este mes.</Empty>}
+          {servicios.length ? <Barras datos={servicios.map((s) => ({ nombre: s.nombre, v: s.v, texto: fmtMoneda(s.v), sub: s.n ? `${s.n} ${s.n === 1 ? "atención" : "atenciones"}` : undefined }))} /> : <Empty>{sinDetalle}</Empty>}
         </div>
       </div>
     </section>

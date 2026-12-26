@@ -1,4 +1,5 @@
 import "server-only";
+import { getMesesAnteriores } from "./anterior";
 import { connection } from "next/server";
 import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -80,7 +81,7 @@ export async function getPanel(sedeId: number, opciones: { profesionalId?: numbe
     hoy,
     turnosHoy,
     totalPacientes,
-    cobradoMes: ingresos.cobrado,
+    cobradoMes: ingresos.cobrado + (conCaja ? ((await getMesesAnteriores(sedeId, hoy.slice(0, 7), hoy.slice(0, 7)))[0]?.ingresos ?? 0) : 0), // incluye lo cargado del software anterior
     pendienteMes: ingresos.pendiente,
     tasaAsistencia: atendidos + ausentes ? Math.round((atendidos / (atendidos + ausentes)) * 100) : 100,
     profesionales: pros,
@@ -321,7 +322,7 @@ export async function getCaja(mes: string /* YYYY-MM */, sedeId: number) {
   const fin = rangoDia(`${sig}-01`).inicio;
   const rango = and(eq(pagos.sedeId, sedeId), gte(pagos.fecha, inicio), lt(pagos.fecha, fin));
 
-  const [movimientos, porMetodo, [{ productos }]] = await Promise.all([
+  const [movimientos, porMetodo, [{ productos }], [antes]] = await Promise.all([
     db
       .select({
         id: pagos.id,
@@ -346,11 +347,13 @@ export async function getCaja(mes: string /* YYYY-MM */, sedeId: number) {
       .select({ productos: sql<number>`coalesce(sum(${schema.ventasProductos.total}), 0)::float` })
       .from(schema.ventasProductos)
       .where(and(eq(schema.ventasProductos.sedeId, sedeId), eq(schema.ventasProductos.anulada, false), gte(schema.ventasProductos.fecha, inicio), lt(schema.ventasProductos.fecha, fin))),
+    getMesesAnteriores(sedeId, mes, mes),
   ]);
 
-  const cobrado = movimientos.filter((p) => p.estado === "pagado" && p.metodo !== "saldo").reduce((a, p) => a + Number(p.monto), 0) + productos;
+  const anterior = antes?.ingresos ?? 0; // lo cargado del software anterior
+  const cobrado = anterior + movimientos.filter((p) => p.estado === "pagado" && p.metodo !== "saldo").reduce((a, p) => a + Number(p.monto), 0) + productos;
   const pendiente = movimientos.filter((p) => p.estado === "pendiente").reduce((a, p) => a + Number(p.monto), 0);
-  return { movimientos, porMetodo, cobrado, pendiente, productos };
+  return { movimientos, porMetodo, cobrado, pendiente, productos, anterior };
 }
 
 /* ───────────── Organización, sedes y especialidades ───────────── */

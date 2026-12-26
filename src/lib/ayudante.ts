@@ -1,5 +1,6 @@
 /** El ayudante del software: ejecuta una orden ya entendida con los permisos y la sede de quien la pide. No cambia nada: lo que modifica datos se devuelve por confirmar. */
 import "server-only";
+import { recaudadoAnterior } from "./anterior";
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { UsuarioSesion } from "./auth";
@@ -338,10 +339,11 @@ async function ingresosDelDia(fecha: string): Promise<Respuesta> {
       (select coalesce(sum(monto), 0)::float from pagos where estado = 'pagado' and metodo <> 'saldo' and fecha >= ${ini} and fecha < ${hasta}) as atenciones,
       (select coalesce(sum(total), 0)::float from ventas_productos where not anulada and fecha >= ${ini} and fecha < ${hasta}) as productos`),
   );
+  const antes = await recaudadoAnterior(fecha, fecha);
   const dia = elDia(fecha);
   return {
-    texto: `${dia.charAt(0).toLocaleUpperCase("es")}${dia.slice(1)} entraron ${fmtMoneda(r.atenciones + r.productos)} en todas las sedes.`,
-    filas: [{ titulo: "Atenciones", valor: fmtMoneda(r.atenciones) }, { titulo: "Productos", valor: fmtMoneda(r.productos) }],
+    texto: `${dia.charAt(0).toLocaleUpperCase("es")}${dia.slice(1)} entraron ${fmtMoneda(r.atenciones + r.productos + antes)} en todas las sedes.`,
+    filas: [{ titulo: "Atenciones", valor: fmtMoneda(r.atenciones) }, { titulo: "Productos", valor: fmtMoneda(r.productos) }, ...(antes ? [{ titulo: "Cajas del software anterior", valor: fmtMoneda(antes) }] : [])],
     opciones: [{ label: "Ver el mes", orden: { herramienta: "ingresos" } }],
   };
 }

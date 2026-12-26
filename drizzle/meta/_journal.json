@@ -302,6 +302,13 @@
       "when": 1798246773348,
       "tag": "0042_avisos_paciente",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798309230787,
+      "tag": "0043_historial_anterior",
+      "breakpoints": true
     }
   ]
 }

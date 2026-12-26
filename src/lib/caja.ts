@@ -3,6 +3,7 @@ import { and, desc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
 import { rangoDia } from "./fechas";
+import { finDeMes } from "./tablero";
 
 const { cajas, egresos, pagos, usuarios, pacientes, ventasProductos } = schema;
 const cerro = alias(usuarios, "cerro");
@@ -70,8 +71,8 @@ export async function resumenCaja(cajaId: number) {
   };
 }
 
-/** Cierres anteriores de la sede, con su diferencia (sobrante + / faltante −). */
-export async function listCierres(sedeId: number) {
+/** Cierres de un mes en la sede, con su diferencia (sobrante + / faltante −). */
+export async function listCierres(sedeId: number, mes: string /* YYYY-MM */) {
   return db
     .select({
       c: cajas,
@@ -83,9 +84,8 @@ export async function listCierres(sedeId: number) {
     .from(cajas)
     .innerJoin(usuarios, eq(cajas.abiertaPor, usuarios.id))
     .leftJoin(cerro, eq(cajas.cerradaPor, cerro.id))
-    .where(and(eq(cajas.sedeId, sedeId), isNotNull(cajas.cerradaEn)))
-    .orderBy(desc(cajas.abiertaEn))
-    .limit(60);
+    .where(and(eq(cajas.sedeId, sedeId), isNotNull(cajas.cerradaEn), gte(cajas.abiertaEn, rangoDia(`${mes}-01`).inicio), lt(cajas.abiertaEn, rangoDia(finDeMes(mes)).fin)))
+    .orderBy(desc(cajas.abiertaEn));
 }
 
 /** Egresos de un mes en la sede. */

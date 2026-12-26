@@ -129,6 +129,30 @@ test.describe("novedades", () => {
       expect((await page.request.post("/api/fotos", { multipart: { pacienteId: String(id), tipo, zona: "Frente", foto, miniatura: foto } })).status()).toBe(200);
     }
 
+    // La galería reúne a todos los pacientes, sin pedir la autorización de difusión: es de uso interno.
+    await page.goto("/galeria");
+    const caso = page.getByRole("button", { name: "Comparar Frente de Violeta Vitrinera" });
+    await expect(caso).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Comparar .* de Paciente de Prueba$/ }).first()).toBeVisible();
+    if (process.env.CAPTURA) await page.screenshot({ path: `${process.env.CAPTURA}/galeria.png` });
+    await page.getByRole("link", { name: /^Frente \(/ }).click();
+    await expect(page.getByRole("button", { name: /Comparar Mejillas/ })).toHaveCount(0);
+    await caso.click();
+    await expect(page.getByRole("dialog").getByRole("slider")).toBeVisible();
+    if (process.env.CAPTURA) await page.screenshot({ path: `${process.env.CAPTURA}/galeria-caso.png` });
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page.goto("/galeria?q=vitrinera%20violeta");
+    await expect(page.getByRole("button", { name: /^Comparar / })).toHaveCount(1);
+    await page.goto("/galeria?q=nadie-con-este-nombre");
+    await expect(page.getByText("Ningún antes y después coincide con la búsqueda.")).toBeVisible();
+    if (process.env.CAPTURA) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/galeria");
+      await expect(caso).toBeVisible();
+      await page.screenshot({ path: `${process.env.CAPTURA}/galeria-movil.png` });
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+
     await page.goto("/vitrina");
     await expect(page.getByText("Vitrinera")).toHaveCount(0); // los nombres sólo al abrir la lista
     await page.getByRole("button", { name: /Agregar de la galería/ }).click();

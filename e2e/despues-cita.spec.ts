@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ingresar } from "./ayudas";
+import { documentoUnico, idProfesional, ingresar, registrarPaciente } from "./ayudas";
 import { hoyISO, horaHHMM } from "../src/lib/fechas";
 
 test.use({ actionTimeout: 10_000 });
@@ -67,18 +67,16 @@ test("servicio con fecha de volver: sale en tareas con un mensaje que no nombra 
 test("el paciente escribe «ya llegué», queda en sala y la pantalla lo llama sin su apellido", async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await (await browser.newContext({ deviceScaleFactor: process.env.CAPTURA ? 2 : 1 })).newPage();
-  await ingresar(page, "admin", "/agenda?vista=lista");
-  const fila = page.locator("form", { has: page.getByRole("button", { name: "Llegó" }) }).first().locator("xpath=ancestor::*[.//a[contains(@href,'/pacientes/')]][1]");
-  const ficha = (await fila.locator("a[href*='/pacientes/']").first().getAttribute("href"))!.match(/\/pacientes\/\d+/)![0];
+  await ingresar(page, "admin");
+  // Su propia cita de hoy: en los datos de ejemplo no siempre queda alguna pendiente.
   const cel = `30${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
-  await page.goto(`${ficha}/editar`);
-  await page.locator('input[name="telefono"]').fill(cel);
-  const wa = page.locator('input[name="telefonoWhatsapp"]');
-  if (await wa.count()) await wa.fill(cel);
-  const nombres = (await page.locator('input[name="nombres"]').inputValue()).split(" ")[0];
-  const apellidos = await page.locator('input[name="apellidos"]').inputValue();
-  await page.getByRole("button", { name: /Guardar/ }).first().click();
-  await expect(page).toHaveURL(new RegExp(`${ficha}$`));
+  const [nombres, apellidos] = ["Marcela", "Llegadera"];
+  const id = await registrarPaciente(page, { nombres, apellidos, documento: documentoUnico(), whatsapp: cel });
+  const ficha = `/pacientes/${id}`;
+  await page.goto(`/agenda/nuevo?profesional=${await idProfesional(page, "Hazem")}&fecha=${hoyISO()}&paciente=${id}&urgencia=1`);
+  await page.locator('input[name="inicio"]:visible').fill(`${hoyISO()}T23:55`);
+  await page.getByRole("button", { name: "Guardar la urgencia" }).click();
+  await expect(page).toHaveURL(/\/agenda\?fecha=/);
 
   // La pantalla se prepara y se deja abierta
   await page.goto("/pantalla");

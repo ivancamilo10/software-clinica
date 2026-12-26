@@ -1,4 +1,4 @@
-import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, CalendarPlus, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, ShoppingBag, Bank, ChartBar, Star, Door, BookOpen, ScanFace, Play, Activity } from "@/components/iconos";
+import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, CalendarPlus, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, ShoppingBag, Bank, ChartBar, Star, Door, BookOpen, ScanFace, ImagePlus, Play, Activity } from "@/components/iconos";
 import type { Permiso } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -19,6 +19,7 @@ export const grupos = [
       { href: "/pacientes", label: "Pacientes", icon: UserFocus, permiso: "pacientes" },
       { href: "/historias", label: "Historias clínicas", icon: ClipboardText, permiso: "historia" },
       { href: "/fotos", label: "Fotos", icon: Camera, permiso: "fotos" },
+      { href: "/galeria", label: "Galería", icon: ImagePlus, permiso: "fotos" },
       { href: "/vitrina", label: "Vitrina de resultados", icon: Sparkles, permiso: "fotos" },
       { href: "/mapa-facial", label: "Mapa facial", icon: ScanFace, permiso: "consultar" },
       { href: "/presupuestos", label: "Presupuestos", icon: FileText, permiso: "presupuestos" },

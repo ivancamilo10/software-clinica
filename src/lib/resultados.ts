@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { filas } from "./facturacion";
 import { fmtFecha, fmtFechaHora, rangoDia } from "./fechas";
@@ -12,37 +12,55 @@ import { paresAntesDespues, tiempoEntre } from "./zonas-foto";
 type Foto = { id: number; pacienteId: number; paciente: string; documento: string; tipo: string; zona: string | null; fecha: Date };
 export type Resultado = { pacienteId: number; paciente: string; documento: string; pares: { zona: string; antes: Foto; despues: Foto; tiempo: string }[] };
 
-/**
- * El antes y después de cada paciente con una foto de «después» tomada en el mes. Quien revocó el permiso de fotos no sale.
- * `profesionalId`: sólo los pacientes que ha atendido.
- */
-export async function getResultados(mes: string, profesionalId: number | null) {
+/** Fotos por paciente, de la más nueva a la más vieja. Sin las de archivados ni las de quien revocó el permiso de fotos. */
+async function fotosPorPaciente(filtro: SQL, profesionalId: number | null) {
   await connection();
-  const desde = rangoDia(`${mes}-01`).inicio;
-  const hasta = rangoDia(finDeMes(mes)).fin;
   const fotos = filas<Omit<Foto, "fecha"> & { fecha: string }>(
     await db.execute(sql`
       select f.id, f.tipo, f.zona, f.fecha, p.id as "pacienteId", p.nombres || ' ' || p.apellidos as paciente, p.documento
       from fotos_paciente f join pacientes p on p.id = f.paciente_id
       join lateral (select c.id, c.decision from consentimientos_firmados c where c.paciente_id = p.id and c.tipo = 'imagenes' order by c.fecha desc, c.id desc limit 1) aut
         on aut.decision = 'acepta' and not exists (select 1 from consentimiento_revocatorias v where v.consentimiento_id = aut.id)
-      where f.fecha < ${hasta.toISOString()} and p.archivado_en is null
-        and exists (select 1 from fotos_paciente n where n.paciente_id = p.id and n.tipo = 'despues' and n.fecha >= ${desde.toISOString()} and n.fecha < ${hasta.toISOString()})
+      where f.tipo in ('antes', 'despues') and p.archivado_en is null and ${filtro}
         ${profesionalId ? sql`and exists (select 1 from turnos t where t.paciente_id = p.id and t.profesional_id = ${profesionalId})` : sql``}
       order by p.nombres, p.apellidos, p.id, f.fecha desc, f.id desc`),
   ).map((f): Foto => ({ ...f, fecha: new Date(f.fecha) }));
 
   const porPaciente = new Map<number, Foto[]>();
   for (const f of fotos) porPaciente.set(f.pacienteId, [...(porPaciente.get(f.pacienteId) ?? []), f]);
+  return [...porPaciente.values()];
+}
+
+const par = (x: { zona: string; antes: Foto | null; despues: Foto | null }) => (x.antes && x.despues && x.antes.fecha <= x.despues.fecha ? [{ zona: x.zona, antes: x.antes, despues: x.despues, tiempo: tiempoEntre(x.antes.fecha, x.despues.fecha) }] : []);
+
+/**
+ * El antes y después de cada paciente con una foto de «después» tomada en el mes.
+ * `profesionalId`: sólo los pacientes que ha atendido.
+ */
+export async function getResultados(mes: string, profesionalId: number | null) {
+  const desde = rangoDia(`${mes}-01`).inicio;
+  const hasta = rangoDia(finDeMes(mes)).fin;
+  const pacientes = await fotosPorPaciente(
+    sql`f.fecha < ${hasta.toISOString()} and exists (select 1 from fotos_paciente n where n.paciente_id = p.id and n.tipo = 'despues' and n.fecha >= ${desde.toISOString()} and n.fecha < ${hasta.toISOString()})`,
+    profesionalId,
+  );
   const lista: Resultado[] = [];
   let sinAntes = 0;
-  for (const suyas of porPaciente.values()) {
+  for (const suyas of pacientes) {
     const delMes = paresAntesDespues(suyas).filter((x) => x.despues && x.despues.fecha >= desde);
-    const pares = delMes.flatMap((x) => (x.antes && x.antes.fecha <= x.despues!.fecha ? [{ zona: x.zona, antes: x.antes, despues: x.despues!, tiempo: tiempoEntre(x.antes.fecha, x.despues!.fecha) }] : []));
+    const pares = delMes.flatMap(par);
     sinAntes += delMes.length - pares.length;
     if (pares.length) lista.push({ pacienteId: suyas[0].pacienteId, paciente: suyas[0].paciente, documento: suyas[0].documento, pares });
   }
   return { lista, comparaciones: lista.reduce((n, x) => n + x.pares.length, 0), sinAntes };
+}
+
+/** El antes y después de todos los pacientes, primero el control más reciente. */
+export async function getGaleria(profesionalId: number | null) {
+  const pacientes = await fotosPorPaciente(sql`exists (select 1 from fotos_paciente n where n.paciente_id = p.id and n.tipo = 'despues')`, profesionalId);
+  return pacientes
+    .flatMap((suyas) => paresAntesDespues(suyas).flatMap(par))
+    .sort((a, b) => b.despues.fecha.getTime() - a.despues.fecha.getTime() || b.despues.id - a.despues.id);
 }
 
 /** Pacientes por archivo: cada par pesa cerca de medio mega. */

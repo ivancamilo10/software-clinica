@@ -35,6 +35,13 @@ export const ESQUEMAS = {
     correos: z.array(z.email()).max(5).default([]),
     dia: z.number().int().min(1).max(28).default(1),
   }),
+  automatizaciones: z.object({
+    inasistencias: z.boolean().default(false),
+    paquetes: z.boolean().default(false),
+    presupuestos: z.boolean().default(false),
+    saldos: z.boolean().default(false),
+    cumpleanos: z.boolean().default(false),
+  }),
   opinion: z.object({
     activo: z.boolean().default(false),
     horas: z.number().int().min(1).max(48).default(3), // después de terminar la cita

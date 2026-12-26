@@ -7,7 +7,8 @@ import { encolar } from "./cola";
 import { leerConfig } from "./configuracion";
 import { mensajeOpinion, mensajeVolver } from "./despues-cita-reglas";
 import { filas } from "./facturacion";
-import { horaHHMM, hoyISO, sumarDias } from "./fechas";
+import { horaDeEscribir } from "./automatizaciones-reglas";
+import { hoyISO, sumarDias } from "./fechas";
 import { modo } from "./modos";
 import { whatsappListo } from "./puente";
 import { urlBase } from "./recordatorios";
@@ -16,7 +17,7 @@ import { normalizarCelular } from "./telefono";
 const { avisosCita, encuestas } = schema;
 
 /** Pidió que no le escriban (se marca en «Por recuperar»). */
-const quiereMensajes = sql`not coalesce((select c.tipo = 'no_escribir' from contactos_recuperacion c where c.paciente_id = p.id and c.tipo <> 'escrito' order by c.fecha desc, c.id desc limit 1), false)`;
+export const quiereMensajes = sql`not coalesce((select c.tipo = 'no_escribir' from contactos_recuperacion c where c.paciente_id = p.id and c.tipo <> 'escrito' order by c.fecha desc, c.id desc limit 1), false)`;
 
 export type PorVolver = { turnoId: number; pacienteId: number; paciente: string; telefono: string | null; canal: string | null; autoriza: boolean; servicio: string; fecha: string; avisado: boolean };
 
@@ -44,11 +45,7 @@ export async function getPorVolver(antes = 60, despues = 14): Promise<PorVolver[
   );
 }
 
-const enHorario = () => {
-  const h = Number(horaHHMM(new Date()).slice(0, 2));
-  return h >= 8 && h < 18;
-};
-const puedeSalir = async () => enHorario() && modo("whatsapp") !== "sin_configurar" && (await whatsappListo());
+const puedeSalir = async () => horaDeEscribir() && modo("whatsapp") !== "sin_configurar" && (await whatsappListo());
 
 /** Una semana antes de la fecha, y hasta una semana después, a quien aceptó mensajes por WhatsApp. */
 export async function invitarAVolver(limite = 20) {

@@ -28,6 +28,7 @@ const FORMULARIOS = {
   presupuesto: z.object({ topeIaUsd: n, topeTotalUsd: n, avisoPct: n, trm: n }),
   calidad: z.object({ primeraRespuestaMin: n, desatencionMin: n, resumenDiario: si, resumenSemanal: si }),
   informeMensual: z.object({ activo: si, correos: z.string().default(""), dia: n }).transform((d) => ({ ...d, correos: [...new Set(d.correos.split(/[\s,;]+/).filter(Boolean).map((x) => x.toLowerCase()))] })),
+  automatizaciones: z.object({ inasistencias: si, paquetes: si, presupuestos: si, saldos: si, cumpleanos: si }),
   opinion: z.object({
     activo: si,
     horas: n,

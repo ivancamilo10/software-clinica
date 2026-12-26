@@ -55,7 +55,7 @@ export default async function PanelPage() {
         </div>
       </div>
 
-      <section className="card grid items-center gap-8 p-6 lg:grid-cols-[440px_minmax(0,1fr)]">
+      <section className="card grid items-center gap-x-10 gap-y-8 p-5 sm:p-8 lg:grid-cols-[420px_minmax(0,1fr)]">
         <RelojDia citas={d.turnosHoy} ahora={new Date()}>
           {siguiente ? (
             <>
@@ -78,7 +78,8 @@ export default async function PanelPage() {
             <p className="text-sm text-muted">{d.turnosHoy.length ? "No queda nadie por atender hoy." : "Hoy no hay citas."}</p>
           )}
         </RelojDia>
-        <dl className="grid grid-cols-2 gap-x-5 gap-y-6 content-center sm:gap-x-8">
+        <div className="space-y-8">
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-7 sm:gap-x-8 2xl:grid-cols-3">
           <Dato href="/agenda" k={soloMios ? "Mis citas de hoy" : "Citas de hoy"} v={d.turnosHoy.length} sub={`${atendidos} atendida${atendidos === 1 ? "" : "s"}, ${pendientes} por atender`} />
           <Dato k="En sala de espera" v={enSala.length} sub={enSala.length ? enSala.map((t) => t.paciente.split(" ")[0]).join(", ") : "nadie esperando"} />
           {verCaja ? (
@@ -90,34 +91,34 @@ export default async function PanelPage() {
           {esperan > 0 && <Dato href="/chat?estado=espera" k="Esperan en WhatsApp" v={esperan} sub="piden hablar con una persona" />}
           {alertas > 0 && <Dato href="/supervision" k="Alertas de calidad" v={alertas} sub="sin atender" />}
         </dl>
-      </section>
-
-      {manana && (
-        <section className="card grid gap-x-10 gap-y-5 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" aria-labelledby="manana">
-          <div className="space-y-4">
-            <h2 id="manana" className="section-title">
-              Lo de hoy en un minuto
-            </h2>
-            <p className="max-w-md text-xl leading-snug">{fraseDelDia(manana.dia)}</p>
-            <Escuchar texto={enVoz(manana.dia, manana.pendientes)} />
+        {manana && (
+          <div className="border-t border-line pt-7" aria-labelledby="manana" role="region">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="manana" className="section-title">
+                Lo de hoy en un minuto
+              </h2>
+              <Escuchar texto={enVoz(manana.dia, manana.pendientes)} />
+            </div>
+            <p className="mt-2 max-w-[42ch] text-xl leading-snug">{fraseDelDia(manana.dia)}</p>
+            {manana.pendientes.length ? (
+              <ul className="mt-3 divide-y divide-line">
+                {manana.pendientes.map((p) => (
+                  <li key={p.clave}>
+                    <Link href={p.href} className="group flex min-h-12 items-center gap-3 py-2.5">
+                      <span className={`size-2.5 shrink-0 rounded-full ${p.urgente ? "bg-danger" : "bg-brand"}`} aria-hidden />
+                      <span className={`flex-1 group-hover:text-brand ${p.urgente ? "font-semibold" : ""}`}>{frasePendiente(p)}</span>
+                      <span className="text-sm font-semibold text-brand">Ver</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-muted">Nada pendiente: consentimientos, resultados y pacientes al día.</p>
+            )}
           </div>
-          {manana.pendientes.length ? (
-            <ul className="divide-y divide-line self-center">
-              {manana.pendientes.map((p) => (
-                <li key={p.clave}>
-                  <Link href={p.href} className="group flex min-h-12 items-center gap-3 py-2.5">
-                    <span className={`size-2.5 shrink-0 rounded-full ${p.urgente ? "bg-danger" : "bg-brand"}`} aria-hidden />
-                    <span className={`flex-1 group-hover:text-brand ${p.urgente ? "font-semibold" : ""}`}>{frasePendiente(p)}</span>
-                    <span className="text-sm font-semibold text-brand">Ver</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="self-center text-muted">Nada pendiente: consentimientos, resultados y pacientes al día.</p>
-          )}
-        </section>
-      )}
+        )}
+        </div>
+      </section>
 
       {verCaja && (
         <Suspense fallback={<div className="esqueleto h-96" />}>
@@ -198,7 +199,7 @@ function Dato({ k, v, sub, href }: { k: string; v: React.ReactNode; sub: string;
     <div>
       <dt className="label">{href ? <Link href={href} className="hover:text-brand hover:underline">{k}</Link> : k}</dt>
       <dd>
-        <span className="con-remate block text-2xl font-semibold leading-tight sm:text-[32px] tabular-nums">{v}</span>
+        <span className="con-remate block text-2xl font-semibold leading-tight sm:text-[36px] tabular-nums">{v}</span>
         <span className="text-sm text-muted">{sub}</span>
       </dd>
     </div>

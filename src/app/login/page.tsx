@@ -8,6 +8,7 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field } from "@/components/ui";
 import { UserRound } from "@/components/iconos";
 import fondo from "./fondo.jpg";
+import laos from "./laos.webp";
 import { CampoClave } from "@/components/campo-clave";
 
 export const metadata: Metadata = { title: "Ingresar" };
@@ -57,6 +58,13 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </Suspense>
           <p className="mt-7 text-center text-sm text-muted">¿Olvidaste tu contraseña? Pídele una nueva a la administración.</p>
           <p className="mt-8 border-t border-line pt-5 text-center text-[13px] text-muted">Sólo personal autorizado. Cada ingreso queda registrado.</p>
+          <p className="mt-6 flex items-center justify-center gap-3 text-left text-[13px] leading-tight text-muted">
+            <Image src={laos} alt="" width={48} height={48} className="rounded-xl" />
+            <span>
+              Software realizado por
+              <b className="block text-[15px] font-semibold text-ink">LAOS Consultores S.A.S.</b>
+            </span>
+          </p>
         </div>
       </section>
     </div>

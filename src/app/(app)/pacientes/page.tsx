@@ -76,7 +76,7 @@ export default async function PacientesPage({ searchParams }: PageProps<"/pacien
             <span className="text-sm tabular-nums">
               <span className="text-muted">{p.tipoDocumento}</span> {p.documento}
             </span>
-            <span className="text-sm">{edad(p.fechaNacimiento) ?? "—"} años</span>
+            <span className="text-sm">{edad(p.fechaNacimiento) == null ? "Sin fecha" : `${edad(p.fechaNacimiento)} años`}</span>
             <span className="text-sm">{p.cobertura ?? "Particular"}</span>
             <span className="text-sm text-muted">{p.ultimaVisita ? fmtFecha(new Date(p.ultimaVisita)) : "Sin visitas"}</span>
             <span className="flex items-center gap-2 max-xl:w-full xl:w-[190px] xl:justify-end">

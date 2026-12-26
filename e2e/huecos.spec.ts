@@ -37,9 +37,14 @@ test("una cita cancelada se ofrece a quien quería venir antes, y al darle la ho
   await expect(page.getByRole("heading", { name: "Reprogramar cita" })).toBeVisible();
   await expect(page.locator(`input[value="${valor}"]`)).toBeChecked();
   // Una hora liberada fuera de los turnos regulares también se puede dar
-  const raro = page.url().replace(/hora=[^&]+/, `hora=${valor.slice(11, 13)}:07`);
-  await page.goto(raro);
-  await expect(page.locator(`input[value="${valor.slice(0, 14)}07"]`)).toBeChecked();
+  // (entre dos turnos libres seguidos: si el primero ya está ocupado, con razón no se marca)
+  const libres = await page.locator('label[title="Libre"] input[name="inicio"]').evaluateAll((l) => l.map((i) => (i as HTMLInputElement).value));
+  const min = (v: string) => Number(v.slice(11, 13)) * 60 + Number(v.slice(14, 16));
+  const paso = Math.min(...libres.slice(1).map((v, i) => min(v) - min(libres[i])));
+  const base = libres.find((v, i) => libres[i + 1] && min(libres[i + 1]) - min(v) === paso)!;
+  const suelta = `${base.slice(11, 14)}${String(Number(base.slice(14, 16)) + 7).padStart(2, "0")}`;
+  await page.goto(page.url().replace(/hora=[^&]+/, `hora=${suelta}`));
+  await expect(page.locator(`input[value="${base.slice(0, 11)}${suelta}"]`)).toBeChecked();
   await page.goBack();
   await expect(page.locator(`input[value="${valor}"]`)).toBeChecked();
   await page.getByRole("button", { name: "Mover la cita" }).click();

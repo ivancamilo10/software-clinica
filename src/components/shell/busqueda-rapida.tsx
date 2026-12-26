@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { LoaderCircle, Search } from "@/components/iconos";
 import { buscarPacientes, type PacienteEncontrado } from "@/lib/buscar-actions";
 
+type Opcion = { clave: string; href: string; nombre: string; detalle: string };
+const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
 /**
- * Búsqueda de pacientes siempre a mano (barra superior): resultados mientras escribes,
+ * Búsqueda de pacientes y pantallas siempre a mano (barra superior): resultados mientras escribes,
  * ↑ ↓ para moverse, Enter abre la ficha. Sin resultado elegido, Enter lleva a la lista completa.
  */
-export function BusquedaRapida() {
+export function BusquedaRapida({ pantallas = [] }: { pantallas?: { href: string; label: string }[] }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
   const [encontrados, setEncontrados] = useState<PacienteEncontrado[]>([]);
@@ -43,10 +46,10 @@ export function BusquedaRapida() {
       if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false);
     };
     document.addEventListener("mousedown", fuera);
-    // "/" en cualquier parte enfoca la búsqueda.
+    // Ctrl + K (o "/") en cualquier parte enfoca la búsqueda.
     const atajo = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.isContentEditable) {
+      if ((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.isContentEditable)) {
         e.preventDefault();
         entrada.current?.focus();
       }
@@ -58,11 +61,14 @@ export function BusquedaRapida() {
     };
   }, []);
 
-  const resultados = q.length >= 2 ? encontrados : [];
-  const abrir = (p: PacienteEncontrado) => {
+  // Las pantallas salen al instante; los pacientes, cuando responde el servidor.
+  const limpio = sinTildes(q);
+  const lugares = q.length >= 2 ? pantallas.filter((p) => sinTildes(p.label).split(" ").some((w) => w.startsWith(limpio)) || sinTildes(p.label).startsWith(limpio)).slice(0, 4) : [];
+  const resultados: Opcion[] = q.length >= 2 ? [...encontrados.map((p) => ({ clave: `p${p.id}`, href: `/pacientes/${p.id}`, nombre: p.nombre, detalle: `${p.tipoDocumento} ${p.documento}` })), ...lugares.map((l) => ({ clave: l.href, href: l.href, nombre: l.label, detalle: "Pantalla" }))] : [];
+  const abrir = (p: Opcion) => {
     setAbierto(false);
     setTexto("");
-    router.push(`/pacientes/${p.id}`);
+    router.push(p.href);
   };
 
   return (
@@ -75,7 +81,7 @@ export function BusquedaRapida() {
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           onFocus={() => resultados.length && setAbierto(true)}
-          placeholder="Buscar paciente por nombre o cédula…"
+          placeholder="Buscar paciente, cédula o pantalla…"
           autoComplete="off"
           role="combobox"
           aria-expanded={abierto}
@@ -102,14 +108,14 @@ export function BusquedaRapida() {
             }
           }}
         />
-        {buscando ? <LoaderCircle size={15} className="shrink-0 animate-spin text-faint" /> : <kbd className="hidden shrink-0 rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold text-faint lg:block">/</kbd>}
+        {buscando ? <LoaderCircle size={15} className="shrink-0 animate-spin text-faint" /> : <kbd className="hidden font-sans shrink-0 rounded bg-well px-1.5 py-0.5 text-[10px] font-semibold text-faint lg:block">Ctrl K</kbd>}
       </label>
 
       {abierto && q.length >= 2 && (
         <ul id={idLista} role="listbox" className="flotante absolute left-0 right-0 top-full z-40 mt-1.5 max-h-80 overflow-y-auto p-1.5">
           {resultados.map((p, i) => (
             <li
-              key={p.id}
+              key={p.clave}
               role="option"
               aria-selected={i === activo}
               onMouseEnter={() => setActivo(i)}
@@ -121,11 +127,11 @@ export function BusquedaRapida() {
             >
               <span className="truncate font-semibold">{p.nombre}</span>
               <span className="shrink-0 text-xs tabular-nums text-muted">
-                {p.tipoDocumento} {p.documento}
+                {p.detalle}
               </span>
             </li>
           ))}
-          {!buscando && resultados.length === 0 && <li className="px-3 py-2 text-sm text-muted">Ningún paciente coincide.</li>}
+          {!buscando && resultados.length === 0 && <li className="px-3 py-2 text-sm text-muted">Ningún paciente ni pantalla coincide.</li>}
         </ul>
       )}
     </div>

@@ -39,6 +39,7 @@
 
   --ring-line: 0 0 0 1px var(--color-line);
   --shadow-soft: 0 0 0 1px var(--color-line);
+  --shadow-card: 0 0 0 1px rgb(15 23 42 / 0.06), 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 28px -18px rgb(15 23 42 / 0.18);
   --shadow-hover: 0 0 0 1px #94a3b8;
   --shadow-float: 0 0 0 1px var(--color-line), 0 18px 40px -16px rgb(15 23 42 / 0.28);
   --shadow-brand: 0 0 0 0 transparent;
@@ -138,12 +139,12 @@ h2,
 
 @layer components {
   .card {
-    @apply rounded-[10px] bg-card;
-    box-shadow: var(--shadow-soft);
+    @apply rounded-2xl bg-card;
+    box-shadow: var(--shadow-card);
   }
   a.card:hover,
   .card-hover:hover {
-    box-shadow: 0 0 0 1px var(--color-brand);
+    box-shadow: 0 0 0 1px var(--color-brand), 0 14px 30px -18px rgb(15 98 254 / 0.45);
   }
 
   .well {
@@ -273,6 +274,27 @@ h2,
   }
   .fila:hover {
     @apply bg-well;
+  }
+  /* En las listas manda el dato: la acción se marca al acercarse. */
+  .fila .btn-accion:not(:hover) {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .interruptor {
+    @apply relative h-7 w-11 shrink-0 cursor-pointer appearance-none rounded-full transition-colors;
+    background: #94a3b8;
+  }
+  .interruptor::before {
+    content: "";
+    @apply absolute left-1 top-1 size-5 rounded-full bg-white shadow-sm;
+    transition: transform 0.2s var(--ease-suave);
+  }
+  .interruptor:checked {
+    background: var(--color-acento);
+  }
+  .interruptor:checked::before {
+    transform: translateX(16px);
   }
 
   /* Esqueleto de carga con brillo */

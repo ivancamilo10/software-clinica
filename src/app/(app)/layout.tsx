@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { EsqueletoMenu } from "@/components/esqueletos";
 import { Sidebar } from "@/components/shell/sidebar";
+import { PANTALLAS } from "@/components/shell/menu";
 import { UserMenu } from "@/components/shell/user-menu";
 import { getUsuarioActual } from "@/lib/auth";
 import { getSedeActual, getSedesPermitidas } from "@/lib/sede";
@@ -22,6 +23,11 @@ async function NavSesion({ variant }: { variant: "rail" | "bar" }) {
   const ocultos = Object.entries(MODULO_DE).filter(([, m]) => !moduloActivo(m)).map(([p]) => p);
   const esperan = puede(u.rol, "chat") && moduloActivo("whatsapp") ? (await contarChats()).espera : 0;
   return <Sidebar rol={u.rol} variant={variant} ocultos={ocultos} esperan={esperan} />;
+}
+
+async function Buscador() {
+  const u = await getUsuarioActual();
+  return <BusquedaRapida pantallas={PANTALLAS.filter((p) => puede(u.rol, p.permiso) && (!MODULO_DE[p.permiso] || moduloActivo(MODULO_DE[p.permiso]!))).map(({ href, label }) => ({ href, label }))} />;
 }
 
 async function UsuarioSesion() {
@@ -65,11 +71,13 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-card px-4 sm:gap-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8 lg:px-10 print:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line px-4 before:absolute before:inset-0 before:-z-10 before:bg-card/85 before:backdrop-blur-md sm:gap-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8 lg:px-10 print:hidden">
           <Link href="/" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-[var(--shadow-soft)] sm:hidden" aria-label="Inicio">
             <Image src="/monograma.png" alt="" width={160} height={137} className="h-auto w-full" />
           </Link>
-          <BusquedaRapida />
+          <Suspense fallback={<BusquedaRapida />}>
+            <Buscador />
+          </Suspense>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Suspense fallback={<span className="esqueleto hidden h-11 w-40 sm:block" />}>
               <SedeSesion />

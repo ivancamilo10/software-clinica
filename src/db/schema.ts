@@ -1875,3 +1875,19 @@ export const avisosCita = pgTable(
   },
   (t) => [uniqueIndex("avisos_cita_turno_tipo").on(t.turnoId, t.tipo), index("avisos_cita_paciente").on(t.pacienteId, t.tipo, t.enviadoEn)],
 );
+
+/** Mensajes automáticos al paciente que no nacen de una atención (cumpleaños, presupuesto, paquete…). `referencia` evita repetirlos. */
+export const avisosPaciente = pgTable(
+  "avisos_paciente",
+  {
+    id: serial("id").primaryKey(),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    tipo: varchar("tipo", { length: 16 }).notNull(), // inasistencias | paquetes | presupuestos | saldos | cumpleanos
+    referencia: varchar("referencia", { length: 40 }).notNull(),
+    simulado: boolean("simulado").notNull().default(false), // se procesó en modo de prueba
+    enviadoEn: timestamp("enviado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("avisos_paciente_unico").on(t.tipo, t.referencia), index("avisos_paciente_idx").on(t.pacienteId, t.enviadoEn)],
+);

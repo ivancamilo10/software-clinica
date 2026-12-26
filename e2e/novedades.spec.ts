@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { firmar, ingresar } from "./ayudas";
+import sharp from "sharp";
+import { documentoUnico, firmar, ingresar, registrarPaciente } from "./ayudas";
 
 const ficha = async (page: Page) => {
   await page.goto("/pacientes?q=000000");
@@ -82,7 +83,7 @@ test.describe("novedades", () => {
     await page.goto("/historias?q=000000"); // se encuentra por documento
     await expect(page.getByRole("link", { name: /Paciente de Prueba/ })).toHaveCount(3);
     const id = await ficha(page);
-    await expect(page.getByText("Historia de prueba, sin validez clínica.")).toBeVisible();
+    await expect(page.getByText("Paciente inventado, para practicar.")).toBeVisible();
     await page.getByRole("link", { name: "Editar consulta" }).first().click();
     const motivo = page.locator('input[name="motivo"]');
     await expect(motivo).toHaveValue("Control de manchas después del láser");
@@ -109,6 +110,42 @@ test.describe("novedades", () => {
     // En una historia real no hay cómo editar ni borrar lo firmado
     await page.goto("/pacientes/1");
     await expect(page.getByRole("link", { name: "Editar consulta" })).toHaveCount(0);
+  });
+
+  test("vitrina: ofrece el antes y después de la galería, pide la autorización y reemplaza la ilustración", async ({ page }) => {
+    await ingresar(page, "recepcion");
+    const id = await registrarPaciente(page, { nombres: "Violeta", apellidos: "Vitrinera", documento: documentoUnico() });
+    const autorizar = async (tipo: string) => {
+      await page.getByLabel(/Se leyó el texto completo/).check();
+      await firmar(page);
+      await page.getByRole("button", { name: "Firmar y guardar" }).click();
+      await expect(page.getByRole("link", { name: tipo })).toBeVisible();
+    };
+    await page.goto(`/pacientes/${id}/consentimiento?tipo=imagenes`);
+    await autorizar("Tomar las fotos");
+    for (const [tipo, fondo] of [["antes", "#b98"], ["despues", "#eca"]]) {
+      const buffer = await sharp({ create: { width: 600, height: 800, channels: 3, background: fondo } }).jpeg().toBuffer();
+      const foto = { name: "f.jpg", mimeType: "image/jpeg", buffer };
+      expect((await page.request.post("/api/fotos", { multipart: { pacienteId: String(id), tipo, zona: "Frente", foto, miniatura: foto } })).status()).toBe(200);
+    }
+
+    await page.goto("/vitrina");
+    await expect(page.getByText("Vitrinera")).toHaveCount(0); // los nombres sólo al abrir la lista
+    await page.getByRole("button", { name: /Agregar de la galería/ }).click();
+    const fila = page.getByRole("listitem").filter({ hasText: "Violeta Vitrinera" });
+    await expect(fila.getByRole("button", { name: "Agregar" })).toHaveCount(0);
+    await fila.getByRole("link", { name: "Pedir la autorización" }).click();
+    await autorizar("Ir a sus fotos");
+
+    await page.goto("/vitrina");
+    await page.getByRole("button", { name: /Agregar de la galería/ }).click();
+    await fila.getByLabel(/^Título/).fill("Rejuvenecimiento de frente");
+    await fila.getByRole("button", { name: "Agregar" }).click();
+    await expect(page.getByRole("heading", { name: "Rejuvenecimiento de frente" })).toBeVisible();
+    await expect(page.getByText(/ilustración/)).toHaveCount(0);
+    if (process.env.CAPTURA) await page.screenshot({ path: `${process.env.CAPTURA}/vitrina.png` });
+    await page.getByRole("button", { name: "Quitar" }).click();
+    await expect(page.getByRole("heading", { name: "Rejuvenecimiento de frente" })).toHaveCount(0);
   });
 
   test("importar: reconoce columnas, corrige aquí mismo y no duplica al repetir", async ({ page }) => {

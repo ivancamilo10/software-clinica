@@ -3,17 +3,20 @@ import Link from "next/link";
 import { Vitrina } from "@/components/vitrina";
 import { PageHeader } from "@/components/ui";
 import { requerir } from "@/lib/auth";
-import { getVitrina } from "@/lib/vitrina";
+import { DeLaGaleria } from "@/components/de-la-galeria";
+import { candidatosVitrina, getVitrina } from "@/lib/vitrina";
 import { tiempoEntre } from "@/lib/zonas-foto";
 
 export const metadata: Metadata = { title: "Vitrina de resultados" };
 
 export default async function VitrinaPage() {
   await requerir("fotos");
-  const casos = await getVitrina();
+  const [casos, candidatos] = await Promise.all([getVitrina(), candidatosVitrina()]);
   return (
     <div>
-      <PageHeader title="Vitrina de resultados" subtitle="Resultados reales para mostrar en consulta, sin nombres. Sólo salen los pacientes que lo autorizaron por escrito." />
+      <PageHeader title="Vitrina de resultados" subtitle="Antes y después de la galería de tus pacientes, sin nombres. Sólo salen los que lo autorizaron por escrito." />
+      {casos[0]?.ejemplo && <p className="mb-5 max-w-[70ch] text-sm text-muted">Este caso es una ilustración de ejemplo. Desaparece solo cuando agregues el primero de un paciente.</p>}
+      <DeLaGaleria candidatos={candidatos.map((c) => ({ ...c, tiempo: tiempoEntre(c.antes.fecha, c.despues.fecha) }))} />
       {casos.length ? (
         <Vitrina casos={casos.map((c) => ({ ...c, tiempo: tiempoEntre(c.antesFecha, c.despuesFecha) }))} />
       ) : (

@@ -47,7 +47,7 @@ export async function AlertasPaciente({ id }: { id: number }) {
     <ul className="space-y-2" aria-label="Alertas del paciente">
       {prueba && (
         <li className="rounded-xl bg-oro-50 px-4 py-3 text-sm">
-          <b>Historia de prueba, sin validez clínica.</b> Puedes editarla y borrarla. En las historias reales, lo firmado no se cambia: la ley lo exige.
+          <b>Paciente inventado, para practicar.</b> Puedes editar y borrar esta historia. En las historias reales, lo firmado no se cambia: la ley lo exige.
         </li>
       )}
       {alertas.map(({ n }) => (

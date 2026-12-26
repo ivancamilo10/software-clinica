@@ -35,7 +35,7 @@ function Bloque({ titulo, hint, vacio, children, n }: { titulo: string; hint: st
   );
 }
 
-function Fila({ id, titulo, detalle, href, wa }: { id: string; titulo: string; detalle: string; href: string; wa: string | null }) {
+function Fila({ id, titulo, detalle, href, wa, falta = "Sin celular" }: { id: string; titulo: string; detalle: string; href: string; wa: string | null; falta?: string }) {
   return (
     <div key={id} className="fila md:grid-cols-[1.4fr_1.6fr_auto_auto]">
       <Link href={href} className="truncate text-sm font-semibold hover:underline">
@@ -47,7 +47,7 @@ function Fila({ id, titulo, detalle, href, wa }: { id: string; titulo: string; d
           WhatsApp
         </a>
       ) : (
-        <span className="text-xs text-faint">Sin celular</span>
+        <span className="text-xs text-faint">{falta}</span>
       )}
       <Link href={href} className="btn-accion">
         Abrir
@@ -80,7 +80,7 @@ export default async function TareasPage() {
 
         <Bloque titulo="Les toca volver" hint="Según los días de cada servicio. Aún no tienen cita." vacio="Nadie por ahora." n={volver.length}>
           {volver.map((c) => (
-            <Fila key={c.turnoId} id={String(c.turnoId)} titulo={c.paciente} detalle={`${c.servicio}, hacia el ${fmtDiaISO(c.fecha)}${c.avisado ? ", ya se le escribió" : ""}`} href={`/pacientes/${c.pacienteId}`} wa={c.autoriza ? waLink(c.telefono, mensajeVolver(c.paciente, c.fecha)) : null} />
+            <Fila key={c.turnoId} id={String(c.turnoId)} titulo={c.paciente} detalle={`${c.servicio}, hacia el ${fmtDiaISO(c.fecha)}${c.avisado ? ", ya se le escribió" : ""}`} href={`/pacientes/${c.pacienteId}`} wa={c.autoriza ? waLink(c.telefono, mensajeVolver(c.paciente, c.fecha)) : null} falta={c.autoriza ? undefined : "No ha autorizado mensajes"} />
           ))}
         </Bloque>
 

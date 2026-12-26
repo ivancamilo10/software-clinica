@@ -20,6 +20,18 @@ test("servicio con fecha de volver: sale en tareas con un mensaje que no nombra 
   await page.goto("/tareas");
   const bloque = page.locator("section").filter({ has: page.getByRole("heading", { name: /^Les toca volver \([1-9]/ }) });
   await expect(bloque).toBeVisible();
+  if (!(await bloque.getByRole("link", { name: "WhatsApp" }).count())) {
+    // Los datos de ejemplo son al azar: a veces ninguno ha autorizado mensajes, y entonces no se ofrece escribirle.
+    await expect(bloque.getByText("No ha autorizado mensajes").first()).toBeVisible();
+    const ficha = await bloque.getByRole("link", { name: "Abrir" }).first().getAttribute("href");
+    await page.goto(`${ficha}/editar`);
+    await page.locator('input[name="telefono"]').fill("300 000 0099");
+    await page.getByLabel("Recordatorios de citas").selectOption("whatsapp");
+    await page.getByLabel(/autoriza recibir mensajes/).check();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await page.waitForURL((u) => !u.pathname.endsWith("/editar"));
+    await page.goto("/tareas");
+  }
   const href = decodeURIComponent((await bloque.getByRole("link", { name: "WhatsApp" }).first().getAttribute("href"))!);
   expect(href).toMatch(/Se acerca la fecha de tu control/);
   expect(href).not.toMatch(/láser|toxina|peeling|medicina general/i);
@@ -125,12 +137,15 @@ test("resultados del mes y pasaporte estético: PDF para quien atiende; la aseso
   const page = await (await browser.newContext({ deviceScaleFactor: process.env.CAPTURA ? 2 : 1 })).newPage();
   await ingresar(page, "admin", "/resultados");
   let mes = hoyISO().slice(0, 7);
-  for (let i = 0; i < 8 && !(await page.getByRole("link", { name: "Descargar PDF" }).isVisible()); i++) {
+  // El mes ya cargó cuando dice que no hay nadie o deja descargar: antes de eso no se sabe si hay que seguir buscando.
+  const pdf = page.getByRole("link", { name: "Descargar PDF" }).filter({ visible: true }).first();
+  const cargado = () => expect(pdf.or(page.getByText(/Nadie tiene todavía foto/).filter({ visible: true }).first()).first()).toBeVisible();
+  await cargado();
+  for (let i = 0; i < 8 && !(await pdf.isVisible()); i++) {
     await page.getByRole("link", { name: "Mes anterior" }).click();
     await page.waitForURL((u) => (u.searchParams.get("mes") ?? mes) !== mes);
     mes = new URL(page.url()).searchParams.get("mes")!;
-    await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
-    await page.waitForTimeout(400);
+    await cargado();
   }
   await expect(page.getByRole("link", { name: "Descargar PDF" })).toBeVisible();
   await captura(page, "resultados");

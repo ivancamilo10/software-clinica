@@ -112,6 +112,7 @@ test("por urgencia la doctora atiende en un festivo; la asesora no", async ({ pa
 });
 
 test.describe("voz natural", () => {
+  test.use({ deviceScaleFactor: process.env.CAPTURA ? 2 : 1, viewport: { width: 1280, height: process.env.CAPTURA ? 960 : 720 } });
   let servidor: Server;
   const pedidos: { ruta: string; clave: string; texto: string }[] = [];
   test.beforeAll(async ({}, info) => {
@@ -153,12 +154,20 @@ test.describe("voz natural", () => {
     expect(enPantalla).toContain(citas.exec(pedidos[1].texto)![0]);
     expect(pedidos[1].texto).not.toMatch(/Suárez|Díaz|Santiago|\d:\d/);
 
-    // Al volver a entrar el mismo día no suena ni gasta otra vez, tampoco desde el agente.
+    // Al volver a entrar el mismo día no suena sola otra vez.
     const otra = page.waitForResponse((r) => r.url().endsWith("/api/voz"));
     await page.reload();
     await page.getByRole("heading", { level: 1 }).click();
     expect((await otra).status()).toBe(204);
-    expect((await page.request.get("/api/voz?pedido=1")).status()).toBe(204);
+
+    // «Escuchar» está siempre, y repetir el mismo resumen no gasta créditos.
+    const main = page.getByRole("main");
+    await foto(page, "voz");
+    for (let i = 0; i < 2; i++) {
+      await main.getByRole("button", { name: "Escuchar" }).click();
+      await expect(main.getByRole("button", { name: "Parar" })).toBeVisible();
+      await expect(main.getByRole("button", { name: "Escuchar" })).toBeVisible();
+    }
     expect(pedidos).toHaveLength(2);
   });
 

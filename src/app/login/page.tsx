@@ -36,17 +36,19 @@ async function Formulario({ searchParams }: { searchParams: PageProps<"/login">[
   );
 }
 
-/** Foto de la clínica a pantalla completa, con la frase a la izquierda y la tarjeta para entrar a la derecha. */
+/** Foto de la clínica a pantalla completa, con la frase abajo a la izquierda y la tarjeta para entrar a la derecha. */
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col lg:flex-row">
-      <Image src={fondo} alt="" fill priority sizes="100vw" placeholder="blur" className="-z-20 object-cover object-[30%_center]" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-white/75 via-white/30 to-transparent lg:bg-gradient-to-r lg:from-white/70 lg:via-white/25" />
+      <Image src={fondo} alt="" fill priority sizes="100vw" placeholder="blur" className="-z-20 object-cover object-[16%_center] lg:object-left" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-white/60 to-transparent to-40% lg:bg-gradient-to-t lg:from-white/95 lg:from-12% lg:to-32%" />
 
-      <section className="flex-1 px-6 pb-2 pt-8 sm:px-12 lg:py-12 lg:pl-16 lg:pr-10">
-        <Image src="/logo.png" alt="Dra. Angélica Gnecco, centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-32 lg:w-44" />
-        <h2 className="mt-14 hidden max-w-[13ch] text-[clamp(2.75rem,4.4vw,4.5rem)] font-bold leading-[1.05] lg:block">Tu piel, en buenas manos</h2>
-        <p className="mt-5 hidden max-w-[34ch] text-xl lg:block">Agenda, historias, fotos y WhatsApp de la consulta, en un solo lugar.</p>
+      <section className="flex-1 px-6 pb-2 pt-8 sm:px-12 lg:flex lg:flex-col lg:justify-between lg:py-10 lg:pl-12 lg:pr-6">
+        <Image src="/logo.png" alt="Dra. Angélica Gnecco, centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-36 self-start rounded-2xl bg-white/85 px-4 py-3 shadow-[0_10px_30px_-18px_rgb(15_23_42/0.4)] lg:w-44" />
+        <div className="hidden lg:block">
+          <h2 className="text-[clamp(2.25rem,3.4vw,3.75rem)] font-bold leading-[1.05]">Tu piel, en buenas manos</h2>
+          <p className="mt-3 text-lg">Agenda, historias, fotos y WhatsApp de la consulta, en un solo lugar.</p>
+        </div>
       </section>
 
       <section className="flex flex-1 items-center justify-center p-4 pb-8 sm:p-8 lg:max-w-[600px] lg:justify-end lg:p-8">

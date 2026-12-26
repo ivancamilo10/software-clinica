@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { pacienteAccesible } from "@/lib/hc";
 import { schema } from "@/db";
-import { Search } from "@/components/iconos";
+import { HistoriaLey } from "@/components/historia-ley";
+import { Search, ShieldCheck } from "@/components/iconos";
 import { listConsultasRecientes } from "@/lib/queries";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { fmtFechaHora } from "@/lib/fechas";
@@ -18,7 +19,15 @@ export default async function HistoriasPage({ searchParams }: PageProps<"/histor
 
   return (
     <div>
-      <PageHeader title="Historias clínicas" subtitle="Evoluciones de tus pacientes (los que atiendes o tienes con acceso de emergencia). Busca por paciente, documento, diagnóstico o CIE-10." />
+      <PageHeader
+        title="Historias clínicas"
+        subtitle="Evoluciones de tus pacientes (los que atiendes o tienes con acceso de emergencia). Busca por paciente, documento, diagnóstico o CIE-10."
+        action={
+          <a href="#ley" className="btn-ghost">
+            <ShieldCheck size={18} /> Basada en la ley colombiana
+          </a>
+        }
+      />
       <form className="mb-6 flex max-w-md items-center gap-2" role="search">
         <input name="q" defaultValue={q} placeholder="Ej. hipertensión, I10, García…" className="input" aria-label="Buscar en historias" />
         <button className="btn-circle" aria-label="Buscar">
@@ -55,6 +64,8 @@ export default async function HistoriasPage({ searchParams }: PageProps<"/histor
           </Link>
         ))}
       </div>
+
+      <HistoriaLey rol={u.rol} />
     </div>
   );
 }

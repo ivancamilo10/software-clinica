@@ -15,10 +15,12 @@ export const preciosUso = (env: Record<string, string | undefined> = process.env
 
 export type Consumo = { tokensEntrada?: number; tokensSalida?: number; segundos?: number; plantilla?: boolean; cantidad?: number };
 
-export function costoUsd(servicio: "llm" | "stt" | "whatsapp" | "factus", c: Consumo, p = preciosUso()) {
+export function costoUsd(servicio: "llm" | "stt" | "whatsapp" | "factus" | "voz", c: Consumo, p = preciosUso()) {
   switch (servicio) {
     case "llm":
       return ((c.tokensEntrada ?? 0) * p.millonEntrada + (c.tokensSalida ?? 0) * p.millonSalida) / 1e6;
+    case "voz":
+      return 0; // va incluida en el plan mensual de ElevenLabs; queda anotado cuántas letras se leyeron
     case "stt":
       return ((c.segundos ?? 0) / 60) * p.minutoVoz;
     case "whatsapp":

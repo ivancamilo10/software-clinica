@@ -18,7 +18,7 @@ const launchOptions = process.env.PW_CHROMIUM ? { executablePath: process.env.PW
 /** Opcional: correr contra un PostgreSQL de verdad, vacío y LOCAL. Cualquier otro servidor se rechaza. */
 const PG = process.env.PW_DATABASE_URL ?? "";
 if (PG && !["localhost", "127.0.0.1"].includes(new URL(PG).hostname)) throw new Error("PW_DATABASE_URL sólo admite un PostgreSQL local de pruebas.");
-const env = { PGLITE_DIR: DIR, DATABASE_URL: PG, DATABASE_SSL: PG ? "off" : "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e", INTEGRACIONES_MODO: "sandbox", CRON_SECRET: "cron-e2e", ALMACEN: "bd", PORTAL_WEB: "si", ...(process.env.PW_QR && { WHATSAPP_MODO: "real", WHATSAPP_PUENTE_URL: `http://localhost:${PUERTO + 1000}`, WHATSAPP_PUENTE_CLAVE: "clave-e2e" }) };
+const env = { PGLITE_DIR: DIR, DATABASE_URL: PG, DATABASE_SSL: PG ? "off" : "", APP_URL: `http://localhost:${PUERTO}`, WHATSAPP_APP_SECRET: "secreto-e2e", WHATSAPP_VERIFY_TOKEN: "verifica-e2e", INTEGRACIONES_MODO: "sandbox", CRON_SECRET: "cron-e2e", ALMACEN: "bd", PORTAL_WEB: "si", ELEVENLABS_API_KEY: "clave-e2e", ELEVENLABS_URL: `http://localhost:${PUERTO + 2000}`, ...(process.env.PW_QR && { WHATSAPP_MODO: "real", WHATSAPP_PUENTE_URL: `http://localhost:${PUERTO + 1000}`, WHATSAPP_PUENTE_CLAVE: "clave-e2e" }) };
 
 export default defineConfig({
   testDir: "./e2e",

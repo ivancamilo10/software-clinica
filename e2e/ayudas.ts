@@ -32,8 +32,13 @@ const anio = new Date().getFullYear();
 export const FESTIVOS = [...festivosColombia(anio), ...festivosColombia(anio + 1)].map((f) => f.fecha);
 
 /** Registra un paciente desde la pantalla y devuelve su id. */
-export async function registrarPaciente(page: Page, datos: { nombres: string; apellidos: string; documento: string }) {
+export async function registrarPaciente(page: Page, datos: { nombres: string; apellidos: string; documento: string; whatsapp?: string }) {
   await page.goto("/pacientes/nuevo");
+  if (datos.whatsapp) {
+    await page.locator('input[name="telefono"]').fill(datos.whatsapp);
+    await page.locator('select[name="canalRecordatorio"]').selectOption("whatsapp");
+    await page.locator('input[name="autoriza"]').check();
+  }
   await page.locator('input[name="nombres"]').fill(datos.nombres);
   await page.locator('input[name="apellidos"]').fill(datos.apellidos);
   await page.locator('input[name="documento"]').fill(datos.documento);

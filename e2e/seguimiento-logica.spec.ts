@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { enVoz, fraseDelDia, type Pendiente } from "../src/lib/manana-texto";
+import { enVoz, fraseDelDia, paraOir, saludoHablado, type Pendiente } from "../src/lib/manana-texto";
 import { contactoQueToca, leerDias } from "../src/lib/seguimiento-reglas";
 
 test("seguimiento: los días se escriben como se habla y lo raro se rechaza", () => {
@@ -19,4 +19,12 @@ test("resumen del día: frases claras y sin nombres", () => {
   const p: Pendiente = { clave: "x", n: 3, uno: "Una hora libre", varios: "Hay # horas libres", href: "/" };
   expect(enVoz(d, [p])).toContain("Hay 3 horas libres.");
   expect(enVoz(d, [{ ...p, n: 1 }])).toContain("Una hora libre.");
+});
+
+test("lo que se oye: horas dichas como se habla y saludo con el título", () => {
+  expect(paraOir("Hoy tienes 2 citas, de 08:00 a 17:30.")).toBe("Hoy tienes 2 citas, de 8 de la mañana a 5 y media de la tarde.");
+  expect(paraOir("Hoy tienes una cita, a las 13:15.")).toBe("Hoy tienes una cita, a la 1 y cuarto de la tarde.");
+  expect(paraOir("a las 12:00")).toBe("a las 12 del día");
+  expect(saludoHablado("Dra. Angélica Gnecco", 8)).toBe("¡Buenos días, doctora Angélica!");
+  expect(saludoHablado("Administración", 20)).toBe("¡Buenas noches!");
 });

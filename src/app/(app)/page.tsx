@@ -14,7 +14,9 @@ import { moduloActivo } from "@/lib/plan";
 import { AtenderBtn, EstadoBtn } from "@/components/turno-botones";
 import { Escuchar } from "@/components/escuchar";
 import { getManana } from "@/lib/manana";
-import { enVoz, fraseDelDia, frasePendiente } from "@/lib/manana-texto";
+import { rotuloSobreturno } from "@/lib/urgencias";
+import { rutaVoz, textoDelDia } from "@/lib/voz";
+import { fraseDelDia, frasePendiente } from "@/lib/manana-texto";
 import { fmtDiaISO, fmtHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PanelPage() {
@@ -25,6 +27,7 @@ export default async function PanelPage() {
   const d = await getPanel(sede.id, { profesionalId: soloMios ? (u.profesionalId ?? undefined) : undefined, conCaja: verCaja });
 
   const [manana, esperan, alertas] = await Promise.all([puede(u.rol, "clinico") ? getManana(u, sede.id) : null, puede(u.rol, "chat") && moduloActivo("whatsapp") ? contarChats().then((c) => c.espera) : 0, puede(u.rol, "supervision") && moduloActivo("supervision") ? alertasAbiertas() : 0]);
+  const oir = manana ? textoDelDia(u.nombre, manana) : "";
   const operaAgenda = puede(u.rol, "operarAgenda");
   const atendidos = d.turnosHoy.filter((t) => t.estado === "atendido").length;
   const enSala = d.turnosHoy.filter((t) => t.estado === "en_sala");
@@ -97,7 +100,7 @@ export default async function PanelPage() {
               <h2 id="manana" className="section-title">
                 Lo de hoy en un minuto
               </h2>
-              <Escuchar texto={enVoz(manana.dia, manana.pendientes)} />
+              <Escuchar texto={oir} audio={rutaVoz(oir)} />
             </div>
             <p className="mt-2 max-w-[42ch] text-xl leading-snug">{fraseDelDia(manana.dia)}</p>
             {manana.pendientes.length ? (
@@ -147,7 +150,7 @@ export default async function PanelPage() {
                   <p className="text-xs text-muted">
                     {t.motivo ?? "Consulta"}
                     {!soloMios && ` · ${t.profesional}`}
-                    {t.sobreturno && <span className="ml-1.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-danger">SOBRETURNO</span>}
+                    {t.sobreturno && <span className="ml-1.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-danger">{rotuloSobreturno(t.motivo).toUpperCase()}</span>}
                   </p>
                   {!!manana?.fichas[t.id]?.length && (
                     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px]">

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { leerContinuacion, leerDia, leerGasto, leerHora, leerMes, leerOrden, leerPacienteNuevo, leerRango, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, preguntaQuienEs, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
+import { cortarPedidos, leerAutomatico, leerMinutos, unirPedidos, leerContinuacion, leerDia, leerGasto, leerHora, leerMes, leerOrden, leerPacienteNuevo, leerRango, ocultarPersonas, pareceNombre, pideCriterioMedico, posiblesNombres, preguntaQuienEs, restaurarPersonas, serviciosEn } from "../src/lib/ayudante-nlu";
 import { corregir, nombreParecido } from "../src/lib/ortografia";
 
 const HOY = "2026-12-23"; // miércoles
@@ -304,4 +304,45 @@ test.describe("ayudante: al modelo no le llegan datos de personas", () => {
     expect(posiblesNombres("busca a Graciela y a Carla")).toEqual(["graciela", "carla"]);
     expect(posiblesNombres("cuánto debe 1.045.678.901")).toEqual(["1045678901"]);
   });
+});
+
+test("varios pedidos en un mensaje se separan sin romper lo que se dicta", () => {
+  const partir = (t: string) => unirPedidos(cortarPedidos(t).map((x) => ({ ...x, frase: corregir(x.texto, NOMBRES) })), HOY);
+  expect(partir("Agenda a Laura mañana a las 3 y bloquea el sábado")).toEqual(["Agenda a Laura mañana a las 3", "bloquea el sábado"]);
+  expect(partir("ajenda a Laura mañana a las 3, cancela a Carlos y avísales que voy 20 minutos tarde").length).toBeGreaterThanOrEqual(2);
+  expect(partir("cancela a Carlos; enciende los cumpleaños\nquién debe")).toHaveLength(3);
+  expect(partir("cancela la cita de Laura y también recuérdame llamarla")).toHaveLength(2);
+  for (const una of ["recuérdame llamar a Laura y pedirle la foto", "escríbele a Laura que confirme y cancele el pago", "escríbele a Laura que traiga los exámenes y confirma la hora", "busca a Laura Gómez y Torres", "agenda control y limpieza a Laura mañana a las 3", "registra un gasto de 80 mil en guantes y gasas"]) expect(partir(una), una).toEqual([una]);
+});
+
+test("demoras, avisos y automatizaciones", () => {
+  const h = (t: string) => leerOrden(corregir(t, NOMBRES), HOY, t);
+  expect(h("voy media hora tarde")).toMatchObject({ herramienta: "demora", minutos: 30 });
+  expect(h("avísales que voy con 20 minutos de retraso")).toMatchObject({ herramienta: "demora", minutos: 20 });
+  expect(h("estoy atrasada")).toMatchObject({ herramienta: "demora", minutos: undefined });
+  expect(h("me voy a demorar hora y media")).toMatchObject({ herramienta: "demora", minutos: 90 });
+  expect(h("avísales a los del viernes que no hay consulta")).toMatchObject({ herramienta: "avisar_cierre", fecha: "2026-12-25" });
+  expect(h("enciende los saludos de cumpleaños")).toMatchObject({ herramienta: "automatizar", automatico: "cumpleanos", encender: true });
+  expect(h("apaga los avisos de presupuestos")).toMatchObject({ herramienta: "automatizar", automatico: "presupuestos", encender: false });
+  expect(h("ponme al día")).toMatchObject({ herramienta: "resumen" });
+  expect(h("ponme al dia")).toMatchObject({ herramienta: "resumen" });
+  expect(h("abisales q boy 20 minutos tarde")).toMatchObject({ herramienta: "demora", minutos: 20 });
+  expect(h("¿quién viene mañana en la tarde?")?.herramienta).toBe("agenda");
+  expect(h("Laura viene el viernes por la tarde")?.herramienta).not.toBe("demora");
+  expect(h("Laura va a venir más tarde")?.herramienta).not.toBe("demora");
+  expect(h("Laura llegó tarde")?.herramienta).toBe("llego");
+  expect(h("avísale a Laura que voy tarde")?.herramienta).not.toBe("demora");
+  // Lo de siempre no cambia de sitio.
+  expect(h("dale una cita a Laura por la tarde")?.herramienta).toBe("agendar");
+  expect(h("no voy a atender el viernes")?.herramienta).toBe("bloquear");
+  expect(leerMinutos("en un rato")).toBeUndefined();
+  expect(leerAutomatico("automatiza todo")).toEqual({ automatico: undefined, encender: true });
+});
+
+test("urgencias: cualquier día, sin confundirlas con otros pedidos", () => {
+  const h = (t: string) => leerOrden(corregir(t, NOMBRES), HOY, t);
+  expect(h("atiendo a Laura por urgencia hoy a las 8 de la noche")).toMatchObject({ herramienta: "agendar", urgencia: true, fecha: HOY, hora: "20:00" });
+  expect(h("tengo una urgensia con Laura el domingo a las 10 de la mañana")).toMatchObject({ herramienta: "agendar", urgencia: true, hora: "10:00" });
+  expect(h("recuérdame llamar a Laura, es urgente")?.herramienta).toBe("tarea");
+  expect(h("agenda a Laura mañana a las 3")?.urgencia).toBeUndefined();
 });

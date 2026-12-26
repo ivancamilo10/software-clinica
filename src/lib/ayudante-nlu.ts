@@ -3,6 +3,7 @@
  * Sin dependencias del servidor: se prueba en e2e/ayudante-logica.spec.ts.
  */
 import { leerDocumento, normalizar } from "./asistente-nlu";
+import type { Automatico } from "./automatizaciones-reglas";
 import { diaSemana, sumarDias } from "./fechas";
 import { preciosDe } from "./lista-servicios";
 import { corregir } from "./ortografia";
@@ -47,6 +48,9 @@ export const HERRAMIENTAS = [
   "gasto",
   "bloquear", // cerrar la agenda un día o unas horas
   "nuevo_paciente",
+  "demora", // avisar a los de hoy que se va con retraso
+  "avisar_cierre", // decirles que hay que mover la cita
+  "automatizar", // mensajes que salen solos
   "catalogo", // todo lo que sabe hacer
   "ayuda",
 ] as const;
@@ -72,11 +76,15 @@ export type Orden = {
   metodo?: "efectivo" | "tarjeta" | "transferencia";
   categoria?: string;
   notaId?: number; // una tarea de la lista
+  minutos?: number; // de retraso
+  automatico?: Automatico;
+  encender?: boolean;
+  urgencia?: boolean; // atender aunque la agenda esté cerrada
 };
 
 /** Lo que el ayudante le devuelve a la pantalla. */
-export type Accion =
-  | { tipo: "cita"; pacienteId: number; servicioId?: number; profesionalId: number; inicio: string; reprogramar?: number }
+type AccionSola =
+  | { tipo: "cita"; pacienteId: number; servicioId?: number; profesionalId: number; inicio: string; reprogramar?: number; urgencia?: boolean }
   | { tipo: "estado"; turnoId: number; estado: "en_sala" | "confirmado" | "cancelado" | "ausente" }
   | { tipo: "tarea"; pacienteId: number; texto: string; para?: string }
   | { tipo: "alerta"; pacienteId: number; texto: string }
@@ -84,7 +92,11 @@ export type Accion =
   | { tipo: "espera"; pacienteId: number; servicioId?: number; nota?: string }
   | { tipo: "gasto"; concepto: string; monto: number; metodo: "efectivo" | "tarjeta" | "transferencia"; categoria: string }
   | { tipo: "bloqueo"; profesionalId: number; desde: string; hasta: string; horaDesde?: string; horaHasta?: string; motivo: string }
-  | { tipo: "paciente"; nombres: string; apellidos: string; tipoDocumento: string; documento: string; telefono?: string };
+  | { tipo: "paciente"; nombres: string; apellidos: string; tipoDocumento: string; documento: string; telefono?: string }
+  | { tipo: "avisar"; motivo: "demora" | "cierre"; profesionalId: number; desde: string; hasta: string; horaDesde?: string; horaHasta?: string; minutos?: number }
+  | { tipo: "automatico"; cual: Automatico; encender: boolean };
+/** Varias cosas pedidas en una frase se aceptan juntas; `despues` es lo que quedó por aclarar. */
+export type Accion = AccionSola | { tipo: "lote"; acciones: AccionSola[]; despues?: string };
 export type Fila = { titulo: string; detalle?: string; valor?: string; href?: string; whatsapp?: string };
 export type Espera = { campo: "paciente" | "servicio" | "texto" | "cuando"; orden: Orden };
 /** De qué se venía hablando: permite seguir con «¿y el jueves?» o «escríbele que…» sin repetir el nombre. */
@@ -94,6 +106,8 @@ export type Respuesta = {
   memoria?: Memoria;
   filas?: Fila[];
   pasos?: string[];
+  /** Una respuesta por cada cosa que se pidió en la misma frase. */
+  partes?: Respuesta[];
   opciones?: { label: string; orden: Orden }[];
   /** Todo lo que puede pedir esta persona, por temas. */
   grupos?: { titulo: string; opciones: { label: string; orden: Orden }[] }[];
@@ -101,6 +115,8 @@ export type Respuesta = {
   mensaje?: { celular: string | null; texto: string };
   enlace?: { href: string; label: string };
   espera?: Espera;
+  /** Dirección de la voz natural; sólo la trae el resumen del día, que no nombra pacientes. */
+  audio?: string;
   error?: boolean;
 };
 
@@ -122,6 +138,11 @@ const REGLAS: [Herramienta, RegExp][] = [
   ["ayuda", /^(ayuda|menu|hola|buen[oa]s( dias| tardes| noches)?|que (puedes|sabes) hacer.*|(en |con |a )?que (me )?(puedes|podrias) ayudar(me)?)[\s!.?]*$/],
   ["ayuda", /^(como (se |puedo |hago (para )?|registro|creo|cambio|agrego|tomo|envio|cobro|doy|importo|descargo|imprimo)|por que|donde (veo|esta|encuentro|anoto|practico))/],
   ["ayuda", /^(muchas )?gracias\b/],
+  ["agendar", /^(?!.*\b(no|recuerdame|tarea|escrib\w+|dile|alerta|quien(es)?|cuant\w+)\b)(?=.*\b(urgencias?|urgente|urgentemente|emergencia)\b).*\b(atender(la|lo)?|atiendo|atiende(la|lo)?|recib(o|ir|e)|cita|agenda(r|me|le|la|lo)?|turno|tengo|viene|llega|llego|es)\b/],
+  ["automatizar", /\b(automatizacion(es)?|automatiza(r|me)?|mensajes automaticos)\b|^(por favor )?(enciende|encender|prende|prender|activa|activar|apaga|apagar|desactiva|desactivar)(me|le)?\b/],
+  ["avisar_cierre", /\b(avisa|escribe|dile)(r|les|le)*\b.*\bno (hay|habra|va a haber|puedo|puede|podre|podra|voy a|va a|atiendo|atiende)\b/],
+  ["demora", /^(?!.*\b(avisa|escribe|di)le a (?!(los|las|todos|todas|mis)\b))(?:.*\b(voy|vamos|estoy|ando|llegare|llegaria|salgo|va|viene|esta) (\w+ ){0,5}((?<!\b(la|mas) )tarde|atrasad[ao]s?|retrasad[ao]s?|demorad[ao]s?|(de |con )?(retraso|demora|atraso))\b(?!.*\bcitas?\b)|(hoy )?llego (\w+ ){0,4}(?<!\b(la|mas) )tarde\b|.*\bme (demoro|retraso|atraso|retrase|atrase|voy a (demorar|retrasar|atrasar))\b)/],
+  ["resumen", /\b(pon(me|er(me|nos))? al (dia|tanto)|actualizame|que me perdi|que ha pasado)\b/],
   ["nuevo_paciente", /^(registra|crea|inscribe|agrega|ingresa)(r|me)? (a |al |un |una )?(nuev[oa] )?(paciente )?.*\d[\d.]{4,}/],
   ["bloquear", /\b(bloquea(r|me|la|le)?|cierra(me)? (la )?agenda|no (voy a )?(atiendo|atender|atendere|trabajo|trabajar)|^vacaciones|(de|en|por) vacaciones|no (hay|habra) (consulta|atencion))\b/],
   ["gasto", /\b((registra|anota|agrega|mete|apunta|pon)(r|me)? (un |el |este )?(gasto|egreso)|(pague|pagamos|gaste|gastamos|compre|compramos)\b.*\d)/],
@@ -181,6 +202,7 @@ export function leerOrden(texto: string, hoy: string, original = texto): Orden |
   const fecha = (destino && leerDia(destino, hoy)) || leerDia(t, hoy);
   if (fecha) o.fecha = fecha;
   if (herramienta === "mensaje" && /\b(cumpleanos|feliz cumple)\b/.test(t)) o.texto = CUMPLE;
+  if (herramienta === "agendar" && /\b(urgen|emergencia)/.test(t)) o.urgencia = true;
   if (["agendar", "huecos", "reprogramar"].includes(herramienta)) {
     const h = leerHora(t);
     if (h) o.hora = h;
@@ -196,11 +218,72 @@ export function leerOrden(texto: string, hoy: string, original = texto): Orden |
     delete o.fecha;
   }
   if (herramienta === "semana") o.fecha = /\b(proxima|que viene)\b/.test(t) ? sumarDias(hoy, (8 - (diaSemana(hoy) || 7)) % 7 || 7) : hoy;
-  if (herramienta === "bloquear") Object.assign(o, leerRango(texto, hoy));
+  if (herramienta === "bloquear" || herramienta === "avisar_cierre") Object.assign(o, leerRango(texto, hoy));
+  if (herramienta === "demora") {
+    o.minutos = leerMinutos(t);
+    delete o.fecha;
+  }
+  if (herramienta === "automatizar") Object.assign(o, leerAutomatico(t));
   if (herramienta === "gasto") Object.assign(o, leerGasto(texto), Object.fromEntries(Object.entries({ texto: leerGasto(original).texto }).filter(([, v]) => v)));
   if (herramienta === "alerta") o.texto = (/(?::|\bque\b)\s*([\s\S]{3,300})$/iu.exec(original) ?? /(?::|\bque\b)\s*([\s\S]{3,300})$/iu.exec(texto))?.[1].trim();
   if (herramienta === "tarea" || (herramienta === "mensaje" && !o.texto)) o.texto = leerTexto(original, herramienta) ?? leerTexto(texto, herramienta);
   return o;
+}
+
+/** «media hora», «hora y media», «20 minutos». */
+export function leerMinutos(texto: string) {
+  const t = normalizar(texto);
+  if (/\b(una )?hora y media\b/.test(t)) return 90;
+  if (/\bmedia hora|media horita\b/.test(t)) return 30;
+  const n = /\b(\d{1,3}) ?(min|minutos?|m)\b/.exec(t);
+  if (n) return +n[1] >= 5 && +n[1] <= 240 ? +n[1] : undefined;
+  const h = /\b(una|un|dos|[1-4]) (hora|horas|horita)\b/.exec(t);
+  return h ? ({ una: 1, un: 1, dos: 2 }[h[1]] ?? +h[1]) * 60 : undefined;
+}
+
+/** Cuál de los mensajes que salen solos, y si se prende o se apaga. */
+export function leerAutomatico(texto: string): Pick<Orden, "automatico" | "encender"> {
+  const t = normalizar(texto);
+  const automatico = (
+    [
+      ["cumpleanos", /\bcumple/],
+      ["presupuestos", /\bpresupuest/],
+      ["paquetes", /\b(paquetes?|sesion(es)?)\b/],
+      ["saldos", /\b(saldos?|deud|cobr|deben)/],
+      ["inasistencias", /\b(inasisten|no (vino|vinieron|vienen|asist)|falt|ausent)/],
+    ] as [Automatico, RegExp][]
+  ).find(([, re]) => re.test(t))?.[0];
+  return { automatico, encender: /\b(apaga|desactiva|quita|deten)/.test(t) ? false : /\b(enciende|encender|prende|activa|automatiza)/.test(t) ? true : undefined };
+}
+
+export type Trozo = { sep: string; texto: string };
+/** Donde la frase podría pasar a otro pedido. */
+export function cortarPedidos(texto: string): Trozo[] {
+  const p = texto.trim().split(/(\s*[;\n]+\s*|\.\s+|,?\s+(?:(?:y|e|i|luego|despu[eé]s|adem[aá]s|tambi[eé]n)\s+)+)/iu);
+  const r: Trozo[] = [{ sep: "", texto: p[0] }];
+  for (let i = 1; i < p.length; i += 2) if (p[i + 1]) r.push({ sep: p[i], texto: p[i + 1] });
+  return r;
+}
+const PIDE = /^(por favor )?(agenda|dale|darle|cancela|anula|mueve|reprograma|reagenda|pasala|pasalo|confirma|crea|recuerdame|recuerdales|anota|escrib|manda|envia|dile|registra|pon|bloquea|cierra|avisa|enciende|prende|activa|apaga|desactiva|dime|muestrame|busca|cobra|prepara|aparta|reserva|quien|cuant|que (citas|hay)|a quien)/;
+/**
+ * «Agenda a Laura el viernes a las 3 y bloquea el sábado» son dos pedidos; «recuérdame llamarla y pedirle la foto», uno.
+ * `frase` es el trozo con la ortografía corregida; se devuelve lo que se escribió.
+ */
+export function unirPedidos(trozos: (Trozo & { frase: string })[], hoy: string): string[] {
+  const r: { texto: string; frase: string }[] = [];
+  for (const t of trozos) {
+    const antes = r.at(-1);
+    const orden = antes && leerOrden(antes.frase, hoy);
+    // Lo que se le dice a un paciente puede llevar una «y» con cualquier verbo: ahí sólo separa un punto, un renglón o un «también».
+    const fuerte = /[;\n.]|luego|despu|adem|tambi/i.test(t.sep);
+    const dictado = orden && (orden.herramienta === "mensaje" || orden.herramienta === "alerta");
+    if (!antes || (orden && PIDE.test(normalizar(t.frase).replace(/[¿¡]/g, "").trim()) && leerOrden(t.frase, hoy) && (fuerte || !dictado))) r.push({ texto: t.texto, frase: t.frase });
+    else {
+      antes.texto += t.sep + t.texto;
+      antes.frase += t.sep + t.frase;
+    }
+  }
+  return r.map((x) => x.texto);
 }
 
 /** «¿Y el jueves?», «¿y el mes pasado?»: la misma consulta de antes con otra fecha. */

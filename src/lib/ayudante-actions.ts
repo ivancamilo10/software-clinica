@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { eq } from "drizzle-orm";
@@ -8,15 +9,21 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { cambiarEstadoTurno, guardarPaciente } from "./actions";
 import type { ActionState } from "./action-state";
+import type { Automatico } from "./automatizaciones-reglas";
 import { ejecutar, sugerencias } from "./ayudante";
+import { citasEntre, enviarAvisos } from "./ayudante-avisos";
 import { entender, nombresEnBase, permitido } from "./ayudante-base";
 import { interpretar, modeloDelAyudante } from "./ayudante-modelo";
-import { HERRAMIENTAS, leerContinuacion, leerDia, leerGasto, leerHora, leerOrden, leerPacienteNuevo, leerRango, ocultarPersonas, pareceNombre, pideCatalogo, pideCriterioMedico, posiblesNombres, preguntaQuienEs, PRESENTACION, restaurarPersonas, type Accion, type Orden, type Respuesta } from "./ayudante-nlu";
+import { cortarPedidos, HERRAMIENTAS, leerAutomatico, leerContinuacion, leerDia, leerGasto, leerHora, leerMinutos, leerOrden, leerPacienteNuevo, leerRango, ocultarPersonas, pareceNombre, pideCatalogo, pideCriterioMedico, posiblesNombres, preguntaQuienEs, PRESENTACION, restaurarPersonas, unirPedidos, type Accion, type Orden, type Respuesta } from "./ayudante-nlu";
 import { normalizar } from "./asistente-nlu";
 import { getUsuarioActual, requerir } from "./auth";
 import { DIAS, desdeInputLocal, diaSemana, hoyISO } from "./fechas";
 import { pareceConsejoMedico } from "./ia-guardrail";
 import { ErrorServicio } from "./modos";
+import { procesarCola } from "./cola";
+import { guardarConfig, leerConfig } from "./configuracion";
+import { getManana } from "./manana";
+import { fraseDelDia, frasePendiente } from "./manana-texto";
 import { registrarEgreso } from "./caja-actions";
 import { crearBloqueo } from "./disponibilidad-actions";
 import { agregarEspera } from "./huecos-actions";
@@ -24,6 +31,7 @@ import { cerrarNota, crearNota } from "./notas-actions";
 import { reservar } from "./reservas";
 import { puedeOperarEnSede, requerirSede } from "./sede";
 
+const AUTOMATICOS_CLAVES = ["inasistencias", "paquetes", "presupuestos", "saldos", "cumpleanos"] as const satisfies Automatico[];
 const id = z.number().int().positive();
 const fecha = z.iso.date();
 const OrdenSchema = z.object({
@@ -45,6 +53,10 @@ const OrdenSchema = z.object({
   metodo: z.enum(["efectivo", "tarjeta", "transferencia"]).optional(),
   categoria: z.string().max(20).optional(),
   notaId: id.optional(),
+  minutos: z.number().int().min(5).max(240).optional(),
+  automatico: z.enum(AUTOMATICOS_CLAVES).optional(),
+  encender: z.boolean().optional(),
+  urgencia: z.boolean().optional(),
 });
 const memoria = z.object({ pacienteId: id.optional(), herramienta: z.enum(HERRAMIENTAS).optional() }).optional();
 const Pedido = z.union([
@@ -57,7 +69,48 @@ const NO_CLINICO: Respuesta = { texto: "Eso lo decide la médica. Yo ayudo con c
 
 /** Botones del comienzo, según lo que puede hacer quien entra. */
 export async function sugerenciasAyudante() {
-  return sugerencias(await getUsuarioActual());
+  const u = await getUsuarioActual();
+  if (!permitido(u, "clinico")) return { saludo: null, lista: sugerencias(u) };
+  const { dia, pendientes } = await getManana(u, (await requerirSede()).id);
+  return { saludo: `${fraseDelDia(dia)} ${pendientes.length ? (pendientes.length === 1 ? `${frasePendiente(pendientes[0])}.` : `Hay ${pendientes.length} asuntos por revisar.`) : ""}`.trim(), lista: sugerencias(u) };
+}
+
+/** Un mensaje con varios pedidos: se resuelven en orden, cada uno sabiendo de quién se habló en el anterior, y se confirman juntos. */
+async function varios(original: string, antes: z.infer<typeof memoria>): Promise<Respuesta | null> {
+  const trozos = cortarPedidos(original);
+  if (trozos.length < 2) return null;
+  const frases = await Promise.all(trozos.map((t) => entender(t.texto)));
+  const pedidos = unirPedidos(trozos.map((t, i) => ({ ...t, frase: frases[i] || t.texto })), hoyISO());
+  if (pedidos.length < 2) return null;
+  const partes: Respuesta[] = [];
+  const porHacer: NonNullable<Respuesta["confirmar"]>[] = [];
+  const dudas: { frase: string; r: Respuesta }[] = [];
+  let mem = antes;
+  for (const p of pedidos) {
+    const r = await pedirAyudante({ frase: p, memoria: mem });
+    mem = { ...mem, ...r.memoria };
+    if (r.confirmar) {
+      porHacer.push(r.confirmar);
+      if (r.filas) partes.push({ texto: r.texto, filas: r.filas });
+    } else if (r.espera || r.opciones?.some((x) => x.orden.herramienta === r.memoria?.herramienta)) dudas.push({ frase: p, r });
+    else partes.push(r);
+  }
+  const acciones = porHacer.flatMap((c) => (c.accion.tipo === "lote" ? [] : [c.accion]));
+  if (!acciones.length) {
+    const otra = dudas.length > 1 ? ` Después me repites: ${dudas.slice(1).map((d) => `«${d.frase}»`).join(", ")}.` : "";
+    return { texto: `Van ${pedidos.length} cosas.${otra}`, partes: [...partes, ...dudas.slice(0, 1).map((d) => d.r)], espera: dudas[0]?.r.espera, memoria: mem };
+  }
+  return {
+    texto: dudas.length ? `Entendí ${pedidos.length} cosas. Empiezo por lo que ya está claro y luego te pregunto lo que falta.` : `Entendí ${pedidos.length} cosas.`,
+    partes,
+    memoria: mem,
+    confirmar: {
+      titulo: acciones.length === 1 ? porHacer[0].titulo : `Hacer estas ${acciones.length} cosas`,
+      lineas: acciones.length === 1 ? porHacer[0].lineas : porHacer.map((c, i) => `${i + 1}. ${c.boton}: ${[c.titulo, ...c.lineas].join(", ")}`),
+      boton: acciones.length === 1 ? porHacer[0].boton : "Hacer todo",
+      accion: { tipo: "lote", acciones, despues: dudas.map((d) => d.frase).join("\n").slice(0, 500) || undefined },
+    },
+  };
 }
 
 export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta> {
@@ -69,6 +122,8 @@ export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta>
     if ("orden" in d.data) return (await ejecutar({ u, sede, frase: "", memoria: d.data.memoria }, d.data.orden)) ?? { texto: "No pude con eso.", error: true };
 
     const { frase: original, espera } = d.data;
+    const juntos = !espera && (await varios(original, d.data.memoria));
+    if (juntos) return juntos;
     // «ajendale una sita a laura gomes»: se arregla antes de buscar la orden y el paciente. Lo que se guarda conserva lo que escribieron.
     const frase = (await entender(original)) || original;
     const c = { u, sede, frase, original, memoria: d.data.memoria };
@@ -90,7 +145,7 @@ export async function pedirAyudante(entrada: PedidoAyudante): Promise<Respuesta>
     if (espera && responde) {
       const o: Orden = { ...espera.orden };
       if (espera.campo === "texto") o.texto = original.charAt(0).toLocaleUpperCase("es") + original.slice(1);
-      else if (o.herramienta === "bloquear") Object.assign(o, leerRango(frase, hoy));
+      else if (o.herramienta === "bloquear" || o.herramienta === "avisar_cierre") Object.assign(o, leerRango(frase, hoy));
       else {
         if (dia) o.fecha = dia;
         if (hora) o.hora = hora;
@@ -135,13 +190,17 @@ async function preguntarAlModelo(c: Parameters<typeof ejecutar>[0], hoy: string)
   if (o.herramienta === "tarea" || o.herramienta === "alerta") o.texto = o.texto?.slice(0, 300);
   // Valores, fechas y documentos salen de lo que escribió la persona, no de lo que entendió el modelo.
   if (o.herramienta === "gasto") Object.assign(o, leerGasto(c.original ?? c.frase));
-  if (o.herramienta === "bloquear") Object.assign(o, leerRango(c.frase, hoy));
+  if (o.herramienta === "bloquear" || o.herramienta === "avisar_cierre") Object.assign(o, leerRango(c.frase, hoy));
+  if (o.herramienta === "demora") o.minutos = leerMinutos(c.frase);
+  if (o.herramienta === "automatizar") Object.assign(o, leerAutomatico(c.frase));
+  if (o.herramienta === "agendar" && /\b(urgen|emergencia)/.test(normalizar(c.frase))) o.urgencia = true;
   if (o.herramienta === "nuevo_paciente") delete o.texto;
   return ejecutar(c, o);
 }
 
-const AccionSchema = z.discriminatedUnion("tipo", [
-  z.object({ tipo: z.literal("cita"), pacienteId: id, servicioId: id.optional(), profesionalId: id, inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), reprogramar: id.optional() }),
+const hhmm = z.string().regex(/^\d{2}:\d{2}$/).optional();
+const Sola = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("cita"), pacienteId: id, servicioId: id.optional(), profesionalId: id, inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), reprogramar: id.optional(), urgencia: z.boolean().optional() }),
   z.object({ tipo: z.literal("estado"), turnoId: id, estado: z.enum(["en_sala", "confirmado", "cancelado", "ausente"]) }),
   z.object({ tipo: z.literal("tarea"), pacienteId: id, texto: z.string().min(3).max(300), para: fecha.optional() }),
   z.object({ tipo: z.literal("alerta"), pacienteId: id, texto: z.string().min(3).max(300) }),
@@ -150,7 +209,10 @@ const AccionSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("gasto"), concepto: z.string().min(3).max(160), monto: z.number().positive(), metodo: z.enum(["efectivo", "tarjeta", "transferencia"]), categoria: z.string().max(20) }),
   z.object({ tipo: z.literal("bloqueo"), profesionalId: id, desde: fecha, hasta: fecha, horaDesde: z.string().optional(), horaHasta: z.string().optional(), motivo: z.string().max(160) }),
   z.object({ tipo: z.literal("paciente"), nombres: z.string().max(80), apellidos: z.string().max(80), tipoDocumento: z.string().max(4), documento: z.string().max(30), telefono: z.string().max(30).optional() }),
+  z.object({ tipo: z.literal("avisar"), motivo: z.enum(["demora", "cierre"]), profesionalId: id, desde: fecha, hasta: fecha, horaDesde: hhmm, horaHasta: hhmm, minutos: z.number().int().min(5).max(240).optional() }),
+  z.object({ tipo: z.literal("automatico"), cual: z.enum(AUTOMATICOS_CLAVES), encender: z.boolean() }),
 ]);
+const AccionSchema = z.union([Sola, z.object({ tipo: z.literal("lote"), acciones: z.array(Sola).min(1).max(12), despues: z.string().max(500).optional() })]);
 
 /** Los formularios terminan yendo a otra pantalla; aquí sólo interesa a cuál, porque la conversación sigue abierta. */
 async function sinIr(accion: () => Promise<ActionState>): Promise<{ error: string } | { a: string }> {
@@ -173,17 +235,41 @@ const VACIO: ActionState = { error: null };
 export async function hacerConAyudante(entrada: Accion): Promise<Respuesta> {
   const d = AccionSchema.safeParse(entrada);
   if (!d.success) return { texto: "No se guardó: los datos llegaron incompletos.", error: true };
-  const a = d.data;
+  if (d.data.tipo !== "lote") return hacerUna(d.data);
+  const partes: Respuesta[] = [];
+  for (const a of d.data.acciones) partes.push(await hacerUna(a));
+  const mal = partes.filter((p) => p.error).length;
+  const texto = mal ? `Hice ${partes.length - mal} de ${partes.length}. Mira lo que faltó.` : partes.length === 1 ? "Eso ya quedó." : `Las ${partes.length} cosas quedaron hechas.`;
+  if (!d.data.despues) return { texto, partes };
+  const falta = await pedirAyudante({ frase: d.data.despues });
+  return { texto: `${texto} Ahora lo que faltaba:`, partes: [...partes, falta], espera: falta.espera, memoria: falta.memoria };
+}
+
+async function hacerUna(a: z.infer<typeof Sola>): Promise<Respuesta> {
+  if (a.tipo === "avisar") {
+    await requerir(a.motivo === "demora" ? "operarAgenda" : "disponibilidad");
+    const { nuevos, repetidos } = await enviarAvisos(a, (await requerirSede()).id);
+    if (nuevos) after(() => procesarCola({ limite: nuevos }).catch((e) => console.error("Avisos del agente:", e instanceof Error ? e.message : e)));
+    if (!nuevos) return { texto: repetidos ? "Ya se les había avisado; no les escribí otra vez." : "Ya no hay a quién avisarle." };
+    return { texto: `Listo, ${nuevos === 1 ? "el mensaje va en camino" : `los ${nuevos} mensajes van en camino`}.${repetidos ? ` A ${repetidos} ya se les había avisado.` : ""}`, enlace: { href: `/agenda?fecha=${a.desde}`, label: "Ver la agenda" } };
+  }
+  if (a.tipo === "automatico") {
+    const u = await requerir("configuracion");
+    await guardarConfig("automatizaciones", { ...(await leerConfig("automatizaciones")), [a.cual]: a.encender }, u.id);
+    revalidatePath("/automatizaciones");
+    return { texto: a.encender ? "Listo, quedó encendido." : "Listo, quedó apagado.", enlace: { href: "/automatizaciones", label: "Ver las automatizaciones" } };
+  }
   if (a.tipo === "cita") {
     await requerir("agendar");
     const sede = await requerirSede();
+    if (a.urgencia) await requerir("urgencias");
     const inicio = desdeInputLocal(a.inicio);
-    if (inicio.getTime() < Date.now()) return { texto: "No se guardó: esa hora ya pasó.", error: true };
+    if (inicio.getTime() < Date.now() - (a.urgencia ? 3_600_000 : 0)) return { texto: "No se guardó: esa hora ya pasó.", error: true };
     if (a.reprogramar) {
       const [vieja] = await db.select({ sedeId: schema.turnos.sedeId, pacienteId: schema.turnos.pacienteId }).from(schema.turnos).where(eq(schema.turnos.id, a.reprogramar));
       if (!vieja || vieja.pacienteId !== a.pacienteId || !(await puedeOperarEnSede(vieja.sedeId))) return { texto: "No se movió: esa cita no es de este paciente o es de otra sede.", error: true };
     }
-    const r = await reservar({ reprogramadoDe: a.reprogramar, pacienteId: a.pacienteId, servicioId: a.servicioId, profesionalId: a.profesionalId, sedeId: sede.id, inicio, origen: "recepcion" });
+    const r = await reservar({ reprogramadoDe: a.reprogramar, pacienteId: a.pacienteId, servicioId: a.servicioId, profesionalId: a.profesionalId, sedeId: sede.id, inicio, urgencia: a.urgencia, origen: "recepcion" });
     if (r.error !== undefined) return { texto: `No se guardó. ${r.error}`, error: true, opciones: [{ label: "Ver otras horas", orden: { herramienta: a.reprogramar ? "reprogramar" : "agendar", turnoId: a.reprogramar, pacienteId: a.pacienteId, servicioId: a.servicioId, fecha: a.inicio.slice(0, 10) } }] };
     revalidatePath("/agenda");
     revalidatePath("/");
@@ -211,7 +297,12 @@ export async function hacerConAyudante(entrada: Accion): Promise<Respuesta> {
     const r = await sinIr(() => crearBloqueo(VACIO, formulario({ ...a, tipo: "licencia" })));
     if ("error" in r) return no(r.error);
     revalidatePath("/agenda");
-    return { texto: "Listo, la agenda quedó cerrada en ese tiempo.", enlace: { href: "/disponibilidad", label: "Ver los bloqueos" } };
+    const n = (await citasEntre(a)).length;
+    return {
+      texto: "Listo, la agenda quedó cerrada en ese tiempo.",
+      opciones: n ? [{ label: n === 1 ? "Escribirle a quien tenía cita" : `Escribirles a los ${n} que tenían cita`, orden: { herramienta: "avisar_cierre", profesionalId: a.profesionalId, fecha: a.desde, hasta: a.hasta, hora: a.horaDesde, horaHasta: a.horaHasta } }] : undefined,
+      enlace: { href: "/disponibilidad", label: "Ver los bloqueos" },
+    };
   }
   if (a.tipo === "paciente") {
     const r = await sinIr(() => guardarPaciente(VACIO, formulario({ ...a, tipo: undefined })));

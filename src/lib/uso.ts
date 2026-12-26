@@ -8,7 +8,7 @@ import { costoUsd, type Consumo } from "./uso-precios";
 const { usoServiciosTerceros: uso } = schema;
 
 type Registro = Consumo & {
-  servicio: "llm" | "stt" | "whatsapp" | "factus";
+  servicio: "llm" | "stt" | "whatsapp" | "factus" | "voz";
   modulo: "historia" | "whatsapp" | "supervision" | "facturacion" | "consentimientos" | "recordatorios" | "ayudante";
   operacion: string;
   modelo?: string;

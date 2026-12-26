@@ -6,7 +6,7 @@
 import { normalizar } from "./asistente-nlu";
 
 const ATAJOS: Record<string, string> = {
-  q: "que", k: "que", ke: "que", qe: "que", xq: "por que", pq: "por que", xk: "por que", x: "por", pa: "para", pal: "para el", pala: "para la", oy: "hoy", ay: "hay", ai: "hay", ora: "hora", oras: "horas", aser: "hacer", acer: "hacer", hacerca: "acerca",
+  boy: "voy", q: "que", k: "que", ke: "que", qe: "que", xq: "por que", pq: "por que", xk: "por que", x: "por", pa: "para", pal: "para el", pala: "para la", oy: "hoy", ay: "hay", ai: "hay", ora: "hora", oras: "horas", aser: "hacer", acer: "hacer", hacerca: "acerca",
   sige: "sigue", sigen: "siguen", sigio: "siguio", mna: "manana", mnn: "manana", mñn: "manana", mñna: "manana", alas: "a las", ala: "a la", cel: "celular", tel: "telefono", wsp: "whatsapp", wasap: "whatsapp", guasap: "whatsapp", wpp: "whatsapp", msj: "mensaje", msg: "mensaje", porfa: "", porfis: "", plis: "", pls: "", grax: "gracias", d: "de", tb: "tambien", tmb: "tambien", cnto: "cuanto", cto: "cuanto", kn: "quien", pte: "paciente", pcte: "paciente", ctas: "citas", cta: "cita",
 };
 
@@ -21,7 +21,7 @@ const VOCABULARIO = `agenda agendar agendale agendame cita citas turno turnos ho
   recuperar dejaron venir vuelto volvieron foto fotos tomar tomarle espera sala atender atendimos atendidos nuevo nuevos nueva nuevas servicio servicios precio precios cuesta cuestan vale tratamiento tratamientos procedimiento sesion sesiones paquete paquetes queda quedan
   presupuesto presupuestos respuesta consentimiento consentimientos firmar firmado firma seguimiento seguimientos alerta aviso bloquea bloquear vacaciones cierra consulta consultas estadisticas siguiente sigue preparar preparame visita visitas ultima ultimo gracias ayuda puedes hacer necesito quiero dame dale ponle poner llamar llamarla llamarlo
   transferencia tarjeta efectivo arriendo guantes compre pague registro cedula documento lista marcar marca hecha lista liberaron libero liberadas ofrecer llenar valoracion control dermatologia todavia
-  saber debo suele suelen quiere puede antes sobre hicimos hicieron veces atiendo inscribe avisa avisale pregunto preguntar escribo ofrezco vacaciones agendas caja cuenta cuentas pago pagos doctora clinica trabajar`.split(/\s+/);
+  saber debo suele suelen quiere puede antes sobre hicimos hicieron veces atiendo inscribe avisa avisale pregunto preguntar escribo ofrezco vacaciones ponme voy urgencia urgente emergencia atiendo enciende apaga activa desactiva automatizaciones retraso retrasada atrasada demora demorada tarde minutos media avisales agendas caja cuenta cuentas pago pagos doctora clinica trabajar`.split(/\s+/);
 
 /** Palabras bien escritas que se parecen a las de arriba: no se tocan. */
 const CORRECTAS = new Set(

@@ -14,7 +14,7 @@ import { servicioPorDefecto, serviciosPara } from "@/lib/tarifas";
 import { crearTurno } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Aviso, Empty, Field, PageHeader } from "@/components/ui";
-import { fmtDiaISO, fmtFechaHora, hoyISO, sumarDias } from "@/lib/fechas";
+import { fmtDiaISO, fmtFechaHora, horaHHMM, hoyISO, sumarDias } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Nuevo turno" };
 
@@ -42,12 +42,20 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
 
   const sinHorario = pro && disp && !disp.bloqueo && disp.slots.length === 0 ? await proximoConHorario(pro.p.id, sede.id, fecha) : null;
 
-  const url = (f: string) => `/agenda/nuevo?fecha=${f}&profesional=${profesionalId ?? ""}&paciente=${pacienteSel}${servicioId ? `&servicio=${servicioId}` : ""}${reprogramar ? `&reprogramar=${reprogramar.id}` : ""}`;
+  // La doctora puede atender una urgencia cualquier día y a cualquier hora, aunque la agenda esté cerrada.
+  const puedeUrgencia = puede(u.rol, "urgencias") && !reprogramar;
+  const urgencia = puedeUrgencia && sp.urgencia === "1";
+  const url = (f: string) => `/agenda/nuevo?fecha=${f}&profesional=${profesionalId ?? ""}&paciente=${pacienteSel}${servicioId ? `&servicio=${servicioId}` : ""}${reprogramar ? `&reprogramar=${reprogramar.id}` : ""}${urgencia ? "&urgencia=1" : ""}`;
+  const botonUrgencia = puedeUrgencia && !urgencia && (
+    <Link href={`${url(fecha)}&urgencia=1`} className="btn-ghost w-fit">
+      Atender por urgencia
+    </Link>
+  );
   const libres = disp?.slots.filter((s) => s.estado === "libre").length ?? 0;
 
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader title={reprogramar ? "Reprogramar cita" : "Nuevo turno"} subtitle={`En ${sede.nombre}. Sólo se ofrecen horas dentro del horario del profesional.`} />
+      <PageHeader title={reprogramar ? "Reprogramar cita" : urgencia ? "Atender por urgencia" : "Nuevo turno"} subtitle={urgencia ? `En ${sede.nombre}. Cualquier día y a cualquier hora, aunque la agenda esté cerrada.` : `En ${sede.nombre}. Sólo se ofrecen horas dentro del horario del profesional.`} />
       {reprogramar && (
         <Aviso>
           Vas a mover la cita de <b>{pacInicial?.nombre}</b> del {fmtFechaHora(reprogramar.inicio)}. Al reservar la nueva hora, la anterior queda libre y marcada como reprogramada.
@@ -59,6 +67,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
       <form key={`${fecha}-${profesionalId ?? ""}-${servicioId ?? ""}`} action="/agenda/nuevo" className="card flex flex-wrap items-end gap-4 p-5">
         <input type="hidden" name="paciente" value={pacienteSel} />
         {reprogramar && <input type="hidden" name="reprogramar" value={reprogramar.id} />}
+        {urgencia && <input type="hidden" name="urgencia" value="1" />}
         <Field label="Profesional *">
           <select name="profesional" className="input min-w-64" defaultValue={profesionalId ?? ""} required>
             <option value="">Selecciona…</option>
@@ -84,7 +93,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
           <input type="date" name="fecha" min={hoy} defaultValue={fecha} className="input w-44" required />
         </Field>
         <button className="btn-primary">
-          <Search size={15} /> Ver huecos
+          <Search size={15} /> {urgencia ? "Cambiar" : "Ver huecos"}
         </button>
       </form>
 
@@ -93,12 +102,13 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
           <input type="hidden" name="profesionalId" value={pro.p.id} />
           <input type="hidden" name="duracion" value={disp.duracion} />
           {reprogramar && <input type="hidden" name="reprogramar" value={reprogramar.id} />}
+          {urgencia && <input type="hidden" name="urgencia" value="1" />}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="section-title">{pro.p.nombre}</h2>
               <p className="mt-1 text-sm text-muted first-letter:uppercase">
-                {fmtDiaISO(fecha)} · {disp.duracion} min · {libres} libres
+                {fmtDiaISO(fecha)} · {disp.duracion} min{urgencia ? "" : ` · ${libres} libres`}
               </p>
             </div>
             <div className="flex items-center gap-1 rounded-full bg-well p-1">
@@ -113,10 +123,22 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
             </div>
           </div>
 
-          {disp.bloqueo ? (
-            <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
-              <CalendarOff size={16} /> No se atiende este día: {disp.bloqueo.motivo}
-            </p>
+          {urgencia ? (
+            <div className="space-y-3">
+              <Field label="Hora *" hint={disp.bloqueo ? `Ese día la agenda está cerrada (${disp.bloqueo.motivo}). Sólo se abre para esta cita.` : "Puede ser fuera del horario o encima de otra cita."}>
+                <input type="datetime-local" name="inicio" defaultValue={`${fecha}T${hora ?? (fecha === hoy ? horaHHMM(new Date()) : "08:00")}`} min={`${hoy}T00:00`} className="input w-60" required />
+              </Field>
+              <Link href={url(fecha).replace("&urgencia=1", "")} className="inline-block text-sm font-semibold text-brand hover:underline">
+                Volver a las horas normales
+              </Link>
+            </div>
+          ) : disp.bloqueo ? (
+            <div className="space-y-4">
+              <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+                <CalendarOff size={16} /> No se atiende este día: {disp.bloqueo.motivo}
+              </p>
+              {botonUrgencia}
+            </div>
           ) : disp.slots.length === 0 ? (
             <Empty>
               {sinHorario?.dias.length ? (
@@ -136,6 +158,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                   </Link>
                 </>
               )}
+              {botonUrgencia && <div className="mt-4 flex justify-center">{botonUrgencia}</div>}
             </Empty>
           ) : (
             <fieldset>
@@ -162,10 +185,11 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                 Tachado = ocupado. Para darlo igual (urgencia), elígelo y marca <b>sobreturno</b>: quedan{" "}
                 {Math.max(0, disp.maxSobreturnos - disp.sobreturnosUsados)} de {disp.maxSobreturnos} ese día.
               </p>
+              {botonUrgencia && <div className="mt-3">{botonUrgencia}</div>}
             </fieldset>
           )}
 
-          {!disp.bloqueo && disp.slots.length > 0 && (
+          {(urgencia || (!disp.bloqueo && disp.slots.length > 0)) && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Paciente *">
@@ -221,10 +245,14 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                 <textarea name="notas" className="input" placeholder="Ej. traer exámenes de laboratorio" />
               </Field>
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <label className="inline-flex items-center gap-2 text-sm font-medium">
-                  <input type="checkbox" name="sobreturno" className="size-4 accent-[var(--color-brand)]" /> Es un sobreturno
-                </label>
-                <SubmitButton>{reprogramar ? "Mover la cita" : "Reservar turno"}</SubmitButton>
+                {urgencia ? (
+                  <span />
+                ) : (
+                  <label className="inline-flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" name="sobreturno" className="size-4 accent-[var(--color-brand)]" /> Es un sobreturno
+                  </label>
+                )}
+                <SubmitButton>{reprogramar ? "Mover la cita" : urgencia ? "Guardar la urgencia" : "Reservar turno"}</SubmitButton>
               </div>
             </>
           )}

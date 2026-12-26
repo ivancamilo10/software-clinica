@@ -8,6 +8,7 @@ import { AccionTurno, AtenderBtn, EstadoBtn } from "@/components/turno-botones";
 import { Avatar, Empty, ESTADOS, EstadoBadge, Fichas, LinkButton, PageHeader } from "@/components/ui";
 import { aMinutos, fmtDiaISO, fmtHora, horaHHMM, hoyISO, sumarDias } from "@/lib/fechas";
 import type { EstadoTurno } from "@/db/schema";
+import { rotuloSobreturno } from "@/lib/urgencias";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { atiende, puede } from "@/lib/permisos";
@@ -136,7 +137,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                     </Link>
                     <p className="text-[13px] text-muted">{[t.servicio ?? t.motivo ?? "Consulta", t.profesional, t.sala].filter(Boolean).join(", ")}</p>
                     <p className="mt-0.5 flex flex-wrap gap-1.5">
-                      {t.sobreturno && <span className="pill bg-rose-50 text-danger">Sobreturno</span>}
+                      {t.sobreturno && <span className="pill bg-rose-50 text-danger">{rotuloSobreturno(t.motivo)}</span>}
                       {t.packVendidoId && (
                         <Link href={`/packs/${t.packVendidoId}`} className="pill bg-emerald-50 text-emerald-800" title="Sesión de un paquete prepagado: no se cobra">
                           Paquete

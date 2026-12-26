@@ -25,9 +25,12 @@ test("Ctrl + K lleva a cualquier pantalla permitida, y el ingreso lleva el créd
   await page.goto("/login");
   await expect(page.getByText("LAOS Consultores S.A.S.")).toBeVisible();
   await ingresar(page, "recepcion");
-  await page.keyboard.press("Control+k");
   const caja = page.getByRole("combobox", { name: /Buscar paciente/ });
-  await expect(caja).toBeFocused();
+  // El atajo funciona cuando la página ya cargó del todo.
+  await expect(async () => {
+    await page.keyboard.press("Control+k");
+    await expect(caja).toBeFocused({ timeout: 500 });
+  }).toPass();
   await caja.fill("presu");
   await expect(page.getByRole("option", { name: /Presupuestos/ })).toBeVisible();
   await caja.press("Enter");

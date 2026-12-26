@@ -4,6 +4,15 @@ import { fmtDiaISO, horaHHMM, hoyISO } from "./fechas";
 
 export type Automatico = "inasistencias" | "paquetes" | "presupuestos" | "saldos" | "cumpleanos";
 
+/** Cómo se llama cada uno y cuándo sale. */
+export const AUTOMATICO_INFO: Record<Automatico, { titulo: string; cuando: string }> = {
+  inasistencias: { titulo: "Recuperar a quien no vino", cuando: "Al día siguiente de una cita marcada «No asistió», le ofrece otra fecha." },
+  paquetes: { titulo: "Sesiones por vencer", cuando: "Faltando 20 días para que venza un paquete con sesiones sin usar y sin cita puesta." },
+  presupuestos: { titulo: "Presupuesto sin respuesta", cuando: "A los 4 días de un presupuesto entregado que nadie ha aceptado ni rechazado. Una sola vez." },
+  saldos: { titulo: "Saldo pendiente", cuando: "Una vez al mes, si un presupuesto aceptado lleva más de 30 días sin abonos. No dice cuánto debe." },
+  cumpleanos: { titulo: "Feliz cumpleaños", cuando: "El día del cumpleaños. Si cae domingo o festivo, no se envía." },
+};
+
 /**
  * Cuándo se le puede escribir a un paciente para invitarlo, ofrecerle o cobrarle (Ley 2300 de 2023):
  * lunes a viernes de 7 a. m. a 7 p. m. y sábados de 8 a. m. a 3 p. m.; domingos y festivos, nunca. Aquí se usa un margen menor.

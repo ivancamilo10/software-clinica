@@ -6,6 +6,7 @@ import { getDisponibilidad, validarTurno } from "./disponibilidad";
 import { desdeInputLocal, hoyISO, sumarDias } from "./fechas";
 import { cancelarRecordatorios, procesarPendientes, programarRecordatorios } from "./recordatorios";
 import { salasCompatibles, salasLibres } from "./salas";
+import { motivoUrgencia } from "./urgencias";
 
 const { turnos, servicios, profesionales, profesionalSedes, sedes } = schema;
 
@@ -18,6 +19,8 @@ type Reserva = {
   salaId?: number | null; // sin indicar: se asigna una compatible y libre
   duracion?: number;
   sobreturno?: boolean;
+  /** Por urgencia se atiende cualquier día y a cualquier hora. Quien llama comprueba el permiso «urgencias»; nunca desde WhatsApp ni el portal. */
+  urgencia?: boolean;
   motivo?: string | null;
   notas?: string | null;
   origen: "recepcion" | "portal" | "whatsapp";
@@ -45,9 +48,10 @@ export async function reservar(r: Reserva): Promise<{ id: number; codigo: string
   if (!atiende) return { error: "Ese profesional no atiende en esa sede." };
   if (r.servicioId && !servicio) return { error: "Servicio no disponible." };
   const duracion = r.duracion ?? servicio?.duracion ?? atiende.duracion;
-  const sobreturno = r.sobreturno ?? false;
+  const urgencia = !!r.urgencia && r.origen === "recepcion";
+  const sobreturno = urgencia || (r.sobreturno ?? false);
 
-  const error = await validarTurno({ profesionalId: r.profesionalId, sedeId: r.sedeId, inicio: r.inicio, duracion, sobreturno, excepto: r.reprogramadoDe });
+  const error = urgencia ? null : await validarTurno({ profesionalId: r.profesionalId, sedeId: r.sedeId, inicio: r.inicio, duracion, sobreturno, excepto: r.reprogramadoDe });
   if (error) return { error };
 
   const compatibles = await salasCompatibles(r.sedeId, r.servicioId);
@@ -55,8 +59,8 @@ export async function reservar(r: Reserva): Promise<{ id: number; codigo: string
   if (salaId && !compatibles.some((s) => s.id === salaId)) return { error: "Ese servicio no se hace en la sala elegida." };
   if (compatibles.length) {
     const libres = await salasLibres(salaId ? [salaId] : compatibles.map((s) => s.id), r.inicio, duracion, r.reprogramadoDe);
-    if (!libres.length) return { error: salaId ? "La sala elegida está ocupada en ese horario. Elige otra sala u otra hora." : "No hay una sala libre para ese servicio en ese horario." };
-    salaId = libres[0];
+    if (!libres.length && !(urgencia && !salaId)) return { error: salaId ? "La sala elegida está ocupada en ese horario. Elige otra sala u otra hora." : "No hay una sala libre para ese servicio en ese horario." };
+    salaId = libres[0] ?? null; // una urgencia no espera sala
   }
 
   const codigo = randomBytes(16).toString("hex");
@@ -94,7 +98,7 @@ export async function reservar(r: Reserva): Promise<{ id: number; codigo: string
       inicio: r.inicio,
       duracion,
       sobreturno,
-      motivo: r.motivo ?? null,
+      motivo: urgencia ? motivoUrgencia(r.motivo) : (r.motivo ?? null),
       notas: r.notas ?? null,
       origen: r.origen,
       reprogramadoDe: r.reprogramadoDe ?? null,

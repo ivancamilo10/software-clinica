@@ -166,6 +166,7 @@ const TurnoSchema = z.object({
   motivo: z.string().max(200).optional(),
   notas: z.string().max(1000).optional(),
   sobreturno: z.literal("on").optional(),
+  urgencia: z.literal("1").optional(),
   servicioId: z.coerce.number().int().positive().optional(),
 });
 
@@ -174,7 +175,8 @@ export async function crearTurno(_: ActionState, fd: FormData): Promise<ActionSt
   const sede = await requerirSede(); // el turno se da en la sede donde está trabajando el usuario
   const parsed = TurnoSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
-  const { sobreturno: sobre, reprogramar, ...d } = parsed.data;
+  const { sobreturno: sobre, urgencia, reprogramar, ...d } = parsed.data;
+  if (urgencia) await requerir("urgencias");
   const sobreturno = sobre === "on";
   const inicio = desdeInputLocal(d.inicio);
 
@@ -185,7 +187,7 @@ export async function crearTurno(_: ActionState, fd: FormData): Promise<ActionSt
     if (!vieja || vieja.pacienteId !== d.pacienteId || !(await puedeOperarEnSede(vieja.sedeId))) return { error: "La cita que quieres mover no es de este paciente." };
   }
   // Horarios, bloqueos, cruces de profesional y sala, recordatorios y consentimiento: ver src/lib/reservas.ts.
-  const r = await reservar({ ...d, inicio, sedeId: sede.id, sobreturno, origen: "recepcion", reprogramadoDe: reprogramar });
+  const r = await reservar({ ...d, inicio, sedeId: sede.id, sobreturno, urgencia: !!urgencia, origen: "recepcion", reprogramadoDe: reprogramar });
   if (r.error !== undefined) return { error: r.error };
   revalidatePath("/agenda");
   revalidatePath("/");

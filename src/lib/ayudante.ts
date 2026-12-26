@@ -5,21 +5,26 @@ import { db, schema } from "@/db";
 import type { UsuarioSesion } from "./auth";
 import { normalizar } from "./asistente-nlu";
 import { elDia, enlaceWa, MAX, nombresEnBase, permitido, plural, primero, resolverPaciente, resolverServicio, serviciosDe, type Contexto } from "./ayudante-base";
+import { deQuien } from "./ayudante-avisos";
+import { bloqueoDelDia } from "./disponibilidad";
 import { CATALOGO, MAS, PERMISO_MAS } from "./ayudante-mas";
 import { CUMPLE, pideCatalogo, posiblesNombres, serviciosEn, type Fila, type Orden, type Respuesta } from "./ayudante-nlu";
 import { PREGUNTAS } from "./ayuda";
 import { GUIAS, PERMISO_RUTA } from "./guias";
 import { getDeudores } from "./deudas";
 import { filas } from "./facturacion";
-import { aMinutos, desdeInputLocal, fmtDiaISO, fmtFecha, fmtHora, fmtMoneda, hoyISO, rangoDia, sumarDias } from "./fechas";
+import { aMinutos, desdeInputLocal, fmtDiaISO, fmtFecha, fmtHora, fmtMoneda, horaHHMM, hoyISO, rangoDia, sumarDias } from "./fechas";
 import { getPorVencer, getProductosConStock } from "./inventario";
 import type { Permiso } from "./permisos";
 import { getAgenda } from "./queries";
+import { getManana } from "./manana";
+import { enVoz, frasePendiente } from "./manana-texto";
 import { getPorRecuperar } from "./recuperar";
 import { buscarHuecos, type Hueco } from "./reservas";
 import { getFinanzas, nombreMes } from "./tablero";
 import { getTareas } from "./tareas";
 import { normalizarCelular } from "./telefono";
+import { rutaVoz, textoDelDia } from "./voz";
 
 const { turnos, pacientes, servicios, profesionales } = schema;
 
@@ -68,6 +73,7 @@ async function agendar(c: Contexto, o: Orden): Promise<Respuesta> {
   const conServicio: Orden = dicho?.length === 1 ? { ...o, servicioId: dicho[0].id, servicio: undefined } : o;
   if ("r" in rp) return { ...rp.r, opciones: rp.r.opciones?.map((x) => ({ ...x, orden: { ...conServicio, pacienteId: x.orden.pacienteId, paciente: undefined } })), espera: rp.r.espera && { campo: "paciente", orden: { ...conServicio, paciente: undefined } } };
   const conPaciente: Orden = { ...conServicio, paciente: undefined, pacienteId: rp.p.id };
+  if (o.urgencia && permitido(c.u, "urgencias")) return urgencia(c, conPaciente, rp.p, dicho?.length === 1 ? dicho[0].nombre : undefined);
   const rs = await resolverServicio(c, conPaciente, `¿Qué servicio para ${rp.p.nombre}?`);
   if ("r" in rs) return rs.r;
   const base: Orden = { ...conPaciente, servicioId: rs.s.id, servicio: undefined };
@@ -91,6 +97,26 @@ async function agendar(c: Contexto, o: Orden): Promise<Respuesta> {
     texto: `${o.hora && o.fecha ? `A esa hora no hay espacio. ` : ""}${rs.s.nombre} para ${rp.p.nombre}: elige una hora${o.fecha ? ` para ${elDia(o.fecha)}` : ""} o escribe otro día.`,
     opciones: lista.map((h) => ({ label: etiqueta(h, varios, !o.fecha), orden: { ...base, fecha: h.valor.slice(0, 10), hora: horaDe(h.valor), franja: undefined, profesionalId: h.profesionalId } })),
     espera,
+  };
+}
+
+/** Por urgencia no se buscan huecos: se guarda el día y la hora que diga la doctora, aunque sea festivo. Sin hora y para hoy, es ahora. */
+async function urgencia(c: Contexto, o: Orden, p: { id: number; nombre: string }, servicio?: string): Promise<Respuesta> {
+  const q = await deQuien(c, o);
+  if ("r" in q) return q.r;
+  const hoy = hoyISO();
+  const dia = o.fecha ?? hoy;
+  const hora = o.hora ?? (dia === hoy ? horaHHMM(new Date()) : undefined);
+  if (!hora) return { texto: `¿A qué hora ${elDia(dia)}?`, espera: { campo: "cuando", orden: o } };
+  const cierre = await bloqueoDelDia(dia, c.sede.id, q.pro.id);
+  return {
+    texto: cierre ? `Ese día la agenda está cerrada (${cierre.motivo}). La abro sólo para esta urgencia.` : "Revisa los datos antes de guardar.",
+    confirmar: {
+      titulo: p.nombre,
+      lineas: [`Urgencia${servicio ? `: ${servicio}` : ""}`, `${fmtDiaISO(dia)}, ${fmtHora(desdeInputLocal(`${dia}T${hora}`))}`, `${q.pro.nombre} en ${c.sede.nombre}`],
+      boton: "Guardar la urgencia",
+      accion: { tipo: "cita", pacienteId: p.id, servicioId: o.servicioId, profesionalId: q.pro.id, inicio: `${dia}T${hora}`, urgencia: true },
+    },
   };
 }
 
@@ -359,7 +385,9 @@ async function resumen(c: Contexto): Promise<Respuesta> {
   }
   if (permitido(u, "caja")) lista.push({ titulo: "Pacientes que deben", valor: String((await getDeudores(sede.id)).length), href: "/deudas" });
   if (permitido(u, "inventario")) lista.push({ titulo: "Productos en el mínimo", valor: String((await bajos(sede.id)).length), href: "/inventario" });
-  return { texto: `Así va ${sede.nombre} hoy.`, filas: lista };
+  if (!permitido(u, "clinico")) return { texto: `Así va ${sede.nombre} hoy.`, filas: lista };
+  const m = await getManana(u, sede.id);
+  return { texto: enVoz(m.dia, m.pendientes), audio: rutaVoz(textoDelDia(u.nombre, m)), filas: [...m.pendientes.map((p) => ({ titulo: frasePendiente(p), href: p.href })), ...lista] };
 }
 
 async function tarea(c: Contexto, o: Orden): Promise<Respuesta> {
@@ -463,10 +491,11 @@ function catalogo({ u }: Contexto): Respuesta {
 /** Ejemplos que sí puede usar quien pregunta. Son los mismos botones del comienzo. */
 export function sugerencias(u: UsuarioSesion): { label: string; orden: Orden }[] {
   const todas: { label: string; orden: Orden }[] = [
-    { label: "¿Cómo va el día?", orden: { herramienta: "resumen" } },
+    { label: "Ponme al día", orden: { herramienta: "resumen" } },
     { label: "Citas de mañana", orden: { herramienta: "agenda", fecha: sumarDias(hoyISO(), 1) } },
     { label: "Preparar al que sigue", orden: { herramienta: "siguiente" } },
     { label: "Dar una cita", orden: { herramienta: "agendar" } },
+    { label: "Voy tarde: avísales", orden: { herramienta: "demora" } },
     { label: "Recordar las citas de mañana", orden: { herramienta: "sin_confirmar" } },
     { label: "¿Cuánto entró este mes?", orden: { herramienta: "ingresos" } },
     { label: "¿Quién debe?", orden: { herramienta: "deudas" } },

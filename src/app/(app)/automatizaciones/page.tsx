@@ -4,20 +4,12 @@ import { ConfigForm } from "@/components/config-form";
 import { Aviso, PageHeader } from "@/components/ui";
 import { requerir } from "@/lib/auth";
 import { AUTOMATICOS, getAutomatizaciones } from "@/lib/automatizaciones";
-import { MENSAJES, type Automatico } from "@/lib/automatizaciones-reglas";
+import { AUTOMATICO_INFO, MENSAJES } from "@/lib/automatizaciones-reglas";
 import { getConfig } from "@/lib/configuracion";
 import { hoyISO, sumarDias } from "@/lib/fechas";
 import { modo } from "@/lib/modos";
 
 export const metadata: Metadata = { title: "Automatizaciones" };
-
-const NUEVAS: Record<Automatico, { titulo: string; cuando: string }> = {
-  inasistencias: { titulo: "Recuperar a quien no vino", cuando: "Al día siguiente de una cita marcada «No asistió», le ofrece otra fecha." },
-  paquetes: { titulo: "Sesiones por vencer", cuando: "Faltando 20 días para que venza un paquete con sesiones sin usar y sin cita puesta." },
-  presupuestos: { titulo: "Presupuesto sin respuesta", cuando: "A los 4 días de un presupuesto entregado que nadie ha aceptado ni rechazado. Una sola vez." },
-  saldos: { titulo: "Saldo pendiente", cuando: "Una vez al mes, si un presupuesto aceptado lleva más de 30 días sin abonos. No dice cuánto debe." },
-  cumpleanos: { titulo: "Feliz cumpleaños", cuando: "El día del cumpleaños. Si cae domingo o festivo, no se envía." },
-};
 
 export default async function AutomatizacionesPage() {
   await requerir("configuracion");
@@ -60,8 +52,8 @@ export default async function AutomatizacionesPage() {
                 <label className="flex cursor-pointer items-start gap-4">
                   <input type="checkbox" role="switch" name={t} defaultChecked={c[t]} className="interruptor mt-0.5" />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{NUEVAS[t].titulo}</span>
-                    <span className="block text-sm text-muted">{NUEVAS[t].cuando}</span>
+                    <span className="block font-semibold">{AUTOMATICO_INFO[t].titulo}</span>
+                    <span className="block text-sm text-muted">{AUTOMATICO_INFO[t].cuando}</span>
                   </span>
                   <span className="shrink-0 text-right text-sm text-muted">
                     <b className="block text-lg font-semibold tabular-nums leading-tight text-ink">{porSalir[t]}</b>

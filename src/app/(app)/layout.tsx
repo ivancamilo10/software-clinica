@@ -54,6 +54,12 @@ async function ModoPrueba() {
   );
 }
 
+/** La voz es para la doctora y la administración: a las asesoras no les sale. */
+async function Agente() {
+  const u = await getUsuarioActual();
+  return <Ayudante conVoz={puede(u.rol, "clinico")} />;
+}
+
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen bg-frame">
@@ -83,7 +89,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <SedeSesion />
             </Suspense>
             <Suspense fallback={null}>
-              <Ayudante />
+              <Agente />
             </Suspense>
             <Suspense fallback={null}>
               <GuiaPantalla />

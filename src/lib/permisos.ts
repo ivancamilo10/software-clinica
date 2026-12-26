@@ -20,6 +20,7 @@ const MATRIZ = {
   agenda: ["admin", "medico", "recepcion", "auditor"], // ver la agenda
   operarAgenda: ["admin", "medico", "recepcion"], // cambiar el estado de una cita
   agendar: ["admin", "recepcion"], // crear turnos
+  urgencias: ["admin"], // atender fuera de horario, en festivo o con la agenda cerrada: lo decide la doctora
   recordatorios: ["admin", "recepcion"], // cola de recordatorios y enlace al portal de reservas
   disponibilidad: ["admin", "recepcion"], // horarios de atención, licencias, feriados y cierres
   pacientes: ["admin", "medico", "recepcion", "auditor"], // ver datos administrativos

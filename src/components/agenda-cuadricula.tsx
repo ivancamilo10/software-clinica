@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { EstadoTurno } from "@/db/schema";
 import { ESTADOS } from "@/components/ui";
+import { rotuloSobreturno } from "@/lib/urgencias";
 import { aMinutos, deMinutos, fmtHora } from "@/lib/fechas";
 
 type TurnoCuadricula = {
@@ -75,7 +76,7 @@ export function AgendaCuadricula({ turnos, columnas, ahora }: { ahora?: number; 
                       </span>
                       <span className="block truncate text-xs text-muted">
                         {ESTADOS[t.estado].label}
-                        {t.sobreturno ? ", sobreturno" : ""}
+                        {t.sobreturno ? `, ${rotuloSobreturno(t.motivo).toLowerCase()}` : ""}
                         {t.servicio ?? t.motivo ? `, ${t.servicio ?? t.motivo}` : ""}
                         {t.sala ? ` (${t.sala})` : ""}
                       </span>

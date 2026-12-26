@@ -6,7 +6,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Banknote, BellRinging, CalendarDays, CalendarPlus, ChatsCircle, Clock, Eye, Gauge, History, ListChecks, Package, Send, Wallet, X } from "@/components/iconos";
+import { Dictar } from "@/components/dictar";
+import { Escuchar } from "@/components/escuchar";
 import { hacerConAyudante, pedirAyudante, sugerenciasAyudante, type PedidoAyudante } from "@/lib/ayudante-actions";
+import { paraOir } from "@/lib/manana-texto";
 import { NOMBRE_AGENTE, type Accion, type Espera, type Herramienta, type Orden, type Respuesta } from "@/lib/ayudante-nlu";
 
 type Turno = { id: number; mio: string } | { id: number; r: Respuesta };
@@ -46,10 +49,10 @@ const Etiqueta = ({ className = "" }: { className?: string }) => (
  * Chat del equipo con el software. Vive en el marco de la aplicación: la conversación sigue abierta al cambiar de pantalla
  * y se borra al recargar (no se guarda en ninguna parte, porque nombra pacientes).
  */
-export function Ayudante() {
+export function Ayudante({ conVoz }: { conVoz: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [turnos, setTurnos] = useState<Turno[]>([]);
-  const [inicio, setInicio] = useState<{ label: string; orden: Orden }[] | null>(null);
+  const [inicio, setInicio] = useState<{ saludo: string | null; lista: { label: string; orden: Orden }[] } | null>(null);
   const [frase, setFrase] = useState("");
   const [pendiente, empezar] = useTransition();
   const pregunta = useRef<HTMLLIElement>(null);
@@ -75,7 +78,7 @@ export function Ayudante() {
   const abrir = () => {
     origen.current = document.activeElement;
     setAbierto(true);
-    if (!inicio) sugerenciasAyudante().then(setInicio, () => setInicio([]));
+    if (!inicio) sugerenciasAyudante().then(setInicio, () => setInicio({ saludo: null, lista: [] }));
   };
   useEffect(() => {
     if (!abierto) return;
@@ -149,8 +152,9 @@ export function Ayudante() {
               <div>
                 <Sello className="size-28" />
                 <p className="con-remate mt-5 text-[1.75rem] font-semibold leading-tight">¿Qué necesitas?</p>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted">Soy la agente de IA de la doctora. Escríbeme como se lo dirías a una persona: «agenda a Laura Gómez para el viernes a las 3».</p>
-                {inicio === null ? <span className="esqueleto mt-6 block h-40 w-full" /> : <Opciones lista={inicio} elegir={elegir} pendiente={pendiente} columna />}
+                {inicio?.saludo && <p className="mt-2 text-lg leading-snug">{inicio.saludo}</p>}
+                <p className="mt-2 text-[15px] leading-relaxed text-muted">Pídeme varias cosas a la vez, como se lo dirías a una persona: «agenda a Laura Gómez el viernes a las 3 y bloquea el sábado».</p>
+                {inicio === null ? <span className="esqueleto mt-6 block h-40 w-full" /> : <Opciones lista={inicio.lista} elegir={elegir} pendiente={pendiente} columna />}
               </div>
             )}
             <ol className="space-y-5">
@@ -159,7 +163,7 @@ export function Ayudante() {
                   {"mio" in t ? (
                     <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand px-4 text-white py-2.5 text-[15px] [overflow-wrap:anywhere]">{t.mio}</p>
                   ) : (
-                    <Contestacion r={t.r} activa={i === turnos.length - 1 && !pendiente} elegir={elegir} aceptar={aceptar} navegar={navegar} descartar={() => agregar({ r: { texto: "No guardé nada." } })} />
+                    <Contestacion conVoz={conVoz} r={t.r} activa={i === turnos.length - 1 && !pendiente} elegir={elegir} aceptar={aceptar} navegar={navegar} descartar={() => agregar({ r: { texto: "No guardé nada." } })} />
                   )}
                 </li>
               ))}
@@ -180,11 +184,12 @@ export function Ayudante() {
           >
             <div className="flex items-center gap-1 rounded-full border border-[#94a3b8] bg-card p-1 transition-shadow focus-within:border-brand focus-within:shadow-[var(--shadow-focus)]">
               <input ref={campo} value={frase} onChange={(e) => setFrase(e.target.value)} maxLength={500} autoComplete="off" enterKeyHint="send" aria-label="Tu pedido" placeholder={espera ? "Escribe tu respuesta" : "Escribe tu pedido"} className="h-11 min-w-0 flex-1 bg-transparent px-4 text-base !outline-none placeholder:text-faint" />
+              <Dictar alHablar={setFrase} alTerminar={escribir} ocupado={pendiente} />
               <button className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-600 disabled:cursor-default disabled:bg-well disabled:text-faint" disabled={pendiente || !frase.trim()} aria-label="Enviar pedido">
                 <Send size={18} />
               </button>
             </div>
-            <p className="mt-2 px-1 text-[13px] text-muted">No da consejos médicos. Nada cambia sin que lo confirmes.</p>
+            <p className="mt-2 px-1 text-[13px] text-muted">No da consejos médicos. Nada cambia sin que lo confirmes. <span className="hidden pointer-coarse:inline">Para hablarle, usa el micrófono del teclado.</span></p>
           </form>
         </section>,
         document.body, // fuera de la barra superior, para quedar por encima del menú del celular
@@ -219,7 +224,7 @@ function Opciones({ lista, elegir, pendiente, columna = false }: { lista: { labe
   );
 }
 
-function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: Respuesta; activa: boolean; elegir: (l: string, o: Orden) => void; aceptar: (l: string, a: Accion) => void; navegar: () => void; descartar: () => void }) {
+function Contestacion({ r, activa, elegir, aceptar, navegar, descartar, parte = false, conVoz = false }: { parte?: boolean; conVoz?: boolean; r: Respuesta; activa: boolean; elegir: (l: string, o: Orden) => void; aceptar: (l: string, a: Accion) => void; navegar: () => void; descartar: () => void }) {
   return (
     <div className="max-w-full">
       <p className={`max-w-prose text-[15px] leading-relaxed [overflow-wrap:anywhere] ${r.error ? "text-danger" : ""}`} role={r.error ? "alert" : undefined}>
@@ -256,6 +261,13 @@ function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: R
           ))}
         </ul>
       )}
+      {r.partes && r.partes.length > 0 && (
+        <div className="mt-3 space-y-4 border-l-2 border-line pl-4">
+          {r.partes.map((p, i) => (
+            <Contestacion key={i} r={p} activa={activa} elegir={elegir} aceptar={aceptar} navegar={navegar} descartar={descartar} parte />
+          ))}
+        </div>
+      )}
       {r.confirmar && (
         <div className="mt-3 rounded-xl border-2 border-brand bg-card p-4">
           <p className="text-lg font-semibold">{r.confirmar.titulo}</p>
@@ -288,6 +300,11 @@ function Contestacion({ r, activa, elegir, aceptar, navegar, descartar }: { r: R
         <Link href={r.enlace.href} onClick={navegar} className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand hover:underline">
           {r.enlace.label}
         </Link>
+      )}
+      {conVoz && activa && !parte && !r.confirmar && (
+        <div className="mt-3">
+          <Escuchar texto={paraOir([r.texto, ...(r.partes ?? []).map((p) => p.texto)].join(" "))} audio={r.audio} />
+        </div>
       )}
     </div>
   );

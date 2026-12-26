@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { normalizar } from "./asistente-nlu";
+import { automatizar, avisarCierre, citasEntre, demora, deQuien } from "./ayudante-avisos";
 import { elDia, enlaceWa, MAX, nombrado, permitido, plural, primero, resolverPaciente, type Contexto } from "./ayudante-base";
 import { leerGasto, leerPacienteNuevo, posiblesNombres, serviciosEn, type Fila, type Herramienta, type Orden, type Respuesta } from "./ayudante-nlu";
 import { getNotas, tareasDePacientes } from "./cuenta";
@@ -41,6 +42,9 @@ export const PERMISO_MAS: Partial<Record<Herramienta, Permiso>> = {
   gasto: "egresos",
   bloquear: "disponibilidad",
   nuevo_paciente: "editarPaciente",
+  demora: "operarAgenda",
+  avisar_cierre: "disponibilidad",
+  automatizar: "configuracion",
 };
 
 const POR_ATENDER = ["en_sala", "confirmado", "pendiente"];
@@ -366,27 +370,14 @@ async function bloquear(c: Contexto, o: Orden): Promise<Respuesta> {
   if (!o.fecha) return { texto: "¿Qué día no hay consulta? Por ejemplo «el viernes de 2 a 5» o «del 5 al 10 de enero».", espera: { campo: "cuando", orden: cuando } };
   const hasta = o.hasta && o.hasta >= o.fecha ? o.hasta : o.fecha;
   if (hasta < hoyISO()) return { texto: "Esa fecha ya pasó. ¿Qué día cierro?", espera: { campo: "cuando", orden: cuando } };
-  const pros = await db.select({ id: profesionales.id, nombre: profesionales.nombre }).from(profesionales).where(eq(profesionales.activo, true)).orderBy(asc(profesionales.nombre));
-  const pro = pros.find((p) => p.id === (o.profesionalId ?? c.u.profesionalId)) ?? (pros.length === 1 ? pros[0] : undefined);
-  if (!pro) return { texto: "¿La agenda de quién?", opciones: pros.slice(0, 12).map((p) => ({ label: p.nombre, orden: { ...o, profesionalId: p.id } })) };
+  const q = await deQuien(c, o);
+  if ("r" in q) return q.r;
+  const { pro } = q;
   const [horaDesde, horaHasta] = o.hora && o.horaHasta && o.hora < o.horaHasta ? [o.hora, o.horaHasta] : [];
-  const citas = await db
-    .select({ inicio: turnos.inicio, nombre: nombreSql })
-    .from(turnos)
-    .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
-    .where(
-      and(
-        eq(turnos.profesionalId, pro.id),
-        gte(turnos.inicio, rangoDia(o.fecha).inicio),
-        lt(turnos.inicio, rangoDia(hasta).fin),
-        inArray(turnos.estado, ["pendiente", "confirmado"]),
-        horaDesde ? sql`to_char(${turnos.inicio} at time zone 'America/Bogota', 'HH24:MI') < ${horaHasta} and to_char((${turnos.inicio} + ${turnos.duracion} * interval '1 minute') at time zone 'America/Bogota', 'HH24:MI') > ${horaDesde}` : undefined,
-      ),
-    )
-    .orderBy(asc(turnos.inicio));
+  const citas = await citasEntre({ profesionalId: pro.id, desde: o.fecha, hasta, horaDesde, horaHasta });
   const horas = !horaDesde ? "Todo el día" : horaDesde === "00:00" ? "Por la mañana" : horaHasta === "23:59" ? "Por la tarde" : `De ${horaDesde} a ${horaHasta}`;
   return {
-    texto: citas.length ? `Ojo: ya hay ${plural(citas.length, "cita", "citas")} en ese tiempo. No se cancelan solas; hay que moverlas.` : "Nadie podrá tomar cita en ese tiempo, ni por WhatsApp.",
+    texto: citas.length ? `Ojo: ya hay ${plural(citas.length, "cita", "citas")} en ese tiempo. Cuando cierres, les puedo escribir para que elijan otra fecha.` : "Nadie podrá tomar cita en ese tiempo, ni por WhatsApp.",
     filas: citas.slice(0, 8).map((t) => ({ titulo: t.nombre, detalle: `${fmtFecha(t.inicio)}, ${fmtHora(t.inicio)}` })),
     confirmar: { titulo: pro.nombre, lineas: [hasta === o.fecha ? fmtDiaISO(o.fecha) : `Del ${fmtDiaISO(o.fecha).toLocaleLowerCase("es")} al ${fmtDiaISO(hasta).toLocaleLowerCase("es")}`, horas], boton: "Cerrar la agenda", accion: { tipo: "bloqueo", profesionalId: pro.id, desde: o.fecha, hasta, horaDesde, horaHasta, motivo: "Sin consulta" } },
   };
@@ -404,7 +395,7 @@ async function nuevoPaciente(c: Contexto, o: Orden): Promise<Respuesta> {
   };
 }
 
-export const MAS: Partial<Record<Herramienta, Funcion>> = { siguiente, historial, sesiones, precio, liberadas, espera, riesgo, seguimiento, firmas, semana, estadisticas, presupuestos, no_vino: noVino, alerta, tarea_hecha: tareaHecha, gasto, bloquear, nuevo_paciente: nuevoPaciente };
+export const MAS: Partial<Record<Herramienta, Funcion>> = { siguiente, historial, sesiones, precio, liberadas, espera, riesgo, seguimiento, firmas, semana, estadisticas, presupuestos, no_vino: noVino, alerta, tarea_hecha: tareaHecha, gasto, bloquear, nuevo_paciente: nuevoPaciente, demora, avisar_cierre: avisarCierre, automatizar };
 
 /** Todo lo que sabe hacer, por temas. Cada opción se prueba tocándola. */
 export const CATALOGO: { titulo: string; opciones: { label: string; orden: Orden }[] }[] = [
@@ -420,6 +411,7 @@ export const CATALOGO: { titulo: string; opciones: { label: string; orden: Orden
       { label: "Horas libres", orden: { herramienta: "huecos" } },
       { label: "Quién no vino hoy", orden: { herramienta: "no_vino" } },
       { label: "Cerrar un día", orden: { herramienta: "bloquear" } },
+      { label: "Avisar que voy tarde", orden: { herramienta: "demora" } },
     ],
   },
   {
@@ -461,7 +453,8 @@ export const CATALOGO: { titulo: string; opciones: { label: string; orden: Orden
   {
     titulo: "El equipo",
     opciones: [
-      { label: "Cómo va el día", orden: { herramienta: "resumen" } },
+      { label: "Ponerme al día", orden: { herramienta: "resumen" } },
+      { label: "Mensajes que salen solos", orden: { herramienta: "automatizar" } },
       { label: "Pacientes atendidos este mes", orden: { herramienta: "estadisticas" } },
       { label: "Crear una tarea", orden: { herramienta: "tarea" } },
       { label: "Marcar una tarea hecha", orden: { herramienta: "tarea_hecha" } },

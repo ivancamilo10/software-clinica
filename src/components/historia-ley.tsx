@@ -18,7 +18,17 @@ const REGLAS: { pide: string; hace: string; norma: string }[] = [
   { pide: "Reserva de la historia", hace: "La abre quien atiende al paciente; por emergencia, otro profesional con un motivo escrito. Cada vez que se ve o se imprime queda en la auditoría.", norma: "Ley 23 de 1981" },
   { pide: "Autorización del paciente", hace: "Los consentimientos se firman en pantalla, quedan con su historia y se pueden revocar.", norma: "Ley 23 de 1981 y Ley 1581 de 2012" },
   { pide: "Conservarla al menos 15 años", hace: "El software la guarda 20 años desde la última atención y no deja borrarla.", norma: "Resolución 839 de 2017" },
-  { pide: "Poder compartirla con otras instituciones", hace: "Se exporta en HL7 FHIR R4, el formato de intercambio, y en PDF para el paciente.", norma: "Ley 2015 de 2020 y Resolución 866 de 2021" },
+  { pide: "Que el paciente pueda tenerla", hace: "Se le entrega completa en PDF, y queda anotado para quién fue la copia.", norma: "Ley 23 de 1981 y Ley 2015 de 2020" },
+  { pide: "Poder compartirla con otras instituciones", hace: "Se exporta en HL7 FHIR R4, el formato de intercambio.", norma: "Ley 2015 de 2020 y Resolución 866 de 2021" },
+];
+
+const NORMAS: { norma: string; trata: string; clinica: string }[] = [
+  { norma: "Resolución 1995 de 1999", trata: "Cómo se escribe, se firma y se reserva la historia clínica.", clinica: "Aplica a cada consulta." },
+  { norma: "Resolución 839 de 2017", trata: "Cuánto tiempo se conserva y cómo se custodia.", clinica: "Aplica a todas las historias." },
+  { norma: "Ley 2015 de 2020 y Resolución 866 de 2021", trata: "Historia clínica electrónica que se puede compartir y los datos que lleva.", clinica: "Aplica." },
+  { norma: "Resolución 1888 de 2025", trata: "Resumen Digital de Atención (RDA) para el Ministerio.", clinica: "Aplica. Falta conectar el envío." },
+  { norma: "Resolución 1799 de 2026", trata: "Agrega al RDA la entrega de medicamentos.", clinica: "Sólo si la clínica tiene servicio farmacéutico." },
+  { norma: "Circular Externa 019 de 2026", trata: "Pasa al RDA los medicamentos que se pagan con recursos de las EPS.", clinica: "No aplica a la consulta particular." },
 ];
 
 export async function HistoriaLey({ rol }: { rol: Rol }) {
@@ -55,6 +65,18 @@ export async function HistoriaLey({ rol }: { rol: Rol }) {
         ))}
       </dl>
 
+      <h3 className="mt-8 font-semibold">Normas vigentes</h3>
+      <ul className="mt-2 divide-y divide-line">
+        {NORMAS.map((x) => (
+          <li key={x.norma} className="grid gap-x-6 gap-y-1 py-3 md:grid-cols-[1.1fr_1.6fr_1.2fr]">
+            <span className="font-semibold">{x.norma}</span>
+            <span>{x.trata}</span>
+            <span className="text-muted">{x.clinica}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm text-muted">En julio de 2026 el Ministerio publicó un proyecto que uniría las resoluciones 1995 y 839. Mientras no se expida, siguen vigentes.</p>
+
       <div className="mt-7 rounded-lg bg-oro-50 p-4">
         <h3 className="font-semibold">Lo que falta</h3>
         <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -68,7 +90,7 @@ export async function HistoriaLey({ rol }: { rol: Rol }) {
               )}
             </li>
           )}
-          <li>Enviar el resumen de cada atención al Ministerio (Resolución 1888 de 2025). El software ya prepara el archivo, pero todavía no lo envía: falta el registro de la clínica como prestador.</li>
+          <li>Enviar el RDA al Ministerio. El software genera el resumen de la historia, pero todavía no lo envía: falta el registro de la clínica como prestador y validar el archivo con el Ministerio.</li>
         </ul>
       </div>
     </section>

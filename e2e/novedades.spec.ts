@@ -83,7 +83,8 @@ test.describe("novedades", () => {
     await page.goto("/historias?q=000000"); // se encuentra por documento
     const ley = page.getByRole("region", { name: "Historia clínica basada en la ley colombiana" });
     await expect(ley.getByText(/consultas firmadas están intactas/)).toBeVisible();
-    await expect(ley.getByText("Resolución 839 de 2017")).toBeVisible();
+    await expect(ley.getByText("Resolución 839 de 2017").first()).toBeVisible();
+    await expect(ley.getByText("Resolución 1799 de 2026")).toBeVisible();
     if (process.env.CAPTURA) {
       await page.screenshot({ path: `${process.env.CAPTURA}/ley.png`, fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });

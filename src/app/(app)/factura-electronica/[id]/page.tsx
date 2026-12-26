@@ -6,10 +6,11 @@ import { ArrowLeft, Download } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
 import { ripsDeFacturaElectronica } from "@/lib/facturacion";
-import { ESTADOS_FE, getFacturaElectronica } from "@/lib/fe";
-import { actualizarArchivos, anularBorrador, corregirCliente, emitir, reenviar } from "@/lib/fe-actions";
+import { ESTADOS_FE, facturaDeEjemplo, getFacturaElectronica } from "@/lib/fe";
+import { actualizarArchivos, editarFactura, emitir, reenviar } from "@/lib/fe-actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { ClienteFactura } from "@/components/factura-form";
+import { ClienteFactura, LineasFactura } from "@/components/factura-form";
+import { EliminarFactura } from "@/components/eliminar-factura";
 import { Aviso } from "@/components/ui";
 import { fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
@@ -17,11 +18,13 @@ export const metadata: Metadata = { title: "Factura electrónica" };
 
 export default async function FacturaPage({ params }: PageProps<"/factura-electronica/[id]">) {
   const u = await requerir("facturaElectronica");
-  const data = await getFacturaElectronica(Number((await params).id) || 0);
+  const { id } = await params;
+  const ejemplo = id === "ejemplo";
+  const data: Awaited<ReturnType<typeof getFacturaElectronica>> = ejemplo ? facturaDeEjemplo() : await getFacturaElectronica(Number(id) || 0);
   if (!data) notFound();
   const { f, items, eventos } = data;
   const e = ESTADOS_FE[f.estado as keyof typeof ESTADOS_FE];
-  const edita = puede(u.rol, "emitirFactura");
+  const edita = !ejemplo && puede(u.rol, "emitirFactura");
   const abierta = f.estado === "borrador" || f.estado === "rechazada";
   const rips = f.salud && f.estado === "aceptada" && puede(u.rol, "facturacion") ? await ripsDeFacturaElectronica(f) : null;
   const qr = f.qr ? await QRCode.toDataURL(f.qr, { margin: 1, width: 220 }) : null;
@@ -35,15 +38,15 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
         <div>
           <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">{f.numero ?? `Borrador #${f.id}`}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2">
-            <span className={`pill ${e.cls}`}>{e.l}</span>
+            {!ejemplo && <span className={`pill ${e.cls}`}>{e.l}</span>}
             {f.salud && <span className="pill bg-brand-50 text-brand">Sector salud</span>}
-            {f.simulada && <span className="pill bg-oro-50 text-oro">De prueba, sin validez fiscal</span>}
+            {f.simulada && <span className="pill bg-oro-50 text-oro">{ejemplo ? "Ejemplo" : "De prueba"}, sin validez fiscal</span>}
             <span className="text-2xl font-semibold tabular-nums">{fmtMoneda(f.total)}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {f.pdfId && (
-            <a href={`/documentos/${f.pdfId}`} target="_blank" rel="noreferrer" className="btn-ghost">
+          {(ejemplo || f.pdfId) && (
+            <a href={ejemplo ? "/factura-electronica/ejemplo/pdf" : `/documentos/${f.pdfId}`} target="_blank" rel="noreferrer" className="btn-ghost">
               <Download size={16} /> PDF
             </a>
           )}
@@ -67,6 +70,12 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
         </div>
       </div>
 
+      {ejemplo && (
+        <Aviso tono="aviso" className="mb-6">
+          Así queda una factura cuando la DIAN la acepta. Los datos y los precios son inventados: no suma en tus cuentas ni se envió a la DIAN.
+        </Aviso>
+      )}
+
       {f.errores && (
         <Aviso tono="error" className="mb-6">
           <p className="font-semibold">{f.estado === "rechazada" ? "La DIAN no la aceptó por esto:" : "No se pudo emitir:"}</p>
@@ -75,20 +84,22 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
               <li key={x}>{x}</li>
             ))}
           </ul>
-          {f.estado === "rechazada" && <p className="mt-2">Corrige los datos del cliente aquí abajo y vuelve a emitir.</p>}
+          {f.estado === "rechazada" && <p className="mt-2">Corrige los datos aquí abajo y vuelve a emitir.</p>}
         </Aviso>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className={`grid gap-6 ${edita && abierta ? "" : "lg:grid-cols-[minmax(0,1fr)_300px]"}`}>
         <div className="min-w-0 space-y-6">
           <section className="card p-6">
             {edita && abierta ? (
               <>
                 <h2 className="section-title mb-4">Datos del cliente</h2>
-                <ActionForm action={corregirCliente} exito="Datos guardados. Ya puedes emitir." className="space-y-4">
+                <ActionForm action={editarFactura} exito="Cambios guardados. Ya puedes emitir." className="space-y-4">
                   <input type="hidden" name="id" value={f.id} />
                   <ClienteFactura c={{ tipoDoc: f.clienteTipoDoc, documento: f.clienteDocumento, nombre: f.clienteNombre, email: f.clienteEmail, telefono: f.clienteTelefono, direccion: f.clienteDireccion, municipio: f.clienteMunicipio }} metodoPago={f.metodoPago} venceEn={f.venceEn} observacion={f.observacion} />
-                  <SubmitButton>Guardar datos</SubmitButton>
+                  <h2 className="section-title pt-4">Qué se cobra</h2>
+                  <LineasFactura iniciales={items.map((i) => ({ codigo: i.codigo, descripcion: i.descripcion, cantidad: i.cantidad, precioUnitario: Number(i.precioUnitario), descuentoPct: Number(i.descuentoPct), ivaPct: i.ivaPct, excluido: i.excluido }))} />
+                  <SubmitButton>Guardar cambios</SubmitButton>
                 </ActionForm>
               </>
             ) : (
@@ -107,7 +118,7 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
               </>
             )}
           </section>
-          <section className="card overflow-x-auto">
+          {!(edita && abierta) && <section className="card overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-muted">
@@ -155,7 +166,7 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
                 </tr>
               </tfoot>
             </table>
-          </section>
+          </section>}
         </div>
 
         <aside className="space-y-6">
@@ -195,7 +206,7 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
               )}
             </section>
           )}
-          <section>
+          {eventos.length > 0 && <section>
             <h2 className="section-title mb-3">Qué ha pasado</h2>
             <ol className="space-y-3 text-sm">
               {eventos.map(({ e: x, usuario }) => (
@@ -208,12 +219,9 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
                 </li>
               ))}
             </ol>
-          </section>
+          </section>}
           {edita && abierta && (
-            <form action={anularBorrador}>
-              <input type="hidden" name="id" value={f.id} />
-              <button className="cursor-pointer text-sm font-semibold text-muted hover:text-danger">Descartar este borrador</button>
-            </form>
+            <EliminarFactura id={f.id} nombre={f.numero ?? `Borrador #${f.id}`} />
           )}
         </aside>
       </div>

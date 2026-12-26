@@ -10,6 +10,8 @@ import { getSedeActual, getSedesPermitidas } from "@/lib/sede";
 import { SedeSelector } from "@/components/shell/sede-selector";
 import { BusquedaRapida } from "@/components/shell/busqueda-rapida";
 import { Ayudante } from "@/components/shell/ayudante";
+import { SaludoDelDia } from "@/components/shell/saludo-del-dia";
+import { vozNatural } from "@/lib/voz";
 import { GuiaPantalla } from "@/components/shell/guia-pantalla";
 import { MODULO_DE, nombreRol, puede } from "@/lib/permisos";
 import { moduloActivo } from "@/lib/plan";
@@ -57,7 +59,13 @@ async function ModoPrueba() {
 /** La voz es para la doctora y la administración: a las asesoras no les sale. */
 async function Agente() {
   const u = await getUsuarioActual();
-  return <Ayudante conVoz={puede(u.rol, "clinico")} />;
+  const conVoz = puede(u.rol, "clinico");
+  return (
+    <>
+      {conVoz && vozNatural() && <SaludoDelDia />}
+      <Ayudante conVoz={conVoz} />
+    </>
+  );
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {

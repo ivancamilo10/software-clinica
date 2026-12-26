@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
 import { requerir } from "./auth";
-import { borradorDesdeTurno, borradorDesdeVenta, completarArchivos, crearFacturaElectronica, emitirFactura, impideSalud, reenviarFactura } from "./fe";
+import { borradorDesdeTurno, borradorDesdeVenta, cambiarFactura, completarArchivos, crearFacturaElectronica, emitirFactura, impideSalud, reenviarFactura } from "./fe";
 import { digitoVerificacion, type LineaFactura } from "./fe-calculo";
 import { rangosFactus } from "./factus";
 import { auditar } from "./hc";
@@ -46,20 +46,27 @@ const facturaPermitida = async (id: number) => {
   return f && (await puedeOperarEnSede(f.sedeId)) ? f : null;
 };
 
+/** Lo que se cobra, tal como llega del formulario. */
+function leerLineas(fd: FormData): { error: string } | { error: null; lineas: LineaFactura[] } {
+  const cols = ["codigo", "descripcion", "cantidad", "precioUnitario", "descuentoPct", "iva"] as const;
+  const lineas: LineaFactura[] = [];
+  for (let i = 0; i < fd.getAll("descripcion").length; i++) {
+    const l = LineaSchema.safeParse(Object.fromEntries(cols.map((k) => [k, fd.getAll(k)[i] || undefined])));
+    if (!l.success) return { error: `Línea ${i + 1}: ${primerError(l.error) ?? "revisa los datos"}` };
+    const { iva, ...resto } = l.data;
+    lineas.push({ ...resto, ivaPct: iva === "excluido" ? 0 : Number(iva), excluido: iva === "excluido" });
+  }
+  return { error: null, lineas };
+}
+
 export async function crearFactura(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requerir("emitirFactura");
   const sede = await requerirSede();
   const c = ClienteSchema.safeParse(formToObject(fd));
   if (!c.success) return { error: primerError(c.error) };
-  const cols = ["codigo", "descripcion", "cantidad", "precioUnitario", "descuentoPct", "iva"] as const;
-  const n = fd.getAll("descripcion").length;
-  const lineas: LineaFactura[] = [];
-  for (let i = 0; i < n; i++) {
-    const l = LineaSchema.safeParse(Object.fromEntries(cols.map((k) => [k, fd.getAll(k)[i] || undefined])));
-    if (!l.success) return { error: `Línea ${i + 1}: ${primerError(l.error)}` };
-    const { iva, ...resto } = l.data;
-    lineas.push({ ...resto, ivaPct: iva === "excluido" ? 0 : Number(iva), excluido: iva === "excluido" });
-  }
+  const l = leerLineas(fd);
+  if (l.error !== null) return { error: l.error };
+  const lineas = l.lineas;
   const origen = z.object({ turnoId: z.coerce.number().int().positive().optional(), ventaId: z.coerce.number().int().positive().optional(), pacienteId: z.coerce.number().int().positive().optional() }).parse(formToObject(fd));
   let sedeId = sede.id;
   let pacienteId = origen.pacienteId ?? null;
@@ -100,18 +107,27 @@ export async function crearFactura(_: ActionState, fd: FormData): Promise<Action
   redirect(`/factura-electronica/${id}`);
 }
 
-/** Corrige los datos del cliente de un borrador o de una factura rechazada. */
-export async function corregirCliente(_: ActionState, fd: FormData): Promise<ActionState> {
+/** Edita un borrador o una rechazada: cliente y lo que se cobra. */
+export async function editarFactura(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requerir("emitirFactura");
   const f = await facturaPermitida(Number(fd.get("id")));
   if (!f) return { error: "Factura no encontrada." };
   const c = ClienteSchema.safeParse(formToObject(fd));
   if (!c.success) return { error: primerError(c.error) };
-  const vacios = { clienteEmail: null, clienteTelefono: null, clienteDireccion: null, clienteMunicipio: null, venceEn: null, observacion: null };
-  const [ok] = await db.update(fe).set({ ...vacios, ...c.data, estado: "borrador", errores: null }).where(and(eq(fe.id, f.id), inArray(fe.estado, ["borrador", "rechazada"]))).returning({ id: fe.id });
-  if (!ok) return { error: "Una factura enviada o aceptada no se modifica." };
-  await db.insert(schema.feEventos).values({ facturaId: f.id, estado: "corregida", detalle: "Datos del cliente corregidos", usuarioId: u.id });
-  revalidatePath(`/factura-electronica/${f.id}`);
+  const l = leerLineas(fd);
+  if (l.error !== null) return { error: l.error };
+  if (f.salud) {
+    const motivo = await impideSalud(f.turnoId ?? 0, l.lineas);
+    if (motivo) return { error: motivo };
+  }
+  try {
+    await cambiarFactura(f.id, c.data, l.lineas, u.id);
+  } catch (e) {
+    if (e instanceof ErrorServicio) return { error: e.message };
+    throw e;
+  }
+  await auditar(u, "factura_electronica", { pacienteId: f.pacienteId ?? undefined, detalle: `Editó la factura #${f.id}` });
+  revalidatePath("/factura-electronica", "layout");
   return { error: null };
 }
 
@@ -154,14 +170,17 @@ export async function actualizarArchivos(_: ActionState, fd: FormData): Promise<
   return { error: null };
 }
 
-/** Descarta un borrador o una rechazada: libera la cita o venta para facturarla de nuevo. */
-export async function anularBorrador(fd: FormData) {
+/** Elimina un borrador o una rechazada: sale de la lista y libera la cita o venta. Queda en «Anulada» con su rastro. */
+export async function eliminarFactura(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requerir("emitirFactura");
   const f = await facturaPermitida(Number(fd.get("id")));
-  if (!f) return;
+  if (!f) return { error: "Factura no encontrada." };
   const [ok] = await db.update(fe).set({ estado: "anulada" }).where(and(eq(fe.id, f.id), inArray(fe.estado, ["borrador", "rechazada"]))).returning({ id: fe.id });
-  if (ok) await db.insert(schema.feEventos).values({ facturaId: f.id, estado: "anulada", detalle: "Borrador descartado: nunca llegó a la DIAN", usuarioId: u.id });
+  if (!ok) return { error: "Una factura enviada o aceptada no se elimina." };
+  await db.insert(schema.feEventos).values({ facturaId: f.id, estado: "anulada", detalle: "Eliminada: nunca fue válida ante la DIAN", usuarioId: u.id });
+  await auditar(u, "factura_electronica", { pacienteId: f.pacienteId ?? undefined, detalle: `Eliminó la factura #${f.id}` });
   revalidatePath("/factura-electronica", "layout");
+  redirect("/factura-electronica");
 }
 
 export async function sincronizarRangos(): Promise<ActionState> {

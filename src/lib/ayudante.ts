@@ -387,7 +387,7 @@ async function resumen(c: Contexto): Promise<Respuesta> {
   if (permitido(u, "inventario")) lista.push({ titulo: "Productos en el mínimo", valor: String((await bajos(sede.id)).length), href: "/inventario" });
   if (!permitido(u, "clinico")) return { texto: `Así va ${sede.nombre} hoy.`, filas: lista };
   const m = await getManana(u, sede.id);
-  return { texto: enVoz(m.dia, m.pendientes), audio: rutaVoz(textoDelDia(u.nombre, m)), filas: [...m.pendientes.map((p) => ({ titulo: frasePendiente(p), href: p.href })), ...lista] };
+  return { texto: enVoz(m.dia, m.pendientes), audio: await rutaVoz(textoDelDia(u.nombre, m), u.id), filas: [...m.pendientes.map((p) => ({ titulo: frasePendiente(p), href: p.href })), ...lista] };
 }
 
 async function tarea(c: Contexto, o: Orden): Promise<Respuesta> {

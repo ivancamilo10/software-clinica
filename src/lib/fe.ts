@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { connection } from "next/server";
-import { and, asc, desc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
 import QRCode from "qrcode";
 import { db, schema } from "@/db";
 import type { FacturaElectronica, FeItem } from "@/db/schema";
@@ -32,6 +32,22 @@ type Nueva = { sedeId: number; pacienteId?: number | null; turnoId?: number | nu
 
 const evento = (facturaId: number, estado: string, detalle: string | null, usuarioId: number | null) => db.insert(feEventos).values({ facturaId, estado, detalle, usuarioId });
 
+const montos = (c: ReturnType<typeof calcularFactura>) => ({ descuento: c.descuento.toFixed(2), subtotal: c.subtotal.toFixed(2), iva: c.iva.toFixed(2), total: c.total.toFixed(2) });
+const filasDe = (facturaId: number, c: ReturnType<typeof calcularFactura>) =>
+  c.items.map((i) => ({
+    facturaId,
+    codigo: i.codigo.slice(0, 40),
+    descripcion: i.descripcion.slice(0, 200),
+    cantidad: i.cantidad,
+    precioUnitario: i.precioUnitario.toFixed(2),
+    descuentoPct: (i.descuentoPct ?? 0).toFixed(2),
+    ivaPct: i.ivaPct,
+    excluido: i.excluido,
+    subtotal: i.subtotal.toFixed(2),
+    iva: i.iva.toFixed(2),
+    total: i.total.toFixed(2),
+  }));
+
 export async function crearFacturaElectronica(n: Nueva) {
   if (!n.lineas.length) throw new ErrorServicio("Agrega al menos una línea a la factura.");
   const c = calcularFactura(n.lineas);
@@ -57,32 +73,32 @@ export async function crearFacturaElectronica(n: Nueva) {
         metodoPago: n.metodoPago,
         venceEn: n.venceEn || null,
         observacion: n.observacion || null,
-        descuento: c.descuento.toFixed(2),
-        subtotal: c.subtotal.toFixed(2),
-        iva: c.iva.toFixed(2),
-        total: c.total.toFixed(2),
+        ...montos(c),
         creadoPor: n.creadoPor,
       })
       .onConflictDoNothing()
       .returning();
     if (!f) throw new ErrorServicio("Esa cita o venta ya tiene una factura electrónica.");
-    await tx.insert(feItems).values(
-      c.items.map((i) => ({
-        facturaId: f.id,
-        codigo: i.codigo.slice(0, 40),
-        descripcion: i.descripcion.slice(0, 200),
-        cantidad: i.cantidad,
-        precioUnitario: i.precioUnitario.toFixed(2),
-        descuentoPct: (i.descuentoPct ?? 0).toFixed(2),
-        ivaPct: i.ivaPct,
-        excluido: i.excluido,
-        subtotal: i.subtotal.toFixed(2),
-        iva: i.iva.toFixed(2),
-        total: i.total.toFixed(2),
-      })),
-    );
+    await tx.insert(feItems).values(filasDe(f.id, c));
     await tx.insert(feEventos).values({ facturaId: f.id, estado: "borrador", detalle: `Creada por ${fmtMoneda(c.total)}${n.salud ? ", sector salud" : ""}`, usuarioId: n.creadoPor });
     return f.id;
+  });
+}
+
+type Cambios = Partial<Pick<typeof fe.$inferInsert, "clienteTipoDoc" | "clienteDocumento" | "clienteDv" | "clienteNombre" | "clienteEmail" | "clienteTelefono" | "clienteDireccion" | "clienteMunicipio" | "metodoPago" | "venceEn" | "observacion">>;
+
+/** Cambia el cliente y las líneas de una factura que aún no es válida ante la DIAN. */
+export async function cambiarFactura(id: number, datos: Cambios, lineas: LineaFactura[], usuarioId: number) {
+  if (!lineas.length) throw new ErrorServicio("Agrega al menos una línea a la factura.");
+  const c = calcularFactura(lineas);
+  if (c.total <= 0) throw new ErrorServicio("El total de la factura debe ser mayor que cero.");
+  const vacios = { clienteEmail: null, clienteTelefono: null, clienteDireccion: null, clienteMunicipio: null, venceEn: null, observacion: null };
+  await db.transaction(async (tx) => {
+    const [ok] = await tx.update(fe).set({ ...vacios, ...datos, ...montos(c), estado: "borrador", errores: null }).where(and(eq(fe.id, id), inArray(fe.estado, ["borrador", "rechazada"]))).returning({ id: fe.id });
+    if (!ok) throw new ErrorServicio("Una factura enviada o aceptada no se modifica.");
+    await tx.delete(feItems).where(eq(feItems.facturaId, id));
+    await tx.insert(feItems).values(filasDe(id, c));
+    await tx.insert(feEventos).values({ facturaId: id, estado: "corregida", detalle: `Editada, por ${fmtMoneda(c.total)}`, usuarioId });
   });
 }
 
@@ -159,7 +175,7 @@ export async function borradorDesdeVenta(ventaId: number) {
  * Factura con la imagen y los datos de quien factura. En pruebas es la que se guarda (el ambiente de Factus sólo sabe
  * imprimir con los suyos); en producción vale el PDF oficial de Factus y ésta queda de respaldo si aún no lo entregó.
  */
-async function pdfFactura(f: FacturaElectronica, items: FeItem[], e: Emision, rango: typeof feRangos.$inferSelect) {
+async function pdfFactura(f: FacturaElectronica, items: FeItem[], e: Emision, rango: Pick<typeof feRangos.$inferSelect, "resolucion" | "prefijo" | "desde" | "hasta" | "vigenteHasta">) {
   const em = await leerConfig("emisor");
   const doc = await Documento.crear({
     titulo: "Factura electrónica de venta",
@@ -276,6 +292,38 @@ export async function completarArchivos(id: number, usuarioId: number) {
   await evento(id, "archivos", "PDF y XML oficiales actualizados", usuarioId);
 }
 
+/* ───────────── Factura de ejemplo ───────────── */
+
+/** Muestra de cómo queda una factura. No está en la base: no suma, no gasta numeración ni llega a Factus. */
+export function facturaDeEjemplo() {
+  const c = calcularFactura([
+    { codigo: "CONS", descripcion: "Consulta dermatológica", cantidad: 1, precioUnitario: 200_000, descuentoPct: 0, ivaPct: 0, excluido: true },
+    { codigo: "LIMP", descripcion: "Limpieza facial profunda", cantidad: 1, precioUnitario: 178_500, descuentoPct: 0, ivaPct: 19, excluido: false },
+    { codigo: "SOLAR", descripcion: "Protector solar FPS 50", cantidad: 2, precioUnitario: 95_200, descuentoPct: 10, ivaPct: 19, excluido: false },
+  ]);
+  const ahora = new Date();
+  const f: FacturaElectronica = {
+    id: 0, referencia: "EJEMPLO", sedeId: 0, pacienteId: null, turnoId: null, ventaId: null, rangoId: null, estado: "aceptada", salud: false,
+    clienteTipoDoc: "CC", clienteDocumento: "1000000000", clienteDv: null, clienteNombre: "Paciente De Ejemplo", clienteEmail: "paciente@example.com", clienteTelefono: "300 000 0000", clienteDireccion: "Calle 1 # 2-3, Barranquilla", clienteMunicipio: "08001",
+    metodoPago: "tarjeta", venceEn: null, observacion: "Factura de ejemplo con datos inventados.", ...montos(c),
+    numero: "EJEMPLO-1", cufe: "Aquí va el código único que asigna la DIAN", qr: "Factura de ejemplo, sin validez ante la DIAN", pdfId: null, xmlId: null, errores: null, simulada: true,
+    creadoPor: null, creadoEn: ahora, validadaEn: ahora, enviadaPacienteEn: null,
+  };
+  return { f, items: filasDe(0, c).map((x, i): FeItem => ({ ...x, id: i + 1 })), eventos: [] };
+}
+
+export function pdfDeEjemplo() {
+  const { f, items } = facturaDeEjemplo();
+  return pdfFactura(f, items, { numero: f.numero!, cufe: f.cufe!, qr: f.qr!, total: null, simulada: true, pdf: null, xml: null }, { resolucion: null, prefijo: "EJEMPLO", desde: 1, hasta: 1000, vigenteHasta: null });
+}
+
+/** El ejemplo se muestra hasta que haya una factura con validez. */
+export async function mostrarEjemplo() {
+  await connection();
+  const [real] = await db.select({ id: fe.id }).from(fe).where(and(eq(fe.estado, "aceptada"), eq(fe.simulada, false))).limit(1);
+  return !real;
+}
+
 /* ───────────── Consultas ───────────── */
 
 export const POR_PAGINA = 25;
@@ -283,7 +331,7 @@ export const POR_PAGINA = 25;
 export async function listFacturasElectronicas(o: { estado?: string; q?: string; pagina?: number } = {}) {
   await connection();
   const cond = and(
-    o.estado && o.estado in ESTADOS_FE ? eq(fe.estado, o.estado) : undefined,
+    o.estado && o.estado in ESTADOS_FE ? eq(fe.estado, o.estado) : ne(fe.estado, "anulada"),
     o.q ? or(ilike(fe.clienteNombre, `%${o.q}%`), ilike(fe.clienteDocumento, `%${o.q}%`), ilike(fe.numero, `%${o.q}%`)) : undefined,
   );
   const inicioMes = rangoDia(`${hoyISO().slice(0, 7)}-01`).inicio;

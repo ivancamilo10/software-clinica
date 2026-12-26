@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Settings } from "@/components/iconos";
+import { Pencil, Settings } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
 import { puede } from "@/lib/permisos";
-import { ESTADOS_FE, listFacturasElectronicas, POR_PAGINA, porFacturarElectronicamente } from "@/lib/fe";
+import { ESTADOS_FE, facturaDeEjemplo, listFacturasElectronicas, mostrarEjemplo, POR_PAGINA, porFacturarElectronicamente } from "@/lib/fe";
 import { mensajeSinConfigurar, modo } from "@/lib/modos";
+import { EliminarFactura } from "@/components/eliminar-factura";
 import { Aviso, Cifra, Empty, Fichas, LinkButton, PageHeader, Paginas } from "@/components/ui";
 import { fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
@@ -19,7 +20,8 @@ export default async function FacturaElectronicaPage({ searchParams }: PageProps
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const pagina = Math.max(1, Number(sp.pagina) || 1);
   const emite = puede(u.rol, "emitirFactura");
-  const [{ lista, total, mes }, pendientes] = await Promise.all([listFacturasElectronicas({ estado, q, pagina }), emite ? porFacturarElectronicamente(sede.id) : { citas: [], ventas: [] }]);
+  const [{ lista, total, mes }, pendientes, conEjemplo] = await Promise.all([listFacturasElectronicas({ estado, q, pagina }), emite ? porFacturarElectronicamente(sede.id) : { citas: [], ventas: [] }, !estado && !q && pagina === 1 ? mostrarEjemplo() : false]);
+  const filas = conEjemplo ? [...lista, facturaDeEjemplo().f] : lista;
   const url = (o: { estado?: string; pagina?: number }) => `/factura-electronica?${new URLSearchParams({ ...(q && { q }), ...((o.estado ?? estado) && { estado: o.estado ?? estado }), ...(o.pagina && { pagina: String(o.pagina) }) })}`;
 
   return (
@@ -95,13 +97,14 @@ export default async function FacturaElectronicaPage({ searchParams }: PageProps
           </form>
         </div>
         <div className="card px-2">
-          {lista.length === 0 && <Empty>{q || estado ? "Ninguna factura coincide con el filtro." : "Aún no hay facturas electrónicas. Empieza por una atención de «Por facturar»."}</Empty>}
+          {filas.length === 0 && <Empty>{q || estado ? "Ninguna factura coincide con el filtro." : "Aún no hay facturas electrónicas. Empieza por una atención de «Por facturar»."}</Empty>}
           <ul className="divide-y divide-line">
-            {lista.map((f) => {
+            {filas.map((f) => {
+              const abierta = emite && (f.estado === "borrador" || f.estado === "rechazada");
               const e = ESTADOS_FE[f.estado as keyof typeof ESTADOS_FE];
               return (
-                <li key={f.id}>
-                  <Link href={`/factura-electronica/${f.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-3 py-3 hover:bg-well">
+                <li key={f.id} className="flex flex-wrap items-center gap-x-2">
+                  <Link href={`/factura-electronica/${f.id || "ejemplo"}`} className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-3 py-3 hover:bg-well">
                     <span className="w-40 font-semibold tabular-nums">{f.numero ?? `Borrador #${f.id}`}</span>
                     <span className="min-w-48 flex-1">
                       {f.clienteNombre}
@@ -110,11 +113,19 @@ export default async function FacturaElectronicaPage({ searchParams }: PageProps
                       </span>
                     </span>
                     <span className="font-semibold tabular-nums">{fmtMoneda(f.total)}</span>
-                    <span className={`pill ${e.cls}`}>
-                      {e.l}
-                      {f.simulada && " (prueba)"}
+                    <span className={`pill ${f.id ? e.cls : "bg-oro-50 text-oro"}`}>
+                      {f.id ? e.l : "Ejemplo"}
+                      {f.id > 0 && f.simulada && " (prueba)"}
                     </span>
                   </Link>
+                  {abierta && (
+                    <span className="flex gap-2 px-3 pb-3 sm:pb-0">
+                      <Link href={`/factura-electronica/${f.id}`} className="btn-accion" aria-label={`Editar borrador #${f.id}`}>
+                        <Pencil size={15} /> Editar
+                      </Link>
+                      <EliminarFactura id={f.id} nombre={f.numero ?? `Borrador #${f.id}`} />
+                    </span>
+                  )}
                 </li>
               );
             })}

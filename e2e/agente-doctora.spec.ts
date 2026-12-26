@@ -114,7 +114,6 @@ test("por urgencia la doctora atiende en un festivo; la asesora no", async ({ pa
 test.describe("voz natural", () => {
   let servidor: Server;
   const pedidos: { ruta: string; clave: string; texto: string }[] = [];
-  let sirveLaPrimera = false;
   test.beforeAll(async ({}, info) => {
     // Un segundo de tono en WAV: el navegador lo reconoce por el contenido.
     const datos = Buffer.alloc(16_000);
@@ -128,7 +127,7 @@ test.describe("voz natural", () => {
       q.on("end", () => {
         pedidos.push({ ruta: q.url!, clave: String(q.headers["xi-api-key"]), texto: (JSON.parse(b) as { text: string }).text });
         // Como el plan gratuito: la voz de la biblioteca no se puede usar.
-        if (!sirveLaPrimera && q.url!.includes("TEevG4Ehpd4VIaH8XaAu")) return void r.writeHead(402, { "Content-Type": "application/json" }).end(JSON.stringify({ detail: { status: "payment_required" } }));
+        if (q.url!.includes("TEevG4Ehpd4VIaH8XaAu")) return void r.writeHead(402, { "Content-Type": "application/json" }).end(JSON.stringify({ detail: { status: "payment_required" } }));
         r.writeHead(200, { "Content-Type": "audio/mpeg" }).end(Buffer.concat([c, datos]));
       });
     });
@@ -136,14 +135,15 @@ test.describe("voz natural", () => {
   });
   test.afterAll(() => new Promise<void>((ok) => void servidor.close(() => ok())));
 
-  test("el resumen se oye, no nombra pacientes y repetirlo no gasta créditos", async ({ page }) => {
+  test("saluda sola una vez al día, con los datos de la pantalla y sin nombrar pacientes", async ({ page }) => {
     expect((await page.request.get("/api/voz", { maxRedirects: 0 })).status()).not.toBe(200); // sin sesión no hay audio
     await ingresar(page, "admin");
-    const boton = page.getByRole("main").getByRole("button", { name: "Escuchar" });
-    await boton.click();
-    await expect(page.getByRole("main").getByRole("button", { name: "Parar" })).toBeVisible();
-    await expect(boton).toBeVisible(); // terminó de sonar
-    expect(pedidos).toHaveLength(2); // la colombiana no se pudo; salió la básica
+    const parar = page.getByRole("button", { name: "Parar la voz" });
+    await expect(async () => {
+      if (!pedidos.length) await page.getByRole("heading", { level: 1 }).click(); // por si el navegador espera un toque
+      expect(pedidos).toHaveLength(2); // la colombiana no se pudo; salió la básica
+    }).toPass();
+    await expect(parar).toHaveCount(0); // terminó de sonar
     expect(pedidos[1]).toMatchObject({ clave: "clave-e2e" });
     expect(pedidos[1].texto).toMatch(/^\[excited\] ¡Buen[oa]s .*citas?.*!$/);
     // Dice lo mismo que se ve en pantalla: ni un número inventado.
@@ -152,16 +152,14 @@ test.describe("voz natural", () => {
     expect(citas.exec(pedidos[1].texto)?.[0]).toBeTruthy();
     expect(enPantalla).toContain(citas.exec(pedidos[1].texto)![0]);
     expect(pedidos[1].texto).not.toMatch(/Suárez|Díaz|Santiago|\d:\d/);
-    await boton.click();
-    await expect(page.getByRole("main").getByRole("button", { name: "Parar" })).toBeVisible();
-    expect(pedidos).toHaveLength(2);
 
-    sirveLaPrimera = true;
-    const panel = await abrir(page);
-    await pedir(panel, "ponme al día");
-    await panel.getByRole("button", { name: "Escuchar" }).click();
-    await expect(panel.getByRole("button", { name: "Parar" })).toBeVisible();
-    expect(pedidos).toHaveLength(2); // el mismo resumen ya estaba hecho
+    // Al volver a entrar el mismo día no suena ni gasta otra vez, tampoco desde el agente.
+    const otra = page.waitForResponse((r) => r.url().endsWith("/api/voz"));
+    await page.reload();
+    await page.getByRole("heading", { level: 1 }).click();
+    expect((await otra).status()).toBe(204);
+    expect((await page.request.get("/api/voz?pedido=1")).status()).toBe(204);
+    expect(pedidos).toHaveLength(2);
   });
 
   test("a la asesora no le sale la voz en ninguna parte", async ({ page }) => {

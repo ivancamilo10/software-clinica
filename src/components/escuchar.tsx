@@ -14,7 +14,7 @@ const suscribir = (f: () => void) => {
   return () => speechSynthesis.removeEventListener("voiceschanged", f);
 };
 /** Un instante de silencio: Safari sólo deja sonar después lo que empezó con el toque. */
-const SILENCIO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+export const SILENCIO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 
 /** Con `audio`, la voz natural; si falla o no hay, la del equipo. */
 export function Escuchar({ texto, audio }: { texto: string; audio?: string }) {
@@ -55,7 +55,7 @@ export function Escuchar({ texto, audio }: { texto: string; audio?: string }) {
     setEstado("cargando");
     try {
       const r = await fetch(audio);
-      if (!r.ok) throw new Error();
+      if (r.status !== 200) throw new Error();
       const url = URL.createObjectURL(await r.blob());
       if (mio !== turno.current) return URL.revokeObjectURL(url);
       a.onended = () => {

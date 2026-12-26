@@ -12,10 +12,8 @@ import { contarChats } from "@/lib/whatsapp";
 import { alertasAbiertas } from "@/lib/calidad";
 import { moduloActivo } from "@/lib/plan";
 import { AtenderBtn, EstadoBtn } from "@/components/turno-botones";
-import { Escuchar } from "@/components/escuchar";
 import { getManana } from "@/lib/manana";
 import { rotuloSobreturno } from "@/lib/urgencias";
-import { rutaVoz, textoDelDia } from "@/lib/voz";
 import { fraseDelDia, frasePendiente } from "@/lib/manana-texto";
 import { fmtDiaISO, fmtHora, fmtMoneda } from "@/lib/fechas";
 
@@ -27,7 +25,6 @@ export default async function PanelPage() {
   const d = await getPanel(sede.id, { profesionalId: soloMios ? (u.profesionalId ?? undefined) : undefined, conCaja: verCaja });
 
   const [manana, esperan, alertas] = await Promise.all([puede(u.rol, "clinico") ? getManana(u, sede.id) : null, puede(u.rol, "chat") && moduloActivo("whatsapp") ? contarChats().then((c) => c.espera) : 0, puede(u.rol, "supervision") && moduloActivo("supervision") ? alertasAbiertas() : 0]);
-  const oir = manana ? textoDelDia(u.nombre, manana) : "";
   const operaAgenda = puede(u.rol, "operarAgenda");
   const atendidos = d.turnosHoy.filter((t) => t.estado === "atendido").length;
   const enSala = d.turnosHoy.filter((t) => t.estado === "en_sala");
@@ -100,7 +97,6 @@ export default async function PanelPage() {
               <h2 id="manana" className="section-title">
                 Lo de hoy en un minuto
               </h2>
-              <Escuchar texto={oir} audio={rutaVoz(oir)} />
             </div>
             <p className="mt-2 max-w-[42ch] text-xl leading-snug">{fraseDelDia(manana.dia)}</p>
             {manana.pendientes.length ? (

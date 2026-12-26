@@ -72,10 +72,10 @@ export function LineasFactura({ iniciales }: { iniciales?: LineaFactura[] }) {
   const cambiar = (k: number, campo: keyof Fila, v: string) => setFilas((f) => f.map((x) => (x.k === k ? { ...x, [campo]: v } : x)));
   const c = calcularFactura(filas.map((f) => ({ codigo: f.codigo, descripcion: f.descripcion, cantidad: Number(f.cantidad) || 0, precioUnitario: Number(f.precioUnitario) || 0, descuentoPct: Number(f.descuentoPct) || 0, ivaPct: Number(f.iva) || 0, excluido: f.iva === "excluido" })));
   return (
-    <div>
+    <div className="@container">
       <div className="space-y-4">
         {filas.map((f, i) => (
-          <fieldset key={f.k} className="grid gap-3 border-b border-line pb-4 sm:grid-cols-[90px_1fr_70px_130px_80px_120px_auto] sm:items-end">
+          <fieldset key={f.k} className="grid gap-3 border-b border-line pb-4 @3xl:grid-cols-[90px_1fr_70px_130px_80px_120px_auto] @3xl:items-end">
             <legend className="sr-only">Línea {i + 1}</legend>
             <Field label="Código">
               <input name="codigo" className="input" value={f.codigo} onChange={(e) => cambiar(f.k, "codigo", e.target.value)} required />

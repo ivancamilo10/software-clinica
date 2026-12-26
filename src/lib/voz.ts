@@ -1,10 +1,14 @@
 /** Voz natural (ElevenLabs) para el resumen del día. Sólo recibe conteos y el saludo: nunca nombres de pacientes. */
 import "server-only";
 import { createHash } from "node:crypto";
-import { horaHHMM } from "./fechas";
+import { and, eq, gte } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { horaHHMM, hoyISO, rangoDia } from "./fechas";
 import { resumenHablado, type Dia, type Pendiente } from "./manana-texto";
 import { ErrorServicio } from "./modos";
 import { registrarUso } from "./uso";
+
+const { usoServiciosTerceros: uso } = schema;
 
 const JULIETA = "TEevG4Ehpd4VIaH8XaAu"; // colombiana, alegre; es de la biblioteca: necesita un plan pago de ElevenLabs
 const JESSICA = "cgSgspJ2msm6clMCkdW9"; // alegre, incluida en todos los planes
@@ -16,15 +20,22 @@ export const textoDelDia = (nombre: string, m: { dia: Dia; pendientes: Pendiente
 /** El mismo texto con las marcas de ánimo que interpreta el modelo de voz. */
 export const guionDelDia = (nombre: string, m: { dia: Dia; pendientes: Pendiente[] }) => partes(nombre, m).map((p) => `[${p.animo}] ${p.texto}`).join(" ");
 export const huellaDe = (texto: string) => createHash("sha256").update(texto).digest("hex").slice(0, 16);
-/** Dirección del audio, o undefined si se usa la voz del equipo. Cambia con el texto: repetirlo no gasta créditos. */
-export const rutaVoz = (texto: string) => (vozNatural() ? `/api/voz?v=${huellaDe(texto)}` : undefined);
-
-const hechos = new Map<string, Uint8Array<ArrayBuffer>>();
+/** Una vez al día por persona: el registro de uso dice si ya sonó. */
+export async function yaSonoHoy(usuarioId: number) {
+  const { inicio } = rangoDia(hoyISO());
+  const [r] = await db.select({ id: uso.id }).from(uso).where(and(eq(uso.servicio, "voz"), eq(uso.usuarioId, usuarioId), gte(uso.fecha, inicio))).limit(1);
+  return !!r;
+}
+/** El saludo suena solo en la mañana. VOZ_HORARIO («5-12») permite cambiar las horas. */
+export function esDeManana() {
+  const [desde, hasta] = (/^(\d{1,2})-(\d{1,2})$/.exec(process.env.VOZ_HORARIO ?? "")?.slice(1) ?? ["5", "12"]).map(Number);
+  const h = Number(horaHHMM(new Date()).slice(0, 2));
+  return h >= desde && h < hasta;
+}
+/** Para «Ponme al día» en el agente: la voz natural si hoy no se ha usado; si no, la del equipo. */
+export const rutaVoz = async (texto: string, usuarioId: number) => (vozNatural() && !(await yaSonoHoy(usuarioId)) ? `/api/voz?pedido=1&v=${huellaDe(texto)}` : undefined);
 
 export async function decir(texto: string, guion: string, usuarioId: number) {
-  const clave = huellaDe(texto);
-  const listo = hechos.get(clave);
-  if (listo) return listo;
   const expresivo = { text: guion, model_id: "eleven_v4" };
   // El último intento usa el modelo anterior, que no entiende marcas de ánimo.
   const intentos = [
@@ -40,8 +51,6 @@ export async function decir(texto: string, guion: string, usuarioId: number) {
     }).catch(() => null);
     if (r?.ok) {
       const audio = new Uint8Array(await r.arrayBuffer());
-      if (hechos.size >= 20) hechos.delete(hechos.keys().next().value!);
-      hechos.set(clave, audio);
       await registrarUso({ servicio: "voz", modulo: "ayudante", operacion: "resumen_hablado", modelo: cuerpo.model_id, tokensEntrada: cuerpo.text.length, simulado: false, usuarioId });
       return audio;
     }

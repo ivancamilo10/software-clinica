@@ -69,7 +69,7 @@ test("factura electrónica: rechazo, corrección, aceptación con CUFE, PDF y XM
 
   await page.waitForLoadState("networkidle");
   await page.locator('input[name="clienteDocumento"]:visible').fill("1045678901");
-  await page.getByRole("button", { name: "Guardar datos" }).click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page.getByText("Borrador", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Emitir ante la DIAN" }).click();
   await expect(page.getByRole("heading", { name: /^SETP99\d+/ })).toBeVisible();
@@ -80,7 +80,7 @@ test("factura electrónica: rechazo, corrección, aceptación con CUFE, PDF y XM
     const r = await page.request.get((await page.getByRole("link", { name: n, exact: true }).getAttribute("href"))!);
     expect(r.headers()["content-type"]).toBe(tipo);
   }
-  await expect(page.getByRole("button", { name: "Guardar datos" })).toHaveCount(0); // ya no se edita
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCount(0); // ya no se edita
 });
 
 test("historia: nota aclaratoria, PDF, FHIR y cada acceso en la bitácora", async ({ browser }) => {
@@ -166,6 +166,40 @@ test("tableros: indicadores, plan y guía cargan y exportan", async ({ page }) =
   await page.goto("/agenda");
   await page.getByRole("button", { name: /Guía/ }).click();
   await expect(page.getByRole("region", { name: "Guía: La agenda" })).toBeVisible();
+});
+
+test("los borradores se editan y eliminan, y hay una factura de ejemplo que no suma", async ({ page }) => {
+  await ingresar(page, "contador", "/factura-electronica/nueva");
+  await page.locator('input[name="clienteDocumento"]').fill("1045670001");
+  await page.locator('input[name="clienteNombre"]').fill("Cliente Por Editar");
+  await page.locator('input[name="descripcion"]').fill("Limpieza facial");
+  await page.locator('input[name="precioUnitario"]').fill("72000");
+  await page.getByRole("button", { name: "Crear borrador" }).click();
+  const titulo = await page.getByRole("heading", { name: /Borrador #/ }).innerText();
+  await page.goto("/factura-electronica");
+  const fila = page.getByRole("listitem").filter({ hasText: titulo });
+  await fila.getByRole("link", { name: /^Editar/ }).click();
+  await page.waitForLoadState("networkidle");
+  await page.locator('input[name="descripcion"]:visible').fill("Limpieza facial profunda");
+  await page.locator('input[name="precioUnitario"]:visible').fill("90000");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Cambios guardados.")).toBeVisible();
+  await page.goto("/factura-electronica");
+  await expect(fila).toContainText("90.000");
+  await fila.getByRole("button", { name: /^Eliminar/ }).click();
+  await fila.getByRole("button", { name: "No", exact: true }).click();
+  await fila.getByRole("button", { name: /^Eliminar/ }).click();
+  await fila.getByRole("button", { name: "Sí, eliminar" }).click();
+  await expect(fila).toHaveCount(0);
+  await page.goto("/factura-electronica?estado=anulada");
+  await expect(page.getByText("Cliente Por Editar").first()).toBeVisible(); // queda el rastro
+
+  await page.goto("/factura-electronica");
+  await page.getByRole("link", { name: /EJEMPLO-1/ }).click();
+  await expect(page.getByText("Los datos y los precios son inventados", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Emitir|WhatsApp/ })).toHaveCount(0);
+  const pdf = await page.request.get((await page.getByRole("link", { name: "PDF", exact: true }).getAttribute("href"))!);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
 test("factura del sector salud: sale de la cita, lleva el código de prestador y entrega el RIPS", async ({ page }) => {

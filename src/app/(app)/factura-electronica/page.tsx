@@ -39,6 +39,11 @@ export default async function FacturaElectronicaPage({ searchParams }: PageProps
         }
       />
       {modo("factus") === "sin_configurar" && <Aviso tono="aviso" className="mb-5">{mensajeSinConfigurar("factus")} Puedes preparar borradores; se emiten cuando esté listo.</Aviso>}
+      {modo("factus") === "real" && process.env.FACTUS_ENTORNO !== "production" && (
+        <Aviso tono="aviso" className="mb-5">
+          Conexión de prueba: las facturas que emitas aquí son de ensayo y no tienen validez ante la DIAN. No se las entregues a un paciente.
+        </Aviso>
+      )}
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {puede(u.rol, "verIngresos") && <Cifra k="Facturado este mes" v={fmtMoneda(mes.emitido)} />}

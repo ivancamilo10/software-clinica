@@ -51,7 +51,7 @@ export function mensajeSinConfigurar(s: Servicio) {
   const faltan = variablesFaltantes(s);
   return faltan.length
     ? `${NOMBRE[s]} no está configurado: falta ${faltan.join(", ")} en las variables de entorno.`
-    : `${NOMBRE[s]} tiene credenciales pero no está activado: pon ${VARIABLE[s]}=real en las variables de entorno.`;
+    : `${NOMBRE[s]} ya tiene sus claves, pero falta encender la conexión. Lo hace soporte (${VARIABLE[s]}=real).`;
 }
 
 export function exigirServicio(s: Servicio): "real" | "sandbox" {

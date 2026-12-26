@@ -9,6 +9,7 @@ const PALABRAS = `hola quisiera voy puedo podre poder asistir pedir sacar aparta
   asesora asesor persona humano hablar comunicarme recepcion recepcionista operador
   urgencia urgente emergencia respirar dificultad ahogo garganta lengua desmayo desmaye sangrando sangrado quemadura fiebre convulsion
   pesimo pesima atencion molesto molesta inconforme queja reclamo demanda estafa irrespeto responde contesta esperando decepcion
+  llegue llegar estoy aqui sala espera
   indicaciones recibo enviame horario horarios ubicacion ubicados direccion parqueadero sabados formas medios preparacion
   valor costo tarifa limpieza facial manchas depilacion acne botox relleno peeling verruga lunar lunares rostro`.split(/\s+/);
 

@@ -3,7 +3,7 @@
  * Lo urgente, la molestia y el pedido de una persona SIEMPRE se detectan aquí, antes que cualquier modelo.
  * Sin dependencias del servidor: se prueba en e2e/logica.spec.ts.
  */
-export const INTENCIONES = ["urgencia", "molestia", "humano", "agendar", "reprogramar", "cancelar", "confirmar", "mis_citas", "documentos", "clinica", "faq", "saludo", "otra"] as const;
+export const INTENCIONES = ["urgencia", "molestia", "humano", "llegada", "agendar", "reprogramar", "cancelar", "confirmar", "mis_citas", "documentos", "clinica", "faq", "saludo", "otra"] as const;
 export type Intencion = (typeof INTENCIONES)[number];
 
 export const normalizar = (s: string) =>
@@ -16,6 +16,7 @@ export const normalizar = (s: string) =>
 
 const REGLAS: [Intencion, RegExp][] = [
   ["urgencia", /\b(urgencia|urgente|emergencia|no (puedo|puede) respirar|dificultad para respirar|me ahogo|se me (hincho|inflamo) la (cara|garganta|lengua)|anafila|desmay|sangr(a|ado|ando) (mucho|sin parar)|no para de sangrar|quemadura|me queme|fiebre alta|perdi la vision|no veo bien|convuls|pus|necros)/],
+  ["llegada", /^((h?ola|buen[oa]s?( dias| tardes| noches)?|doctora|listo)[\s,.!]*)*(ya )?(llegu?e|estoy (aqui|aca|abajo|afuera|en (la |el )?(clinica|consultorio|recepcion|sala( de espera)?|entrada|porteria)))( ya)?( (a|en|para) (la |el |mi )?(clinica|consultorio|recepcion|sala( de espera)?|cita))?[\s.,!]*$/],
   ["molestia", /\b(pesim[oa]|mal(a|isima)? (atencion|servicio)|molest[oa]|indignad|inconform|queja|reclamo|demanda|estafa|irrespet|grosera?|nadie (me )?(responde|contesta)|llevo (horas|dias|rato) esperando|hart[oa]|decepcion|falta de respeto|que falta de|descarad)/],
   ["humano", /\b(asesor[a]?|persona real|una persona|humano|hablar con (alguien|una|la doctora|un)|comunic(a|ar)me con|agente|recepcion(ista)?|operador)/],
   ["reprogramar", /\b(reprogram|reagend|cambiar (la |mi )?(cita|hora|fecha)|mover (la |mi )?cita|aplazar|otro dia para mi cita|correr (la |mi )?cita)/],

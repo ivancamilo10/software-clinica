@@ -45,6 +45,7 @@ const ServicioSchema = z.object({
   indicaciones: z.string().trim().max(3000).optional(),
   seguimiento: z.enum(["automatico", "no", "dias"]).default("automatico"),
   seguimientoDias: z.string().trim().max(40).optional(),
+  volverDias: z.coerce.number().int().min(14, "para volver, mínimo 14 días").max(730, "para volver, máximo 730 días").optional(),
 });
 
 export async function configurarServicio(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -65,6 +66,7 @@ export async function configurarServicio(_: ActionState, fd: FormData): Promise<
         preparacion: d.preparacion ?? null,
         indicaciones: d.indicaciones ?? null,
         seguimientoDias: d.seguimiento === "automatico" ? null : d.seguimiento === "no" ? "" : dias!.join(", "),
+        volverDias: d.volverDias ?? null,
         agendableWhatsapp: fd.get("agendableWhatsapp") === "on",
         precioPublico: fd.get("precioPublico") === "on",
       })

@@ -28,6 +28,7 @@ const MATRIZ = {
   clinico: ["admin", "medico"], // registrar en las fichas clínicas (lesiones, biopsias), siempre con acceso a la historia
   auditoria: ["admin", "auditor"], // registro de auditoría e integridad de la HC
   fotos: ["admin", "medico", "recepcion"], // tomar y ver fotos antes/después (exige consentimiento fotográfico firmado)
+  resultados: ["admin", "medico"], // el antes y después de todos sus pacientes en un solo PDF
   chat: ["admin", "recepcion"], // bandeja de WhatsApp: responder a los pacientes
   revisionChat: ["admin"], // leer todas las conversaciones y evaluar a las asesoras
   verConsentimientos: ["admin", "medico", "recepcion", "auditor"], // consultar y descargar consentimientos

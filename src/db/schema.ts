@@ -128,6 +128,7 @@ export const servicios = pgTable("servicios", {
   preparacion: text("preparacion"), // indicaciones antes de la cita
   indicaciones: text("indicaciones"), // cuidados después: se envían por WhatsApp
   seguimientoDias: varchar("seguimiento_dias", { length: 40 }), // "1, 7, 30" después de la cita; null = automático si pide consentimiento; vacío = sin seguimiento
+  volverDias: integer("volver_dias"), // a los cuántos días invitarlo a volver; null = no se le escribe
   agendableWhatsapp: boolean("agendable_whatsapp").notNull().default(true),
   precioPublico: boolean("precio_publico").notNull().default(false), // el asistente sólo informa precios autorizados
 });
@@ -681,7 +682,7 @@ export const documentos = pgTable(
   "documentos",
   {
     id: serial("id").primaryKey(),
-    tipo: varchar("tipo", { length: 20 }).notNull(), // consentimiento | factura_pdf | factura_xml | indicaciones | historia | adjunto_chat
+    tipo: varchar("tipo", { length: 20 }).notNull(), // consentimiento | factura_pdf | factura_xml | indicaciones | historia | adjunto_chat | pasaporte
     pacienteId: integer("paciente_id").references(() => pacientes.id),
     referenciaId: integer("referencia_id"), // id del consentimiento, factura o consulta
     nombre: varchar("nombre", { length: 160 }).notNull(),
@@ -1855,4 +1856,22 @@ export const seguimientos = pgTable(
     revisadoPor: varchar("revisado_por", { length: 120 }),
   },
   (t) => [uniqueIndex("seguimientos_turno_dia").on(t.turnoId, t.dia), index("seguimientos_estado").on(t.estado, t.escritoEn)],
+);
+
+/** Mensajes que salen una sola vez por cita: pedir la opinión e invitar a volver. */
+export const avisosCita = pgTable(
+  "avisos_cita",
+  {
+    id: serial("id").primaryKey(),
+    turnoId: integer("turno_id")
+      .notNull()
+      .references(() => turnos.id, { onDelete: "cascade" }),
+    pacienteId: integer("paciente_id")
+      .notNull()
+      .references(() => pacientes.id, { onDelete: "cascade" }),
+    tipo: varchar("tipo", { length: 10 }).notNull(), // opinion | volver
+    simulado: boolean("simulado").notNull().default(false), // se procesó en modo de prueba
+    enviadoEn: timestamp("enviado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("avisos_cita_turno_tipo").on(t.turnoId, t.tipo), index("avisos_cita_paciente").on(t.pacienteId, t.tipo, t.enviadoEn)],
 );

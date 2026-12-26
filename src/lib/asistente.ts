@@ -1,11 +1,11 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Conversacion } from "@/db/schema";
 import { entenderPaciente } from "./asistente-ortografia";
 import { buscarFaq, esNo, esSalir, esSi, leerDocumento, leerFechaNacimiento, leerNombre, normalizar, opcion, PREGUNTAS_ANAMNESIS, type Intencion } from "./asistente-nlu";
 import { leerConfig } from "./configuracion";
-import { fmtDiaISO, fmtFechaHora, fmtMoneda, hoyISO, desdeInputLocal } from "./fechas";
+import { fmtDiaISO, fmtFechaHora, fmtHora, fmtMoneda, hoyISO, desdeInputLocal, rangoDia } from "./fechas";
 import { exigirCupo, generarJSON } from "./ia";
 import { pareceConsejoMedico } from "./ia-guardrail";
 import { modo } from "./modos";
@@ -151,6 +151,9 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
     await guardar(conv.id, null);
     return [{ intencion: "saludo", texto: MENU }];
   }
+
+  // «Ya llegué»: vale en cualquier momento y no interrumpe lo que esté contestando.
+  if (intencion === "llegada") return registrarLlegada(conv);
 
   // El recordatorio pide «confirmo» o «cancelar»: vale en cualquier momento, también en medio del cuestionario previo.
   if (ctx?.flujo === "anamnesis" && /^(confirmo|cancelar)$/.test(normalizar(texto).replace(/[^a-z ]/g, "").trim())) {
@@ -455,6 +458,31 @@ async function gestionarCitas(conv: Conversacion, accion: "mis_citas" | "reprogr
   if (citas.length === 1) return accionCita(conv, accion, citas[0].id, texto(citas[0]));
   await guardar(conv.id, { flujo: "elegir_cita", accion, opciones: citas.map((c) => ({ id: c.id, texto: texto(c) })) });
   return [{ intencion: accion, texto: `¿Cuál cita quieres ${accion}?\n${lista(citas.map(texto))}\n\nResponde con el número.` }];
+}
+
+/** El paciente avisa que llegó: su cita de hoy pasa a «En sala» y el equipo lo ve en la agenda. */
+async function registrarLlegada(conv: Conversacion): Promise<Respuesta[]> {
+  const { inicio, fin } = rangoDia(hoyISO());
+  const cerca = conv.pacienteId
+    ? await db
+        .select({ id: turnos.id, estado: turnos.estado, inicio: turnos.inicio, nombre: pacientes.nombres })
+        .from(turnos)
+        .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))
+        .where(and(eq(turnos.pacienteId, conv.pacienteId), gte(turnos.inicio, inicio), lt(turnos.inicio, fin), inArray(turnos.estado, ["pendiente", "confirmado", "en_sala"])))
+        .orderBy(asc(turnos.inicio))
+    : [];
+  // Si tiene varias, la más cercana a este momento.
+  const lejos = (x: { inicio: Date }) => Math.abs(x.inicio.getTime() - Date.now());
+  const c = cerca.sort((x, y) => Number(x.estado === "en_sala") - Number(y.estado === "en_sala") || lejos(x) - lejos(y))[0];
+  if (!c) {
+    await escalar(conv, "Dice que ya llegó, pero no tiene cita hoy con este número", "alta");
+    return [{ intencion: "llegada", texto: "No encuentro una cita para hoy con este número. Ya le avisé a recepción para que te ayude." }];
+  }
+  if (c.estado !== "en_sala") {
+    await db.update(turnos).set({ estado: "en_sala" }).where(and(eq(turnos.id, c.id), inArray(turnos.estado, ["pendiente", "confirmado"])));
+    await registrarEvento(conv.id, "paciente_llego", { turnoId: c.id });
+  }
+  return [{ intencion: "llegada", texto: `Listo, ${c.nombre.split(" ")[0]}. Ya saben que llegaste a tu cita de las ${fmtHora(c.inicio)}. Toma asiento, te llaman en un momento.` }];
 }
 
 async function accionCita(conv: Conversacion, accion: "reprogramar" | "cancelar" | "confirmar", turnoId: number, texto: string): Promise<Respuesta[]> {

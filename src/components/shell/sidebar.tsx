@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, CalendarPlus, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Door, BookOpen, ScanFace } from "@/components/iconos";
+import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, CalendarPlus, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, CaretDown, ShoppingBag, Bank, ChartBar, Star, Door, BookOpen, ScanFace, Play } from "@/components/iconos";
 import { puede, type Rol } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -57,6 +57,7 @@ const grupos = [
     items: [
       { href: "/indicadores", label: "Indicadores", icon: ChartBar, permiso: "indicadores" },
       { href: "/informe-mensual", label: "Informe mensual", icon: Mail, permiso: "verIngresos" },
+      { href: "/resultados", label: "Resultados del mes", icon: Camera, permiso: "resultados" },
       { href: "/supervision", label: "Calidad de atención", icon: Star, permiso: "supervision" },
       { href: "/encuestas", label: "Satisfacción", icon: Smiley, permiso: "encuestas" },
       { href: "/auditoria", label: "Auditoría", icon: Scroll, permiso: "auditoria" },
@@ -66,6 +67,7 @@ const grupos = [
     titulo: "Configuración",
     items: [
       { href: "/salas", label: "Salas y servicios", icon: Door, permiso: "salas" },
+      { href: "/pantalla", label: "Pantalla de la sala", icon: Play, permiso: "salas" },
       { href: "/disponibilidad", label: "Horarios", icon: HourglassMedium, permiso: "disponibilidad" },
       { href: "/recordatorios", label: "Recordatorios", icon: BellRinging, permiso: "recordatorios" },
       { href: "/consentimientos", label: "Consentimientos", icon: PenNib, permiso: "plantillas" },

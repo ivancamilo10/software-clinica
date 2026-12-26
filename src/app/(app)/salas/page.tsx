@@ -105,6 +105,9 @@ export default async function SalasPage() {
                     <Field label="Días después de la cita" hint="Sólo si elegiste escribirlos.">
                       <input name="seguimientoDias" className="input" defaultValue={s.seguimientoDias ?? ""} maxLength={40} placeholder="Ej. 1, 7, 30" />
                     </Field>
+                    <Field label="Invitarlo a volver a los (días)" hint="Se le escribe una semana antes. Por ejemplo, 120 son cuatro meses. Vacío: no se le escribe.">
+                      <input name="volverDias" type="number" min={14} max={730} className="input" defaultValue={s.volverDias ?? ""} />
+                    </Field>
                   </div>
                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                     <label className="inline-flex items-center gap-2">

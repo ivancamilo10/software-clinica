@@ -10,7 +10,7 @@ import { MapaFacial } from "@/components/mapa-facial";
 import { Field, PageHeader } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { db, schema } from "@/db";
-import { anularAplicacion, cambiarRetoque } from "@/lib/aplicaciones-actions";
+import { anularAplicacion, cambiarRetoque, enviarPasaporte } from "@/lib/aplicaciones-actions";
 import { getAplicaciones, insumosConLotes, recibeWhatsapp } from "@/lib/aplicaciones";
 import { requerir } from "@/lib/auth";
 import { fmtDiaISO, hoyISO, rangoDia } from "@/lib/fechas";
@@ -80,6 +80,25 @@ export default async function MapaPacientePage({ params, searchParams }: PagePro
 
       <section className="space-y-4">
         <h2 className="text-2xl font-semibold">Aplicaciones anteriores</h2>
+        {ultima && (
+          <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
+            <div className="min-w-0 flex-1 basis-72">
+              <h3 className="font-semibold">Pasaporte estético</h3>
+              <p className="text-sm text-muted">Para que {p.nombres.split(" ")[0]} lo lleve en el celular: qué producto tiene, dónde y de qué lote.</p>
+            </div>
+            <div className="flex flex-wrap items-start gap-2">
+              <a href={`/pacientes/${p.id}/pasaporte/pdf`} className="btn-ghost">
+                Descargar PDF
+              </a>
+              {edita && avisa && (
+                <ActionForm action={enviarPasaporte} exito="Listo, quedó enviado.">
+                  <input type="hidden" name="pacienteId" value={p.id} />
+                  <SubmitButton>Enviar por WhatsApp</SubmitButton>
+                </ActionForm>
+              )}
+            </div>
+          </div>
+        )}
         {aplicaciones.length === 0 && <p className="card p-5 text-muted">Todavía no hay aplicaciones. La primera que firmes aparecerá aquí, con sus zonas, cantidades y lotes.</p>}
         <div className="grid items-start gap-5 2xl:grid-cols-2">
           {aplicaciones.map((f) => {

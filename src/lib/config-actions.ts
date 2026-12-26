@@ -9,6 +9,7 @@ import { formToObject, primerError, type ActionState } from "./action-state";
 import { getUsuarioActual, requerir } from "./auth";
 import { analizarConversaciones, generarResumen } from "./calidad";
 import { ESQUEMAS, guardarConfig, type ClaveConfig } from "./configuracion";
+import { esEnlaceGoogle } from "./despues-cita-reglas";
 import { digitoVerificacion } from "./fe-calculo";
 import { auditar } from "./hc";
 import { normalizarCelular } from "./telefono";
@@ -16,19 +17,32 @@ import { reintentarFallidos } from "./cola";
 
 const n = z.coerce.number();
 const si = z.literal("on").optional().transform((v) => v === "on");
+const celular = z.string().default("").transform((v, ctx) => {
+  const n = normalizarCelular(v);
+  if (v.trim() && !n) ctx.addIssue({ code: "custom", message: "escribe un celular de 10 dígitos" });
+  return n ?? "";
+});
 const FORMULARIOS = {
   recordatorios: z.object({ horas1: n.optional(), horas2: n.optional(), anamnesisHoras: n.default(0), consentimientoAlAgendar: si, indicacionesAlAtender: si }).transform(({ horas1, horas2, ...d }) => ({ ...d, horasAntes: [...new Set([horas1, horas2].filter((x): x is number => !!x))] })),
   asistente: z.object({ activo: si, nombre: z.string("ponle un nombre"), bienvenida: z.string("escribe el saludo") }),
   presupuesto: z.object({ topeIaUsd: n, topeTotalUsd: n, avisoPct: n, trm: n }),
   calidad: z.object({ primeraRespuestaMin: n, desatencionMin: n, resumenDiario: si, resumenSemanal: si }),
   informeMensual: z.object({ activo: si, correos: z.string().default(""), dia: n }).transform((d) => ({ ...d, correos: [...new Set(d.correos.split(/[\s,;]+/).filter(Boolean).map((x) => x.toLowerCase()))] })),
+  opinion: z.object({
+    activo: si,
+    horas: n,
+    google: z.string().trim().default("").refine((v) => !v || esEnlaceGoogle(v), "pega el enlace de reseñas que te da Google; empieza por https://g.page, https://search.google.com o https://maps.app.goo.gl"),
+  }),
+  pantalla: z.object({
+    mensajes: z.string().default("").transform((t) => t.split("\n").map((x) => x.trim()).filter(Boolean)),
+    vitrina: si,
+    llamados: si,
+    voz: si,
+    whatsapp: celular,
+  }),
   soporte: z.object({
     nombre: z.string().trim().default(""),
-    whatsapp: z.string().default("").transform((v, ctx) => {
-      const n = normalizarCelular(v);
-      if (v.trim() && !n) ctx.addIssue({ code: "custom", message: "escribe un celular de 10 dígitos" });
-      return n ?? "";
-    }),
+    whatsapp: celular,
     correo: z.union([z.literal(""), z.email("el correo no está bien escrito")]).default(""),
     horario: z.string().trim().default(""),
   }),

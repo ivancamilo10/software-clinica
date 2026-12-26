@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getEncuestaPorToken } from "@/lib/encuestas";
 import { responderEncuesta } from "@/lib/encuestas-actions";
+import { getConfig } from "@/lib/configuracion";
+import { esEnlaceGoogle } from "@/lib/despues-cita-reglas";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 
 export const metadata: Metadata = { title: "¿Cómo te fue?", robots: { index: false } };
@@ -11,6 +13,7 @@ export default async function EncuestaPage({ params }: PageProps<"/encuesta/[tok
   const { token } = await params;
   const x = await getEncuestaPorToken(token);
   if (!x) notFound();
+  const { google } = await getConfig("opinion");
 
   return (
     <div className="min-h-dvh bg-frame px-5 py-10">
@@ -23,7 +26,18 @@ export default async function EncuestaPage({ params }: PageProps<"/encuesta/[tok
         </header>
 
         {x.e.respondidaEn ? (
-          <p className="card p-6 text-center text-sm">¡Gracias por tu opinión! Nos ayuda a mejorar cada día.</p>
+          <div className="card space-y-4 p-6 text-center">
+            <p className="text-lg font-semibold">Gracias por tu opinión. Nos ayuda a mejorar cada día.</p>
+            {/* Se le ofrece a todo el que responde, sin importar su puntaje: Google no permite pedir reseñas sólo a los satisfechos. */}
+            {esEnlaceGoogle(google) && (
+              <>
+                <p className="text-sm text-muted">Si quieres, cuéntale también a otras personas. La reseña es pública: no hace falta que digas qué te hiciste.</p>
+                <a href={google} target="_blank" rel="noopener noreferrer" className="btn-primary mx-auto w-fit">
+                  Escribir una reseña en Google
+                </a>
+              </>
+            )}
+          </div>
         ) : (
           <ActionForm action={responderEncuesta} className="card space-y-5 p-6">
             <input type="hidden" name="token" value={token} />

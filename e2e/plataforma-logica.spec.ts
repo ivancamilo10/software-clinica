@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { esEnlaceGoogle, mensajeOpinion, mensajeVolver, nombreDiscreto } from "../src/lib/despues-cita-reglas";
 import { admitido } from "../src/lib/telefono";
 import { entenderPaciente } from "../src/lib/asistente-ortografia";
 import { borradorDeAnamnesis, buscarFaq, detectarIntencion, esNo, esSi, leerDocumento, leerFechaNacimiento, leerNombre, opcion } from "../src/lib/asistente-nlu";
@@ -212,4 +213,18 @@ test("en la prueba con un WhatsApp personal sólo se atiende a los celulares ind
   expect(admitido("573009998877", "3001112233")).toBe(false);
   expect(admitido("111222@lid", "3001112233")).toBe(false);
   expect(admitido("573001112233", "mal escrito")).toBe(false);
+});
+
+test("«ya llegué» se entiende sólo cuando de verdad llegó", () => {
+  for (const t of ["Ya llegué", "ya llegue", "hola, ya llegué", "Llegué", "estoy aquí", "Ya estoy en la sala de espera", "buenas tardes ya estoy en recepción", "llegué a la cita", "ya yegue", "ya llege"]) expect(entenderPaciente(t).intencion, t).toBe("llegada");
+  for (const t of ["aún no he llegado", "voy a llegar tarde", "no llegué a tiempo", "¿a qué hora llego?", "cuando llegué me atendieron mal", "¿ya llegó la doctora?", "estoy aquí pero no puedo respirar"]) expect(entenderPaciente(t).intencion, t).not.toBe("llegada");
+});
+
+test("mensajes después de la cita: sin tratamiento, y sólo enlaces de Google", () => {
+  expect(nombreDiscreto("María Fernanda", "gómez Ruiz")).toBe("María G.");
+  expect(nombreDiscreto("Cher", "")).toBe("Cher");
+  expect(mensajeVolver("Rosa Elena Quintero", "2027-04-20")).toMatch(/^Hola Rosa, .*20 de abril/);
+  expect(mensajeOpinion("Rosa Elena", "https://x.co/e/1")).toContain("https://x.co/e/1");
+  for (const v of ["https://g.page/r/abc/review", "https://search.google.com/local/writereview?placeid=x", "https://maps.app.goo.gl/abc"]) expect(esEnlaceGoogle(v), v).toBe(true);
+  for (const v of ["", "http://g.page/r/abc", "https://g.page.malo.com/x", "https://google.com@malo.com", "javascript:alert(1)", "https://malo.com/google.com"]) expect(esEnlaceGoogle(v), v).toBe(false);
 });

@@ -288,6 +288,13 @@
       "when": 1798225185636,
       "tag": "0040_seguimientos",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798243075813,
+      "tag": "0041_avisos_cita",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { accesoHC, auditar } from "@/lib/hc";
 import { ErrorServicio } from "@/lib/modos";
 import { puede, type Permiso } from "@/lib/permisos";
 
-const PERMISO: Record<string, Permiso> = { consentimiento: "verConsentimientos", factura_pdf: "facturaElectronica", factura_xml: "facturaElectronica", indicaciones: "agenda", historia: "historia", adjunto_chat: "chat" };
+const PERMISO: Record<string, Permiso> = { consentimiento: "verConsentimientos", factura_pdf: "facturaElectronica", factura_xml: "facturaElectronica", indicaciones: "agenda", historia: "historia", adjunto_chat: "chat", pasaporte: "historia" };
 
 export async function GET(req: Request, ctx: RouteContext<"/documentos/[id]">) {
   const u = await getSesion();
@@ -15,7 +15,7 @@ export async function GET(req: Request, ctx: RouteContext<"/documentos/[id]">) {
   try {
     const d = await leerDocumento(id);
     if (!d) return new Response("Documento no encontrado.", { status: 404 });
-    const permitido = PERMISO[d.tipo] && puede(u.rol, PERMISO[d.tipo]) && (d.tipo !== "historia" || (d.pacienteId && (await accesoHC(u, d.pacienteId)).ok));
+    const permitido = PERMISO[d.tipo] && puede(u.rol, PERMISO[d.tipo]) && (!["historia", "pasaporte"].includes(d.tipo) || (d.pacienteId && (await accesoHC(u, d.pacienteId)).ok));
     if (!permitido) return new Response("Tu rol no permite ver este documento.", { status: 403 });
     await auditar(u, "descargar_documento", { pacienteId: d.pacienteId ?? undefined, detalle: d.nombre });
     const descargar = new URL(req.url).searchParams.has("descargar") || !(d.mime.includes("pdf") || (d.tipo === "adjunto_chat" && /^(image|audio)\//.test(d.mime)));

@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { puede } from "@/lib/permisos";
 import { retoquesPorAgendar } from "@/lib/aplicaciones";
+import { getPorVolver } from "@/lib/despues-cita";
+import { mensajeVolver } from "@/lib/despues-cita-reglas";
 import { tareasDePacientes } from "@/lib/cuenta";
 import { getTareas } from "@/lib/tareas";
 import { normalizarCelular } from "@/lib/telefono";
@@ -56,8 +58,8 @@ function Fila({ id, titulo, detalle, href, wa }: { id: string; titulo: string; d
 
 export default async function TareasPage() {
   const u = await requerir("tareas");
-  const [t, retoques, propias] = await Promise.all([getTareas({ clinicas: puede(u.rol, "historia") }), retoquesPorAgendar(), tareasDePacientes()]);
-  const total = propias.length + retoques.length + t.cumpleanos.length + t.presupuestos.length + t.saldos.length + t.packs.length + t.biopsias.length + t.lesiones.length + (t.sinEncuesta ? 1 : 0);
+  const [t, retoques, propias, volver] = await Promise.all([getTareas({ clinicas: puede(u.rol, "historia") }), retoquesPorAgendar(), tareasDePacientes(), getPorVolver()]);
+  const total = propias.length + volver.length + retoques.length + t.cumpleanos.length + t.presupuestos.length + t.saldos.length + t.packs.length + t.biopsias.length + t.lesiones.length + (t.sinEncuesta ? 1 : 0);
 
   return (
     <div className="space-y-8">
@@ -73,6 +75,12 @@ export default async function TareasPage() {
         <Bloque titulo="Retoques por agendar" hint="Se acerca la fecha que fijó la doctora y aún no tienen cita." vacio="Ninguno por ahora." n={retoques.length}>
           {retoques.map((c) => (
             <Fila key={c.id} id={String(c.id)} titulo={c.paciente} detalle={`Hacia el ${fmtDiaISO(c.fecha)}${c.avisado ? ", ya se le escribió" : ""}`} href={`/pacientes/${c.paciente_id}`} wa={waLink(c.telefono, `Hola ${c.paciente.split(" ")[0]}, se acerca la fecha de tu control, hacia el ${fmtDiaISO(c.fecha)}. ¿Te apartamos un espacio?`)} />
+          ))}
+        </Bloque>
+
+        <Bloque titulo="Les toca volver" hint="Según los días de cada servicio. Aún no tienen cita." vacio="Nadie por ahora." n={volver.length}>
+          {volver.map((c) => (
+            <Fila key={c.turnoId} id={String(c.turnoId)} titulo={c.paciente} detalle={`${c.servicio}, hacia el ${fmtDiaISO(c.fecha)}${c.avisado ? ", ya se le escribió" : ""}`} href={`/pacientes/${c.pacienteId}`} wa={c.autoriza ? waLink(c.telefono, mensajeVolver(c.paciente, c.fecha)) : null} />
           ))}
         </Bloque>
 

@@ -7,10 +7,14 @@ import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
+import { guardarDocumento } from "./almacen";
 import { requerir } from "./auth";
+import { encolarYEnviar } from "./cola";
 import { hoyISO, sumarDias } from "./fechas";
 import { accesoHC, auditar } from "./hc";
 import { huellaAplicacion } from "./huellas";
+import { pdfPasaporte } from "./pasaporte";
+import { normalizarCelular } from "./telefono";
 import { MAX_PRODUCTOS, MAX_PUNTOS, redondear, tipoDe, TIPOS_APLICACION, ZONAS_FACIALES, type Contenido } from "./mapa-facial";
 
 const { aplicacionesFaciales, aplicacionAnulaciones, profesionales, retoques } = schema;
@@ -121,4 +125,19 @@ export async function cambiarRetoque(_: ActionState, fd: FormData): Promise<Acti
   else await db.update(retoques).set({ estado: "cancelado" }).where(eq(retoques.aplicacionId, c.ap.id));
   revalidatePath(`/pacientes/${c.ap.pacienteId}`, "layout");
   return { error: null };
+}
+
+/** Le manda al paciente su pasaporte estético por WhatsApp, a petición de quien lo atiende. */
+export async function enviarPasaporte(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requerir("consultar");
+  const id = z.coerce.number().int().positive().safeParse(fd.get("pacienteId"));
+  if (!id.success || !(await accesoHC(u, id.data)).ok) return { error: "No tienes acceso a la historia clínica de este paciente." };
+  const r = await pdfPasaporte(id.data);
+  if (!r) return { error: "Este paciente aún no tiene aplicaciones firmadas." };
+  const telefono = normalizarCelular(r.paciente.telefonoWhatsapp ?? r.paciente.telefono);
+  if (!telefono || r.paciente.canalRecordatorio !== "whatsapp") return { error: "Este paciente no tiene celular o no autorizó mensajes por WhatsApp. Descárgalo y entrégaselo tú." };
+  const documentoId = await guardarDocumento({ tipo: "pasaporte", nombre: "pasaporte-estetico.pdf", mime: "application/pdf", datos: r.pdf, pacienteId: id.data, creadoPor: u.id });
+  const envio = await encolarYEnviar(`pasaporte-${documentoId}`, { tipo: "wa_documento", telefono, pacienteId: id.data, documentoId, modulo: "whatsapp", texto: `Hola ${r.paciente.nombres.split(" ")[0]}, te enviamos el documento que te entregó la Dra. Angélica Gnecco. Guárdalo en tu celular.` });
+  await auditar(u, "exportar", { pacienteId: id.data, detalle: "Envió el pasaporte estético por WhatsApp" });
+  return { error: envio.error };
 }

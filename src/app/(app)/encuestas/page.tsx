@@ -4,14 +4,17 @@ import { requerir } from "@/lib/auth";
 import { getEncuestas } from "@/lib/encuestas";
 import { generarEncuestas } from "@/lib/encuestas-actions";
 import { urlBase } from "@/lib/recordatorios";
-import { Empty, PageHeader } from "@/components/ui";
+import { Casilla, ConfigForm } from "@/components/config-form";
+import { Empty, Field, PageHeader } from "@/components/ui";
+import { Desplegable } from "@/components/ui/desplegable";
+import { getConfig } from "@/lib/configuracion";
 import { fmtFechaHora, hoyISO } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Satisfacción" };
 
 export default async function EncuestasPage() {
   await requerir("encuestas");
-  const [r, base] = await Promise.all([getEncuestas(), urlBase().catch(() => "")]);
+  const [r, base, c] = await Promise.all([getEncuestas(), urlBase().catch(() => ""), getConfig("opinion")]);
 
   return (
     <div className="space-y-6">
@@ -31,6 +34,23 @@ export default async function EncuestasPage() {
         <div className="card p-4"><p className="text-xs text-muted">Puntaje promedio</p><p className="text-2xl font-bold tabular-nums">{r.promedio == null ? "—" : r.promedio.toFixed(1)}</p></div>
         <div className="card p-4"><p className="text-xs text-muted">NPS</p><p className="text-2xl font-bold tabular-nums">{r.nps == null ? "—" : String(r.nps)}</p></div>
       </div>
+
+      <Desplegable titulo="Pedir la opinión automáticamente">
+        <div className="card max-w-2xl p-5">
+          <ConfigForm clave="opinion">
+            <Casilla name="activo" marcada={c.activo}>
+              Escribirle por WhatsApp a cada paciente después de su cita, si autorizó mensajes
+            </Casilla>
+            <Field label="Cuántas horas después">
+              <input name="horas" type="number" min={1} max={48} className="input" defaultValue={c.horas} required />
+            </Field>
+            <Field label="Enlace para reseñas de Google" hint="En tu perfil de Google toca «Pedir reseñas» y copia el enlace. Se le ofrece a todo el que responda, con buen puntaje o no: Google no permite pedírselas sólo a los contentos.">
+              <input name="google" type="url" className="input" defaultValue={c.google} placeholder="https://g.page/r/…/review" />
+            </Field>
+          </ConfigForm>
+          <p className="mt-3 text-sm text-muted">El mensaje no nombra el tratamiento y cada persona recibe uno cada dos meses como máximo.</p>
+        </div>
+      </Desplegable>
 
       <p className="text-xs text-muted">
         <a href={`/exportar/encuestas?mes=${hoyISO().slice(0, 7)}`} className="font-semibold text-brand hover:underline">Descargar respuestas del mes (Excel)</a>

@@ -35,6 +35,18 @@ export const ESQUEMAS = {
     correos: z.array(z.email()).max(5).default([]),
     dia: z.number().int().min(1).max(28).default(1),
   }),
+  opinion: z.object({
+    activo: z.boolean().default(false),
+    horas: z.number().int().min(1).max(48).default(3), // después de terminar la cita
+    google: z.string().max(300).default(""), // enlace «Escribir una reseña» del perfil de Google
+  }),
+  pantalla: z.object({
+    mensajes: z.array(z.string().max(140)).max(8).default([]),
+    vitrina: z.boolean().default(false),
+    llamados: z.boolean().default(true),
+    voz: z.boolean().default(true),
+    whatsapp: z.string().max(20).default(""),
+  }),
   soporte: z.object({
     nombre: z.string().max(80).default(""),
     whatsapp: z.string().max(20).default("573006984927"),

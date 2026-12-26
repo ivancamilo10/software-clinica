@@ -16,6 +16,7 @@ const PESTANAS: { k: string; l: string; permiso: Permiso }[] = [
   { k: "citas", l: "Citas", permiso: "pacientes" },
   { k: "cuenta", l: "Resumen financiero", permiso: "caja" },
   { k: "planes", l: "Planes y presupuestos", permiso: "presupuestos" },
+  { k: "consentimiento", l: "Consentimientos", permiso: "consentimientos" },
   { k: "fotos", l: "Galería", permiso: "fotos" },
   { k: "mapa-facial", l: "Mapa facial", permiso: "historia" },
   { k: "dermatologia", l: "Ficha dermatológica", permiso: "historia" },

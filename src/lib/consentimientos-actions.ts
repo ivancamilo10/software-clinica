@@ -273,3 +273,11 @@ export async function alternarPlantilla(fd: FormData) {
   await db.update(plantillasConsentimiento).set({ activa: sql`not ${plantillasConsentimiento.activa}` }).where(eq(plantillasConsentimiento.id, id));
   revalidatePath("/consentimientos");
 }
+
+/** Desde «Consentimientos»: lleva a la pantalla de firma del paciente elegido. */
+export async function firmarConPaciente(_: ActionState, form: FormData): Promise<ActionState> {
+  await requerir("consentimientos");
+  const id = Number(form.get("pacienteId"));
+  if (!Number.isInteger(id) || id <= 0) return { error: "Busca y elige un paciente de la lista." };
+  redirect(`/pacientes/${id}/consentimiento`);
+}

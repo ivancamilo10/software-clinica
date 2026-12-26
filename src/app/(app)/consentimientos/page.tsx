@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { Power } from "@/components/iconos";
+import Link from "next/link";
+import { BuscadorPaciente } from "@/components/buscador-paciente";
 import { requerir } from "@/lib/auth";
+import { pacienteDePrueba } from "@/lib/prueba";
 import { listPlantillas } from "@/lib/consentimientos";
 import { TIPOS_CONSENTIMIENTO, nombreTipo } from "@/lib/consentimiento-texto";
-import { alternarPlantilla, guardarPlantilla } from "@/lib/consentimientos-actions";
+import { alternarPlantilla, firmarConPaciente, guardarPlantilla } from "@/lib/consentimientos-actions";
 import { Field, PageHeader } from "@/components/ui";
 import { Desplegable } from "@/components/ui/desplegable";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -38,7 +41,7 @@ function Formulario({ p }: { p?: Awaited<ReturnType<typeof listPlantillas>>[numb
 
 export default async function ConsentimientosPage({ searchParams }: PageProps<"/consentimientos">) {
   await requerir("plantillas");
-  const [{ ok }, plantillas] = await Promise.all([searchParams, listPlantillas()]);
+  const [{ ok }, plantillas, prueba] = await Promise.all([searchParams, listPlantillas(), pacienteDePrueba()]);
 
   return (
     <div className="max-w-4xl space-y-8">
@@ -48,7 +51,29 @@ export default async function ConsentimientosPage({ searchParams }: PageProps<"/
       </p>
       {ok && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">Cambios guardados.</p>}
 
+      <section className="card space-y-4 p-5">
+        <div>
+          <h2 className="section-title">Firmar con un paciente</h2>
+          <p className="mt-1 text-sm text-muted">Busca al paciente, elige el texto y pásale la pantalla para que firme. También puedes enviárselo por WhatsApp.</p>
+        </div>
+        <ActionForm action={firmarConPaciente} className="flex flex-col gap-3 sm:flex-row sm:items-start">
+          <div className="min-w-0 flex-1">
+            <BuscadorPaciente required />
+          </div>
+          <SubmitButton>Elegir consentimiento</SubmitButton>
+        </ActionForm>
+        {prueba && (
+          <p className="text-sm text-muted">
+            ¿Quieres practicar?{" "}
+            <Link href={`/pacientes/${prueba.id}/consentimiento`} className="font-semibold text-brand hover:underline">
+              Ábrelo con el paciente de ejemplo
+            </Link>
+          </p>
+        )}
+      </section>
+
       <section className="space-y-4">
+        <h2 className="section-title">Textos</h2>
         {plantillas.map((p) => (
           <details key={p.id} className={`card ${p.activa ? "" : "opacity-60"}`}>
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4">

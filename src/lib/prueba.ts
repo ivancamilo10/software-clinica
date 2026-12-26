@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { ActionState } from "./action-state";
@@ -8,6 +9,13 @@ const { pacientes } = schema;
 export async function esDePrueba(pacienteId: number) {
   const [p] = await db.select({ v: pacientes.esPrueba }).from(pacientes).where(eq(pacientes.id, pacienteId));
   return !!p?.v;
+}
+
+/** El paciente inventado, si está cargado: para mostrar y practicar sin tocar a nadie real. */
+export async function pacienteDePrueba() {
+  await connection();
+  const [p] = await db.select({ id: pacientes.id, nombre: sql<string>`${pacientes.nombres} || ' ' || ${pacientes.apellidos}` }).from(pacientes).where(eq(pacientes.esPrueba, true)).orderBy(pacientes.id).limit(1);
+  return p ?? null;
 }
 
 /**

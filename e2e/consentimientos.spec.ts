@@ -46,6 +46,26 @@ test.describe("consentimiento informado", () => {
     await expect(page.getByText("Autorización para el tratamiento de datos personales").first()).toBeVisible();
   });
 
+  test("se firma desde Consentimientos y desde la ficha, sin pasar por las fotos", async ({ page }) => {
+    await ingresar(page, "admin");
+    await page.goto("/consentimientos");
+    await page.getByRole("main").getByRole("combobox").first().fill("Clara Consiente");
+    await page.getByRole("option", { name: /Clara Consiente/ }).first().click();
+    await page.getByRole("button", { name: "Elegir consentimiento" }).click();
+    await expect(page).toHaveURL(/\/pacientes\/\d+\/consentimiento$/);
+    await expect(page.getByRole("heading", { name: "¿Qué consentimiento va a firmar?" })).toBeVisible();
+    await page.goto(`/pacientes/${pacienteId}`);
+    await page.getByRole("link", { name: "Consentimientos", exact: true }).last().click();
+    await expect(page.getByRole("heading", { name: "Ya firmados" })).toBeVisible();
+    if (process.env.CAPTURA) await page.screenshot({ path: `${process.env.CAPTURA}/firma.png`, fullPage: true });
+    await page.goto("/consentimientos");
+    if (process.env.CAPTURA) await page.screenshot({ path: `${process.env.CAPTURA}/textos.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/pacientes/${pacienteId}/consentimiento`);
+    await expect(page.getByRole("heading", { name: "Ya firmados" })).toBeVisible();
+    if (process.env.CAPTURA) await page.screenshot({ path: `${process.env.CAPTURA}/movil.png` });
+  });
+
   test("el administrador edita un texto y sube su versión", async ({ page }) => {
     await ingresar(page, "admin");
     await page.goto("/consentimientos");

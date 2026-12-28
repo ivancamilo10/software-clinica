@@ -25,7 +25,7 @@ const MATRIZ = {
   disponibilidad: ["admin", "recepcion"], // horarios de atención, licencias, feriados y cierres
   pacientes: ["admin", "medico", "recepcion", "auditor"], // ver datos administrativos
   editarPaciente: ["admin", "recepcion", "medico"],
-  historia: ["admin", "medico", "auditor"], // pedir acceso a la HC: el médico tratante entra directo; el resto, por emergencia
+  historia: ["admin", "medico", "auditor"], // administración clínica y médicos tratantes; otros accesos quedan auditados como emergencia
   clinico: ["admin", "medico"], // registrar en las fichas clínicas (lesiones, biopsias), siempre con acceso a la historia
   auditoria: ["admin", "auditor"], // registro de auditoría e integridad de la HC
   fotos: ["admin", "medico", "recepcion"], // tomar y ver fotos antes/después (exige consentimiento fotográfico firmado)

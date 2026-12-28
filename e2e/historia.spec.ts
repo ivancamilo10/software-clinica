@@ -160,21 +160,35 @@ test.describe("historia clínica", () => {
     await ingresar(page, "admin");
     await page.goto(`/pacientes/${pacienteId}/consulta`);
     await expect(page.getByRole("heading", { name: "Sin permiso" })).toBeVisible(); // administrar no basta: hace falta la ficha
+    await page.goto(`/pacientes/${pacienteId}/nutricion`);
+    await expect(page.getByText("Historia clínica reservada")).toBeVisible(); // administrar sin ficha clínica no abre historias ajenas
+
+    const profesionalId = await idProfesional(page, "Salem");
     await page.goto("/usuarios");
     const alta = page.locator("form").filter({ has: page.locator('input[name="usuario"]') });
     await page.getByText("Nuevo usuario", { exact: true }).click();
     await alta.locator('input[name="nombre"]').fill("Dra. Dueña Prueba");
     await alta.locator('input[name="usuario"]').fill("duena");
     await alta.locator('select[name="rol"]').selectOption("admin");
-    await alta.locator('select[name="profesionalId"]').selectOption({ label: "Dr. Hazem Ragheb" });
+    await alta.locator('select[name="profesionalId"]').selectOption(String(profesionalId));
     await alta.locator('input[name="password"]').fill(CLAVE_DEMO);
     await alta.getByRole("button", { name: "Crear usuario" }).click();
     await expect(page.getByText("@duena")).toBeVisible();
 
+    const pacienteSinTurno = await registrarPaciente(page, {
+      nombres: "María",
+      apellidos: "Sin Turno",
+      documento: documentoUnico(),
+    });
     const dra = await (await browser.newContext()).newPage();
     await ingresar(dra, "duena", "/informe-mensual");
     await expect(dra.getByRole("heading", { name: "Informe mensual" })).toBeVisible();
     await expect(dra.getByText("Administración y consulta").first()).toBeAttached();
+    await dra.goto(`/pacientes/${pacienteSinTurno}/nutricion`);
+    await expect(dra.getByRole("heading", { name: "Ficha nutricional" }).first()).toBeVisible();
+    await expect(dra.getByText("Historia clínica reservada")).toHaveCount(0);
+    await dra.goto("/historias");
+    await expect(dra.getByText("Hilda Clínica").first()).toBeVisible(); // también lista historias de otros tratantes
     await dra.goto(`/pacientes/${pacienteId}/consulta`);
     await dra.locator('input[name="motivo"]').fill("Control de la dueña");
     await dra.locator('input[name="diagnostico"]').fill("Rinofaringitis en mejoría");

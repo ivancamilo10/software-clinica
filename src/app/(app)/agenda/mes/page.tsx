@@ -10,6 +10,7 @@ import { VistaToggle } from "@/components/vista-toggle";
 import { FiltrosAgenda, leerFiltros, qsFiltros } from "@/components/filtros-agenda";
 import { DIAS_CORTOS, horaHHMM, hoyISO, lunesDe } from "@/lib/fechas";
 import { puede } from "@/lib/permisos";
+import { LeyendaAgenda, MarcaSinPago } from "@/components/agenda-cuadricula";
 
 export const metadata: Metadata = { title: "Agenda del mes" };
 
@@ -54,6 +55,8 @@ export default async function MesPage({ searchParams }: PageProps<"/agenda/mes">
       </div>
       <FiltrosAgenda base="/agenda/mes" oculto={{ mes }} sedeId={sede.id} filtro={filtro} />
 
+      <LeyendaAgenda />
+
       <div className="card overflow-x-auto">
         <div className="grid min-w-[760px] grid-cols-7">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
@@ -82,7 +85,8 @@ export default async function MesPage({ searchParams }: PageProps<"/agenda/mes">
                     <span key={t.id} className="flex items-center gap-1.5 truncate text-xs">
                       <span className="size-2 shrink-0 rounded-full" style={{ background: ESTADOS[t.estado].color }} />
                       <span className="tabular-nums">{horaHHMM(t.inicio)}</span>
-                      <span className="truncate">{t.paciente}</span>
+                      <span className="min-w-0 flex-1 truncate">{t.paciente}</span>
+                      {t.sinPago && <MarcaSinPago />}
                     </span>
                   ))}
                   {activas.length > 3 && <span className="block text-xs text-muted">y {activas.length - 3} más</span>}

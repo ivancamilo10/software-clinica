@@ -14,12 +14,14 @@ import type { requerir } from "@/lib/auth";
 const PESTANAS: { k: string; l: string; permiso: Permiso }[] = [
   { k: "", l: "Resumen", permiso: "pacientes" },
   { k: "citas", l: "Citas", permiso: "pacientes" },
+  { k: "historia", l: "Historia clínica", permiso: "historia" },
   { k: "cuenta", l: "Resumen financiero", permiso: "caja" },
   { k: "planes", l: "Planes y presupuestos", permiso: "presupuestos" },
   { k: "consentimiento", l: "Consentimientos", permiso: "consentimientos" },
   { k: "fotos", l: "Galería", permiso: "fotos" },
   { k: "mapa-facial", l: "Mapa facial", permiso: "historia" },
   { k: "dermatologia", l: "Ficha dermatológica", permiso: "historia" },
+  { k: "aparatologia", l: "TT de aparatología", permiso: "historia" },
   { k: "pendientes", l: "Tareas y alertas", permiso: "tareas" },
 ];
 

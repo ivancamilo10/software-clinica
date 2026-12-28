@@ -207,6 +207,7 @@ export async function getSemana(lunes: string, sedeId: number, filtro: FiltroAge
         profesional: profesionales.nombre,
         sala: schema.salas.nombre,
         servicio: schema.servicios.nombre,
+        sinPago: sql<boolean>`${turnos.packVendidoId} is null and not exists(select 1 from ${schema.pagos} where ${schema.pagos.turnoId} = ${turnos.id} and ${schema.pagos.estado} <> 'anulado')`,
       })
       .from(turnos)
       .leftJoin(schema.salas, eq(turnos.salaId, schema.salas.id))

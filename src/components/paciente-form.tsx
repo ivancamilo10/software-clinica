@@ -5,6 +5,7 @@ import { Field } from "@/components/ui";
 import { planesParaSelect } from "@/lib/tarifas";
 import { SelectorFototipo } from "@/components/fototipo";
 import { DISCAPACIDADES, ESTADOS_CIVILES, ETNIAS, IDENTIDADES_GENERO, REGIMENES, TIPOS_DOCUMENTO, ZONAS_RESIDENCIA } from "@/lib/hc-legal";
+import { separarApellidos } from "@/lib/hc-plantilla";
 
 const Opciones = ({ lista }: { lista: readonly { v: string; l: string }[] }) =>
   lista.map((x) => (
@@ -16,21 +17,25 @@ const Opciones = ({ lista }: { lista: readonly { v: string; l: string }[] }) =>
 export async function PacienteForm({ p }: { p?: Paciente }) {
   const planes = await planesParaSelect();
   const porAseguradora = Object.groupBy(planes, (pl) => pl.aseguradora);
+  const [primerApellido, segundoApellido] = separarApellidos(p?.apellidos ?? "");
   return (
     <ActionForm action={guardarPaciente} className="space-y-6">
       {p && <input type="hidden" name="id" value={p.id} />}
 
       <fieldset className="card space-y-4 p-6">
         <legend className="section-title mb-2">Identificación</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Nombres *">
             <input name="nombres" className="input" defaultValue={p?.nombres} required />
           </Field>
-          <Field label="Apellidos *">
-            <input name="apellidos" className="input" defaultValue={p?.apellidos} required />
+          <Field label="Primer apellido *">
+            <input name="primerApellido" className="input" defaultValue={primerApellido} required />
+          </Field>
+          <Field label="Segundo apellido">
+            <input name="segundoApellido" className="input" defaultValue={segundoApellido} />
           </Field>
           <div className="grid grid-cols-[110px_1fr] gap-3">
-            <Field label="Tipo">
+            <Field label="Tipo de documento">
               <select name="tipoDocumento" className="input" defaultValue={p?.tipoDocumento ?? "CC"}>
                 {TIPOS_DOCUMENTO.map((t) => (
                   <option key={t.v} value={t.v} title={t.l}>
@@ -44,7 +49,7 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Fecha de nacimiento">
+            <Field label="Fecha nacimiento">
               <input type="date" name="fechaNacimiento" className="input" defaultValue={p?.fechaNacimiento ?? ""} />
             </Field>
             <Field label="Sexo">
@@ -56,6 +61,16 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
               </select>
             </Field>
           </div>
+          <Field label="Residen en Colombia">
+            <select name="resideColombia" className="input" defaultValue={p?.resideColombia == null ? "" : p.resideColombia ? "si" : "no"}>
+              <option value="">Sin especificar</option>
+              <option value="si">Sí reside</option>
+              <option value="no">No reside</option>
+            </select>
+          </Field>
+          <Field label="Número de hijos">
+            <input type="number" name="numeroHijos" min={0} max={99} inputMode="numeric" className="input" defaultValue={p?.numeroHijos ?? ""} />
+          </Field>
         </div>
       </fieldset>
 
@@ -73,11 +88,11 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
           <Field label="Correo">
             <input name="email" type="email" className="input" defaultValue={p?.email ?? ""} />
           </Field>
-          <Field label="Dirección">
+          <Field label="Dirección completa">
             <input name="direccion" className="input" defaultValue={p?.direccion ?? ""} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Municipio">
+            <Field label="Ciudad de residencia">
               <input name="municipio" className="input" defaultValue={p?.municipio ?? (p ? "" : "Barranquilla")} />
             </Field>
             <Field label="Código DANE" hint="Lo pide la factura.">

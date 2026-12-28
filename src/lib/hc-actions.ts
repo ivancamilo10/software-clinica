@@ -9,6 +9,7 @@ import { db, schema } from "@/db";
 import { formToObject, primerError, type ActionState } from "./action-state";
 import { requerir } from "./auth";
 import { accesoHC, auditar, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "./hc";
+import { FichaAparatologiaDatosSchema, FichaAparatologiaInputSchema } from "./ficha-aparatologia";
 
 const { accesosEmergencia, consultas, enmiendas } = schema;
 
@@ -27,8 +28,35 @@ export async function accesoEmergencia(_: ActionState, fd: FormData): Promise<Ac
   await db.insert(accesosEmergencia).values({ ...d, usuarioId: u.id, hasta });
   await auditar(u, "acceso_emergencia", { pacienteId: d.pacienteId, detalle: `${d.tipo}: ${d.motivo}` });
   revalidatePath(`/pacientes/${d.pacienteId}`);
-  const seccion = z.enum(["mapa-facial", "dermatologia"]).safeParse(fd.get("seccion"));
+  const seccion = z.enum(["mapa-facial", "dermatologia", "aparatologia"]).safeParse(fd.get("seccion"));
   redirect(`/pacientes/${d.pacienteId}${seccion.success ? `/${seccion.data}` : ""}`);
+}
+
+export async function guardarFichaAparatologia(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requerir("clinico");
+  const parsed = FichaAparatologiaInputSchema.safeParse(formToObject(fd));
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const { pacienteId, ...datos } = parsed.data;
+  const acceso = await accesoHC(u, pacienteId);
+  if (!acceso.ok) {
+    await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó guardar la ficha de tratamiento con aparatología sin acceso a la historia" });
+    return { error: "No tienes acceso a la historia clínica de este paciente." };
+  }
+  const datosGuardados: Record<string, string> = {};
+  for (const campo of Object.keys(FichaAparatologiaDatosSchema.shape) as (keyof typeof datos)[]) {
+    datosGuardados[campo] = datos[campo] ?? "";
+  }
+  await db
+    .insert(schema.fichasAparatologia)
+    .values({ pacienteId, datos: datosGuardados, actualizadoPor: u.id })
+    .onConflictDoUpdate({
+      target: schema.fichasAparatologia.pacienteId,
+      set: { datos: datosGuardados, actualizadoPor: u.id, actualizadoEn: new Date() },
+    });
+  await auditar(u, "guardar_ficha_aparatologia", { pacienteId, detalle: "Guardó la ficha editable de tratamiento con aparatología" });
+  revalidatePath(`/pacientes/${pacienteId}/aparatologia`);
+  revalidatePath(`/pacientes/${pacienteId}`);
+  return { error: null };
 }
 
 const EnmiendaSchema = z.object({

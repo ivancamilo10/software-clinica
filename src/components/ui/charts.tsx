@@ -151,18 +151,18 @@ export function Columnas({ datos, series, etiqueta, formato = "numero", eje = "D
 }
 
 /** Partes de un total (hasta cuatro). `serie` fija el color de cada parte aunque falte otra. */
-export function Dona({ datos, etiqueta, centro }: { datos: { nombre: string; v: number; serie: number }[]; etiqueta: string; centro: string }) {
+export function Dona({ datos, etiqueta, centro, formato = "cop" }: { datos: { nombre: string; v: number; serie: number; color?: string }[]; etiqueta: string; centro: string; formato?: Formato }) {
   const total = datos.reduce((a, d) => a + d.v, 0);
   return (
     <figure aria-label={etiqueta} className="flex flex-wrap items-center justify-center gap-6">
       <div className="relative size-48 shrink-0">
         <ResponsiveContainer initialDimension={{ width: 192, height: 192 }}>
           <PieChart>
-            <Pie data={datos.map((d) => ({ ...d, fill: SERIE[d.serie] }))} dataKey="v" nameKey="nombre" innerRadius="68%" outerRadius="98%" paddingAngle={2} cornerRadius={4} stroke="none" startAngle={90} endAngle={-270} />
+            <Pie data={datos.map((d) => ({ ...d, fill: d.color ?? SERIE[d.serie] }))} dataKey="v" nameKey="nombre" innerRadius="68%" outerRadius="98%" paddingAngle={2} cornerRadius={4} stroke="none" startAngle={90} endAngle={-270} />
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-          <b className="text-lg font-semibold tabular-nums">{corto.cop(total)}</b>
+          <b className="text-lg font-semibold tabular-nums">{corto[formato](total)}</b>
           <span className="text-[13px] text-muted">{centro}</span>
         </div>
       </div>
@@ -170,12 +170,12 @@ export function Dona({ datos, etiqueta, centro }: { datos: { nombre: string; v: 
         <ul className="space-y-2.5 text-sm">
           {datos.map((d) => (
             <li key={d.nombre} className="flex items-start gap-2">
-              <span className="mt-1 size-3 shrink-0 rounded-sm" style={{ background: SERIE[d.serie] }} />
+              <span className="mt-1 size-3 shrink-0 rounded-sm" style={{ background: d.color ?? SERIE[d.serie] }} />
               <span className="flex-1">
                 <span className="flex justify-between gap-3">
                   {d.nombre} <span className="tabular-nums text-muted">{Math.round((d.v / total) * 100)} %</span>
                 </span>
-                <b className="font-semibold tabular-nums">{fmtMoneda(d.v)}</b>
+                <b className="font-semibold tabular-nums">{formatos[formato](d.v)}</b>
               </span>
             </li>
           ))}

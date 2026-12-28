@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ClipboardCheck, Plus } from "@/components/iconos";
 import { crearConsulta, editarConsultaPrueba } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { IaConsulta, type EstadoIA } from "@/components/ia-consulta";
 import { codigoCie10De, nombreCie10 } from "@/lib/cie10";
 import { CampoCie10, type Dx } from "@/components/buscador-cie10";
-import { CAUSAS_EXTERNAS, EXAMEN_FISICO_BLANCO, EXAMEN_FISICO_NORMAL, FINALIDADES, imc, REVISION_SISTEMAS_NORMAL, TIPOS_DIAGNOSTICO } from "@/lib/hc-plantilla";
+import { CAUSAS_EXTERNAS, CAMPOS_ANTECEDENTES, EXAMEN_FISICO_BLANCO, EXAMEN_FISICO_NORMAL, FINALIDADES, imc, leerAntecedentesHC, leerAnamnesis, leerExamenFisico, REVISION_SISTEMAS_NORMAL, TIPOS_DIAGNOSTICO } from "@/lib/hc-plantilla";
 
 type Props = {
   pacienteId: number;
   turnoId?: number;
   motivoInicial?: string;
   antecedentes?: string | null;
+  alergias?: string | null;
+  ficha: { label: string; valor: string }[];
+  consentimientoInformado: boolean;
   /** Último control: sirve para pre-llenar "tipo de diagnóstico" y recordar de qué se trató. */
   profesional: string;
   ia: EstadoIA;
@@ -66,7 +70,7 @@ function Seccion({ n, titulo, sub, children, abierta = true }: { n: number; titu
   );
 }
 
-export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, profesional, ia, borradorPendiente, hayCuestionario, edicion }: Props) {
+export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes, alergias, ficha, consentimientoInformado, profesional, ia, borradorPendiente, hayCuestionario, edicion }: Props) {
   const formRef = useRef<HTMLDivElement>(null);
   const [pesoTalla, setPesoTalla] = useState<{ peso?: number; talla?: number }>({});
   const [recuperado, setRecuperado] = useState(false);
@@ -75,6 +79,9 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
   const [dx, setDx] = useState("");
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const guardando = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const antecedentesBase = leerAntecedentesHC(edicion?.valores.antecedentes ?? antecedentes);
+  const examenBase = leerExamenFisico(edicion?.valores.examenFisico);
+  const anamnesisBase = leerAnamnesis(edicion?.valores.anamnesis);
 
   const form = () => formRef.current?.querySelector("form") ?? null;
   const campo = (nombre: string) => form()?.elements.namedItem(nombre) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
@@ -111,7 +118,7 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
     // El borrador vive en el navegador, así que se lee después de montar (fuera del render del servidor).
     const restaurar = setTimeout(() => {
       if (edicion) {
-        for (const [k, v] of Object.entries(edicion.valores)) poner(k, v);
+        for (const [k, v] of Object.entries(edicion.valores)) if (!["antecedentes", "examenFisico", "anamnesis"].includes(k)) poner(k, v);
         return;
       }
       try {
@@ -206,72 +213,67 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
         {edicion && <input type="hidden" name="consultaId" value={edicion.id} />}
         {turnoId && <input type="hidden" name="turnoId" value={turnoId} />}
 
-        <Seccion n={1} titulo="Motivo de consulta y enfermedad actual" sub={edicion ? "Historia de prueba" : `Atiende ${profesional} · queda firmada al guardar`}>
+        <Seccion n={1} titulo="Datos del paciente" sub="Información registrada en la ficha">
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ficha.map((dato) => (
+              <div key={dato.label} className="min-w-0">
+                <p className="text-xs font-medium text-muted">{dato.label}</p>
+                <p className="mt-0.5 break-words text-sm font-semibold">{dato.valor}</p>
+              </div>
+            ))}
+          </div>
+          <Link href={`/pacientes/${pacienteId}/editar`} className="btn-ghost inline-flex">
+            Editar datos del paciente
+          </Link>
+        </Seccion>
+
+        <Seccion n={2} titulo="Motivo de consulta" sub={edicion ? "Historia de prueba" : `Atiende ${profesional} · queda firmada al guardar`}>
           <Campo titulo="Motivo de consulta *" ayuda="Con las palabras del paciente.">
             <input name="motivo" className="input" defaultValue={motivoInicial ?? ""} required maxLength={200} autoFocus />
-          </Campo>
-          <Campo titulo="Acompañante" ayuda="Nombre, parentesco y teléfono. Si vino solo, déjalo vacío.">
-            <input name="acompanante" className="input" maxLength={160} />
           </Campo>
           <Campo titulo="Enfermedad actual" ayuda="Inicio, evolución, síntomas asociados, tratamientos previos.">
             <textarea name="enfermedadActual" className="input min-h-28" />
           </Campo>
-          <Campo titulo="Anamnesis" ayuda="Interrogatorio: hábitos, exposición solar, rutina de piel, embarazo o lactancia.">
-            <textarea name="anamnesis" className="input min-h-24" />
-          </Campo>
         </Seccion>
 
-        <Seccion n={2} titulo="Antecedentes" sub="Se guardan en la ficha del paciente y aparecen pre-llenados en la próxima consulta">
-          <Campo titulo="Personales, familiares, quirúrgicos, farmacológicos, alérgicos">
-            <textarea name="antecedentes" className="input min-h-28" defaultValue={antecedentes ?? ""} />
-          </Campo>
-          <Campo
-            titulo="Revisión por sistemas"
-            acciones={
-              <>
-                <Chip onClick={() => poner("revisionSistemas", REVISION_SISTEMAS_NORMAL)}>Todo negativo</Chip>
-                <Chip onClick={() => poner("revisionSistemas", "")}>Limpiar</Chip>
-              </>
-            }
-          >
-            <textarea name="revisionSistemas" className="input min-h-24" />
-          </Campo>
-        </Seccion>
-
-        <Seccion n={3} titulo="Signos vitales y examen físico">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Campo titulo="PA sistólica (mmHg)">
-              <input name="presionSistolica" type="number" inputMode="numeric" className="input" placeholder="120" />
+        <Seccion n={3} titulo="Antecedentes médicos">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {CAMPOS_ANTECEDENTES.slice(0, 7).map(([label, name]) => (
+              <Campo key={name} titulo={label}>
+                <textarea
+                  name={name}
+                  className="input min-h-20"
+                  defaultValue={antecedentesBase[name] || (name === "antecedentesAlergicos" ? alergias ?? "" : "")}
+                />
+              </Campo>
+            ))}
+            <Campo titulo="Tratamientos estéticos previos">
+              <textarea name="tratamientosEsteticosPrevios" className="input min-h-20" defaultValue={antecedentesBase.tratamientosEsteticosPrevios} />
             </Campo>
-            <Campo titulo="PA diastólica (mmHg)">
-              <input name="presionDiastolica" type="number" inputMode="numeric" className="input" placeholder="80" />
+            <Campo titulo="Tipo de tratamiento previo">
+              <input name="tipoTratamientoPrevio" className="input" defaultValue={antecedentesBase.tipoTratamientoPrevio} maxLength={500} />
             </Campo>
-            <Campo titulo="Frec. cardíaca (lpm)">
-              <input name="frecuenciaCardiaca" type="number" inputMode="numeric" className="input" placeholder="72" />
+            <Campo titulo="Fecha del tratamiento previo">
+              <input name="fechaTratamientoPrevio" className="input" defaultValue={antecedentesBase.fechaTratamientoPrevio} maxLength={100} />
             </Campo>
-            <Campo titulo="Frec. respiratoria (rpm)">
-              <input name="frecuenciaRespiratoria" type="number" inputMode="numeric" className="input" placeholder="16" />
+            <Campo titulo="Resultados del tratamiento previo">
+              <textarea name="resultadosTratamientoPrevio" className="input min-h-20" defaultValue={antecedentesBase.resultadosTratamientoPrevio} />
             </Campo>
-            <Campo titulo="Temperatura (°C)">
-              <input name="temperatura" type="number" step="0.1" inputMode="decimal" className="input" placeholder="36.6" />
-            </Campo>
-            <Campo titulo="Saturación O₂ (%)">
-              <input name="saturacion" type="number" inputMode="numeric" className="input" placeholder="98" />
-            </Campo>
-            <Campo titulo="Peso (kg)">
-              <input name="peso" type="number" step="0.1" inputMode="decimal" className="input" placeholder="70" />
-            </Campo>
-            <Campo titulo="Talla (cm)">
-              <input name="talla" type="number" inputMode="numeric" className="input" placeholder="170" />
+            <Campo titulo="Otros antecedentes">
+              <textarea name="antecedentes" className="input min-h-20" defaultValue={antecedentesBase.otros} />
             </Campo>
           </div>
-          {valorImc && (
-            <p className="rounded-lg bg-well px-3 py-2 text-sm">
-              <span className="font-semibold">IMC {valorImc.valor.toFixed(1)}</span> <span className="text-muted">· {valorImc.categoria}</span>
-            </p>
-          )}
+        </Seccion>
+
+        <Seccion n={4} titulo="Examen físico">
+          <Campo titulo="Evaluación general">
+            <textarea name="evaluacionGeneral" className="input min-h-24" defaultValue={examenBase.evaluacionGeneral} />
+          </Campo>
+          <Campo titulo="Análisis de la zona">
+            <textarea name="analisisZona" className="input min-h-24" defaultValue={examenBase.analisisZona} />
+          </Campo>
           <Campo
-            titulo="Examen físico"
+            titulo="Otros hallazgos del examen físico"
             acciones={
               <>
                 <Chip onClick={() => poner("examenFisico", EXAMEN_FISICO_NORMAL)}>Todo normal</Chip>
@@ -279,19 +281,19 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
                 <Chip onClick={() => poner("examenFisico", "")}>Limpiar</Chip>
               </>
             }
-            ayuda="«Todo normal» deja un examen completo para que sólo edites los hallazgos."
+            ayuda="«Todo normal» completa el examen por sistemas para que sólo edites los hallazgos."
           >
-            <textarea name="examenFisico" className="input min-h-40" />
+            <textarea name="examenFisico" className="input min-h-32" defaultValue={examenBase.otros} />
           </Campo>
         </Seccion>
 
-        <Seccion n={4} titulo="Análisis y diagnóstico">
-          <Campo titulo="Evolución" ayuda="En controles: cómo ha respondido desde la última consulta.">
-            <textarea name="evolucion" className="input min-h-20" />
+        <Seccion n={5} titulo="Expectativas del paciente">
+          <Campo titulo="Expectativas">
+            <textarea name="expectativas" className="input min-h-24" defaultValue={anamnesisBase.expectativas} />
           </Campo>
-          <Campo titulo="Análisis / impresión clínica">
-            <textarea name="analisis" className="input min-h-24" />
-          </Campo>
+        </Seccion>
+
+        <Seccion n={6} titulo="Diagnóstico">
           <div className="grid gap-4 sm:grid-cols-[150px_1fr]">
             <Campo suelto titulo="Código CIE-10" ayuda="Escribe el código o el nombre.">
               <CampoCie10
@@ -327,6 +329,17 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
               />
             </Campo>
           </div>
+          <details className="rounded-lg border border-line/70 p-3">
+            <summary className="cursor-pointer text-sm font-semibold">Datos diagnósticos adicionales</summary>
+            <div className="mt-4 space-y-4">
+              <Campo titulo="Evolución" ayuda="En controles: cómo ha respondido desde la última consulta.">
+                <textarea name="evolucion" className="input min-h-20" />
+              </Campo>
+              <Campo titulo="Análisis / impresión clínica">
+                <textarea name="analisis" className="input min-h-24" />
+              </Campo>
+            </div>
+          </details>
           <div className="grid gap-4 sm:grid-cols-3">
             <Campo titulo="Tipo de diagnóstico">
               <select name="tipoDiagnostico" className="input" defaultValue="">
@@ -386,10 +399,22 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           </Campo>
         </Seccion>
 
-        <Seccion n={5} titulo="Plan y conducta">
-          <Campo titulo="Tratamiento e indicaciones">
+        <Seccion n={7} titulo="Plan de tratamiento">
+          <Campo titulo="Procedimientos / tratamiento">
             <textarea name="tratamiento" className="input min-h-24" />
           </Campo>
+          <Campo titulo="Recomendaciones pre y post tratamiento">
+            <textarea name="recomendaciones" className="input min-h-24" />
+          </Campo>
+          <Campo titulo="Consentimiento informado" suelto>
+            <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-semibold ${consentimientoInformado ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+              <span>{consentimientoInformado ? "Consentimiento informado registrado" : "No hay consentimiento informado registrado"}</span>
+              {!consentimientoInformado && <Link href={`/pacientes/${pacienteId}/consentimiento`} className="underline">Firmar consentimiento</Link>}
+            </div>
+          </Campo>
+          <details className="rounded-lg border border-line/70 p-3">
+            <summary className="cursor-pointer text-sm font-semibold">Indicaciones adicionales</summary>
+            <div className="mt-4 space-y-4">
           <Campo titulo="Fórmula médica" ayuda="Medicamento — dosis — frecuencia — duración. Una línea por medicamento.">
             <textarea name="receta" className="input min-h-28" placeholder="Acetaminofén 500 mg — 1 tableta — cada 8 horas — 5 días" />
           </Campo>
@@ -404,12 +429,42 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
               <input name="remision" className="input" maxLength={2000} placeholder="Especialidad y motivo" />
             </Campo>
           </div>
-          <Campo titulo="Recomendaciones y signos de alarma">
-            <textarea name="recomendaciones" className="input min-h-20" />
-          </Campo>
           <Campo titulo="Control">
             <input name="control" className="input" maxLength={100} placeholder="Ej. Control en 8 días con resultados" />
           </Campo>
+            </div>
+          </details>
+        </Seccion>
+
+        <Seccion n={8} titulo="Información clínica complementaria" abierta={false}>
+          <Campo titulo="Acompañante" ayuda="Nombre, parentesco y teléfono. Si vino solo, déjalo vacío.">
+            <input name="acompanante" className="input" maxLength={160} />
+          </Campo>
+          <Campo titulo="Anamnesis" ayuda="Interrogatorio: hábitos, exposición solar, rutina de piel, embarazo o lactancia.">
+            <textarea name="anamnesis" className="input min-h-24" defaultValue={anamnesisBase.anamnesis} />
+          </Campo>
+          <Campo
+            titulo="Revisión por sistemas"
+            acciones={
+              <>
+                <Chip onClick={() => poner("revisionSistemas", REVISION_SISTEMAS_NORMAL)}>Todo negativo</Chip>
+                <Chip onClick={() => poner("revisionSistemas", "")}>Limpiar</Chip>
+              </>
+            }
+          >
+            <textarea name="revisionSistemas" className="input min-h-24" />
+          </Campo>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Campo titulo="PA sistólica (mmHg)"><input name="presionSistolica" type="number" inputMode="numeric" className="input" placeholder="120" /></Campo>
+            <Campo titulo="PA diastólica (mmHg)"><input name="presionDiastolica" type="number" inputMode="numeric" className="input" placeholder="80" /></Campo>
+            <Campo titulo="Frec. cardíaca (lpm)"><input name="frecuenciaCardiaca" type="number" inputMode="numeric" className="input" placeholder="72" /></Campo>
+            <Campo titulo="Frec. respiratoria (rpm)"><input name="frecuenciaRespiratoria" type="number" inputMode="numeric" className="input" placeholder="16" /></Campo>
+            <Campo titulo="Temperatura (°C)"><input name="temperatura" type="number" step="0.1" inputMode="decimal" className="input" placeholder="36.6" /></Campo>
+            <Campo titulo="Saturación O₂ (%)"><input name="saturacion" type="number" inputMode="numeric" className="input" placeholder="98" /></Campo>
+            <Campo titulo="Peso (kg)"><input name="peso" type="number" step="0.1" inputMode="decimal" className="input" placeholder="70" /></Campo>
+            <Campo titulo="Talla (cm)"><input name="talla" type="number" inputMode="numeric" className="input" placeholder="170" /></Campo>
+          </div>
+          {valorImc && <p className="rounded-lg bg-well px-3 py-2 text-sm"><span className="font-semibold">IMC {valorImc.valor.toFixed(1)}</span> <span className="text-muted">· {valorImc.categoria}</span></p>}
         </Seccion>
 
         {conIA && (
@@ -421,7 +476,7 @@ export function ConsultaForm({ pacienteId, turnoId, motivoInicial, antecedentes,
           </label>
         )}
 
-        <div className="sticky bottom-[84px] z-20 flex items-center justify-between gap-3 rounded-lg bg-card p-3 shadow-[var(--shadow-float)] sm:bottom-4">
+        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-lg bg-card p-3 shadow-[var(--shadow-float)] sm:bottom-4">
           <p className="hidden items-center gap-2 pl-2 text-xs font-medium text-muted md:flex">
             <ClipboardCheck size={15} className="shrink-0 text-brand" />
             <span>

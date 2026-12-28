@@ -18,7 +18,7 @@ import { moduloActivo } from "@/lib/plan";
 import { mandarCuestionario } from "@/lib/chat-actions";
 import { mandarIndicaciones } from "@/lib/salas-actions";
 import { VistaToggle } from "@/components/vista-toggle";
-import { AgendaCuadricula } from "@/components/agenda-cuadricula";
+import { AgendaCuadricula, MarcaSinPago } from "@/components/agenda-cuadricula";
 import { FiltrosAgenda, leerFiltros, qsFiltros } from "@/components/filtros-agenda";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -114,6 +114,10 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
               {ESTADOS[e].label} <b className="font-semibold text-ink">{cuenta(e)}</b>
             </span>
           ))}
+          <span className="inline-flex items-center gap-1.5">
+            <MarcaSinPago />
+            Sin pago
+          </span>
         </p>
       </div>
 
@@ -132,9 +136,12 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                   </div>
                   <Avatar name={t.paciente} />
                   <div className="min-w-52 flex-1">
-                    <Link href={`/pacientes/${t.pacienteId}`} className="font-semibold hover:text-brand">
-                      {t.paciente}
-                    </Link>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Link href={`/pacientes/${t.pacienteId}`} className="font-semibold hover:text-brand">
+                        {t.paciente}
+                      </Link>
+                      {t.sinPago && <MarcaSinPago />}
+                    </span>
                     <p className="text-[13px] text-muted">{[t.servicio ?? t.motivo ?? "Consulta", t.profesional, t.sala].filter(Boolean).join(", ")}</p>
                     <p className="mt-0.5 flex flex-wrap gap-1.5">
                       {t.sobreturno && <span className="pill bg-rose-50 text-danger">{rotuloSobreturno(t.motivo)}</span>}

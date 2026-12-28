@@ -35,9 +35,20 @@ test.describe("historia clínica", () => {
 
   test("la plantilla estructurada se guarda, se ve por secciones y se imprime", async ({ page }) => {
     await ingresar(page, "hragheb");
+    await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`/pacientes/${pacienteId}/consulta`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    const columnaPatologicos = await page.locator('textarea[name="antecedentesPatologicos"]').evaluate((el) => el.getBoundingClientRect().x);
+    const columnaAlergicos = await page.locator('textarea[name="antecedentesAlergicos"]').evaluate((el) => el.getBoundingClientRect().x);
+    expect(Math.abs(columnaPatologicos - columnaAlergicos)).toBeLessThan(2);
     await page.locator('input[name="motivo"]').fill("Control de presión");
+    await page.getByText("Información clínica complementaria").click();
     await page.locator('textarea[name="anamnesis"]').fill("Refiere cefalea matutina hace una semana.");
+    await page.locator('textarea[name="antecedentesPatologicos"]').fill("Hipertensión arterial");
+    await page.locator('textarea[name="antecedentesAlergicos"]').fill("Niega alergias");
+    await page.locator('textarea[name="evaluacionGeneral"]').fill("Paciente en buen estado general.");
+    await page.locator('textarea[name="analisisZona"]').fill("Piel íntegra, sin lesiones activas.");
+    await page.locator('textarea[name="expectativas"]').fill("Disminuir la pigmentación.");
     await page.locator('input[name="peso"]').fill("80");
     await page.locator('input[name="talla"]').fill("170");
     await expect(page.getByText(/IMC 27\.7/)).toBeVisible(); // se calcula al escribir
@@ -46,22 +57,53 @@ test.describe("historia clínica", () => {
     // Al escribir el código, el nombre del diagnóstico se completa solo
     await page.locator('input[name="codigoCie10"]').fill("I10");
     await expect(page.locator('input[name="diagnostico"]')).toHaveValue("Hipertensión esencial (primaria)");
+    await page.getByText("Indicaciones adicionales").click();
     await page.locator('textarea[name="receta"]').fill("Losartán 50 mg — 1 tableta — cada 24 horas — 30 días");
     await page.locator('input[name="control"]').fill("Control en 15 días");
     await page.getByRole("button", { name: "Guardar consulta" }).click();
     await expect(page).toHaveURL(new RegExp(`/pacientes/${pacienteId}$`));
     await expect(page.getByText("Refiere cefalea matutina hace una semana.")).toBeVisible();
+    await expect(page.getByText("Hipertensión arterial", { exact: true })).toBeVisible();
+    await expect(page.getByText("Niega alergias", { exact: true })).toBeVisible();
+    await expect(page.getByText("Paciente en buen estado general.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Piel íntegra, sin lesiones activas.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Disminuir la pigmentación.", { exact: true })).toBeVisible();
     await expect(page.getByText("Control en 15 días")).toBeVisible();
     await expect(page.getByText(/Firmada por Dr\. Hazem Ragheb/).first()).toBeVisible();
 
-    // Documento completo para imprimir: encabezado, identificación y las evoluciones firmadas
-    await page.getByRole("link", { name: /Imprimir historia/ }).click();
+    // Cada paciente tiene una pestaña dedicada a su historia clínica.
+    const pestanaHistoria = page.getByRole("link", { name: "Historia clínica", exact: true });
+    await expect(pestanaHistoria).toBeVisible();
+    await pestanaHistoria.click();
     await expect(page).toHaveURL(new RegExp(`/pacientes/${pacienteId}/historia$`));
+    await expect(page.getByRole("link", { name: "Historia clínica", exact: true })).toHaveAttribute("aria-current", "page");
+    // La pestaña muestra el documento completo para imprimir: encabezado, identificación y evoluciones firmadas.
     // Next conserva la pantalla anterior oculta: se cuentan sólo los elementos visibles.
     await expect(page.getByRole("heading", { name: "Historia clínica", level: 1 })).toBeVisible();
     await expect(page.getByText("Identificación del paciente")).toBeVisible();
     await expect(page.getByText("Refiere cefalea matutina hace una semana.").filter({ visible: true })).toHaveCount(1);
     await expect(page.getByRole("link", { name: "Imprimir", exact: true })).toBeVisible();
+  });
+
+  test("la ficha de aparatología se guarda y edita por paciente en móvil", async ({ page }) => {
+    await ingresar(page, "hragheb");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/pacientes/${pacienteId}/aparatologia`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.locator('textarea[name="zonasATratar"]').fill("Rostro");
+    await page.locator('textarea[name="problemaEstetico"]').fill("Manchas");
+    await page.locator('input[name="peso"]').fill("68");
+    await page.locator('input[name="estatura"]').fill("170");
+    await expect(page.locator("output")).toContainText("23.5");
+    await page.getByRole("button", { name: "Guardar ficha" }).click();
+    await expect(page.getByText("Ficha guardada.", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('textarea[name="zonasATratar"]')).toHaveValue("Rostro");
+    await page.locator('textarea[name="zonasATratar"]').fill("Piernas");
+    await page.getByRole("button", { name: "Guardar ficha" }).click();
+    await expect(page.getByText("Ficha guardada.", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('textarea[name="zonasATratar"]')).toHaveValue("Piernas");
   });
 
   test("otro médico no ve la historia sin declarar emergencia", async ({ page }) => {
@@ -70,6 +112,8 @@ test.describe("historia clínica", () => {
     await expect(page.getByText(/No eres profesional tratante/)).toBeVisible();
     await expect(page.getByText("Rinofaringitis aguda")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Abrir con acceso de emergencia" })).toBeVisible();
+    await page.goto(`/pacientes/${pacienteId}/aparatologia`);
+    await expect(page.getByText("Historia clínica reservada")).toBeVisible();
   });
 
   test("recepción no puede escribir en la historia", async ({ page }) => {

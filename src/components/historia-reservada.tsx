@@ -6,7 +6,7 @@ import { puede, type Rol } from "@/lib/permisos";
 import { HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "@/lib/hc";
 
 /** Por qué no se ve lo clínico y cómo abrirlo, en lugar de esconderlo o mostrar un error. */
-export function HistoriaReservada({ pacienteId, rol, seccion }: { pacienteId: number; rol: Rol; seccion?: "mapa-facial" | "dermatologia" }) {
+export function HistoriaReservada({ pacienteId, rol, seccion }: { pacienteId: number; rol: Rol; seccion?: "mapa-facial" | "dermatologia" | "aparatologia" }) {
   return (
     <section className="card space-y-4 p-6">
       <div className="flex items-start gap-3">

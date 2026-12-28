@@ -135,8 +135,8 @@ async function sesiones(c: Contexto, o: Orden): Promise<Respuesta> {
 }
 
 async function precio(c: Contexto, o: Orden): Promise<Respuesta> {
-  const todos = (await getTarifario(null, hoyISO())).filter((x) => x.s.activo).map((x) => ({ ...x, nombre: x.s.nombre }));
-  if (!todos.length) return { texto: "Todavía no hay servicios registrados.", enlace: permitido(c.u, "convenios") ? { href: "/convenios/servicios", label: "Agregar servicios" } : undefined };
+  const todos = (await getTarifario(hoyISO())).filter((x) => x.s.activo).map((x) => ({ ...x, nombre: x.s.nombre }));
+  if (!todos.length) return { texto: "Todavía no hay servicios registrados.", enlace: permitido(c.u, "tarifas") ? { href: "/servicios", label: "Agregar servicios" } : undefined };
   const uno = o.servicioId ? todos.filter((x) => x.s.id === o.servicioId) : serviciosEn(o.servicio ?? c.frase, todos);
   const valor = (x: (typeof todos)[number]) => (x.vigente ? fmtMoneda(Number(x.vigente.precio)) : "Sin precio");
   if (uno.length === 1) {
@@ -151,7 +151,7 @@ async function precio(c: Contexto, o: Orden): Promise<Respuesta> {
         ...(s.indicaciones ? [{ titulo: "Cuidados después", detalle: s.indicaciones }] : []),
       ],
       opciones: permitido(c.u, "agenda") ? [{ label: "Horas libres para este servicio", orden: { herramienta: "huecos", servicio: s.nombre } }] : undefined,
-      enlace: !vigente && permitido(c.u, "convenios") ? { href: "/convenios", label: "Poner el precio" } : undefined,
+      enlace: !vigente && permitido(c.u, "tarifas") ? { href: "/servicios", label: "Poner el precio" } : undefined,
     };
   }
   const lista = uno.length ? uno : todos;
@@ -160,7 +160,7 @@ async function precio(c: Contexto, o: Orden): Promise<Respuesta> {
   return {
     texto: otro ? "No encontré ese servicio. Estos son los que hay, con el precio para particulares." : uno.length ? "Hay varios parecidos. Estos son los precios para particulares." : "Precios para pacientes particulares. Pregúntame por uno para ver cuánto dura y sus cuidados.",
     filas: lista.slice(0, 25).map((x) => ({ titulo: x.nombre, detalle: x.s.duracion ? `${x.s.duracion} minutos` : undefined, valor: valor(x) })),
-    enlace: permitido(c.u, "convenios") ? { href: "/convenios", label: "Ver tarifas" } : undefined,
+    enlace: permitido(c.u, "tarifas") ? { href: "/servicios", label: "Ver tarifas" } : undefined,
   };
 }
 

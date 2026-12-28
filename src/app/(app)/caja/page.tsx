@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
 import { requerirSede } from "@/lib/sede";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, History, Landmark, Lock, LockOpen, ShieldCheck, TrendingDown, Wallet } from "@/components/iconos";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, History, Landmark, Lock, LockOpen, TrendingDown, Wallet } from "@/components/iconos";
 import { getCajaAbierta, getEgresosMes, resumenCaja } from "@/lib/caja";
 import { abrirCaja, anularEgreso, registrarEgreso } from "@/lib/caja-actions";
 import { CATEGORIAS_EGRESO } from "@/lib/arqueo";
@@ -24,7 +24,7 @@ const METODOS = {
   efectivo: { label: "Efectivo", icon: Banknote },
   tarjeta: { label: "Tarjeta", icon: CreditCard },
   transferencia: { label: "Transferencia", icon: Landmark },
-  seguro: { label: "Aseguradora", icon: ShieldCheck },
+  seguro: { label: "Registro histórico", icon: History },
   saldo: { label: "Saldo a favor", icon: Wallet },
 } as const;
 
@@ -67,7 +67,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
       <div className="min-w-0 space-y-8">
         <PageHeader
           title="Caja"
-          subtitle={`Cobros de consultas, pagos de aseguradoras y saldos pendientes · ${sede.nombre}`}
+          subtitle={`Cobros de consultas y saldos pendientes · ${sede.nombre}`}
           action={
             verIngresos && <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
               <Link href={`/caja?mes=${mover(mes, -1)}`} className="grid size-8 place-items-center rounded-full hover:bg-well" aria-label="Mes anterior">
@@ -163,7 +163,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
         {porCobrar.length > 0 && (
           <section className="space-y-4">
             <h2 className="section-title">Por cobrar</h2>
-            <p className="-mt-2 text-sm text-muted">Turnos de los últimos 14 días sin cobro. El precio sale del tarifario del plan del paciente.</p>
+            <p className="-mt-2 text-sm text-muted">Turnos de los últimos 14 días sin cobro. Se aplica el precio particular vigente.</p>
             <div className="card p-2">
               {porCobrar.map(({ t, liq }) => (
                 <div key={t.id} className="fila grid-cols-1 gap-3 md:grid-cols-[1.3fr_1.6fr_auto]">
@@ -185,7 +185,6 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
                         </span>
                         <span className="block truncate text-muted">
                           {liq.cobertura} · precio {fmtMoneda(liq.precio)}
-                          {liq.aseguradora > 0 && <> · EPS paga {fmtMoneda(liq.aseguradora)}</>}
                         </span>
                       </span>
                       <form action={cobrarTurno} className="flex items-center gap-2">
@@ -200,7 +199,7 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
                           </select>
                         )}
                         <button className="h-8 whitespace-nowrap rounded-lg bg-brand px-3 text-xs font-semibold text-white ">
-                          {liq.paciente > 0 ? `Cobrar ${fmtMoneda(liq.paciente)}` : "Registrar (sin copago)"}
+                          {liq.paciente > 0 ? `Cobrar ${fmtMoneda(liq.paciente)}` : "Registrar"}
                         </button>
                       </form>
                     </>
@@ -237,8 +236,8 @@ export default async function CajaPage({ searchParams }: PageProps<"/caja">) {
                       Caja cerrada
                     </span>
                   ) : m.estado === "pendiente" && m.metodo === "seguro" ? (
-                    <span className="text-[11px] text-muted" title="Se cobra con la factura a la aseguradora">
-                      Por facturar
+                    <span className="text-[11px] text-muted" title="Este registro histórico no se puede cobrar desde el sistema">
+                      Histórico
                     </span>
                   ) : m.estado === "pendiente" ? (
                     <form action={marcarPagado}>

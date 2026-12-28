@@ -13,7 +13,7 @@ import { finDeMes, getFinanzas, moverMes, nombreMes } from "./tablero";
 const { informesMensuales } = schema;
 const MAX_INTENTOS = 5;
 
-export const METODOS: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Aseguradora" };
+export const METODOS: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Registro histórico" };
 
 /** Cifras de un mes en todas las sedes. Sólo totales: por correo no viaja ningún nombre de paciente ni dato clínico. */
 export async function getInforme(mes: string) {
@@ -95,7 +95,7 @@ export function htmlInforme(i: Informe) {
 ${h2("Ingresos mes a mes")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${i.meses.map((m) => fila(nombreMes(m.mes).split(" ")[0], fmtMoneda(m.ingresos), (m.ingresos / tope) * 100, m.mes === i.mes ? "#0f62fe" : "#a9caff")).join("")}</table>
 ${i.servicios.length ? `${h2("Lo que más generó")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${i.servicios.map((s) => fila(s.nombre, fmtMoneda(s.v), (s.v / topeS) * 100, "#0d9488")).join("")}</table>` : ""}
 ${h2("El mes en cifras")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${filasInforme(i).map(([k, v]) => `<tr><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#475569;font-size:14px">${esc(k)}</td><td align="right" style="padding:8px 0;border-top:1px solid #e2e8f0;font-size:14px;font-weight:600">${esc(v)}</td></tr>`).join("")}</table>
-<p style="margin:24px 0 0;color:#475569;font-size:13px">Ingresos es lo cobrado en el mes; lo que deben las aseguradoras se suma cuando pagan. El PDF adjunto trae el mismo informe para archivar. Este correo no incluye datos de pacientes.</p>
+<p style="margin:24px 0 0;color:#475569;font-size:13px">Ingresos corresponde a los pagos recibidos en el mes. El PDF adjunto trae el mismo informe para archivar. Este correo no incluye datos de pacientes.</p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 

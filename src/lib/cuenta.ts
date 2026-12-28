@@ -8,7 +8,7 @@ import { saldoDe } from "./saldo";
 
 const { pagos, turnos, profesionales, sedes, servicios, movimientosSaldo, tarjetasRegalo, notasPaciente, usuarios, pacientes } = schema;
 
-export const METODO_PAGO: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Aseguradora", saldo: "Saldo a favor" };
+export const METODO_PAGO: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Registro histórico", saldo: "Saldo a favor" };
 
 /** Todo el dinero de un paciente. Lo pagado con saldo no se suma otra vez: ya se contó al entrar. */
 export async function getCuenta(pacienteId: number) {
@@ -29,7 +29,6 @@ export async function getCuenta(pacienteId: number) {
     deudas: deudor?.deudas ?? [],
     debe: deudor?.total ?? 0,
     pagado: suma((p) => p.estado === "pagado" && p.metodo !== "saldo" && p.metodo !== "seguro"),
-    aseguradora: suma((p) => p.estado === "pendiente" && p.metodo === "seguro"),
   };
 }
 

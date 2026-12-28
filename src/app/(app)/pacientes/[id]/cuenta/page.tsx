@@ -50,7 +50,6 @@ export default async function CuentaPage({ params }: PageProps<"/pacientes/[id]/
         <Cifra k="Saldo a favor" v={c.saldo} />
         <Cifra k="Ha pagado en total" v={c.pagado} />
       </section>
-      {c.aseguradora > 0 && <p className="text-sm text-muted">Su aseguradora debe aparte {fmtMoneda(c.aseguradora)}.</p>}
 
       <section className="space-y-3">
         <h2 className="section-title">Lo que debe</h2>
@@ -220,7 +219,7 @@ export default async function CuentaPage({ params }: PageProps<"/pacientes/[id]/
                 <td className="min-w-52 py-3 pr-4">{x.concepto}</td>
                 <td className="whitespace-nowrap py-3 pr-4 text-muted">{fmtFecha(x.fecha)}</td>
                 <td className="py-3 pr-4 text-muted">{x.estado === "pendiente" && x.metodo !== "seguro" ? "" : METODO_PAGO[x.metodo]}</td>
-                <td className={`py-3 pr-4 ${x.estado === "pendiente" ? "font-semibold text-danger" : ""}`}>{ESTADO[x.estado]}</td>
+                <td className={`py-3 pr-4 ${x.estado === "pendiente" && x.metodo !== "seguro" ? "font-semibold text-danger" : ""}`}>{x.estado === "pendiente" && x.metodo === "seguro" ? "Histórico" : ESTADO[x.estado]}</td>
                 <Num v={Number(x.monto)} />
               </tr>
             ))}

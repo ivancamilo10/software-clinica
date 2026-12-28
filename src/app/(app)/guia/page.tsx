@@ -28,7 +28,7 @@ const RECORRIDO: Record<Rol, Paso[]> = {
   contador: [
     { t: "Revisa la caja", d: "Cobros, egresos y cierres.", href: "/caja" },
     { t: "Emite facturas", d: "Desde «Por facturar», ante la DIAN.", href: "/factura-electronica" },
-    { t: "Cobra a las EPS", d: "Factura, radica y registra pagos o glosas.", href: "/facturacion" },
+    { t: "Administra servicios y precios", d: "Mantén al día las tarifas particulares.", href: "/servicios" },
   ],
   admin: [
     { t: "Completa la puesta en marcha", d: "Está arriba: avanza sola con lo que configures.", href: "/guia" },
@@ -53,7 +53,7 @@ const GLOSARIO: [string, string][] = [
   ["Rango de numeración", "Los números de factura que la DIAN autoriza, con prefijo y fecha de vencimiento."],
   ["Kardex", "Cada entrada y salida de un producto, con el saldo que queda."],
   ["Arqueo", "Contar el efectivo al cerrar la caja y compararlo con lo registrado."],
-  ["RIPS", "Reporte de las atenciones que se entrega a las EPS."],
+  ["RIPS", "Datos estandarizados de las atenciones en salud para su reporte a las autoridades."],
   ["FHIR", "Formato estándar para compartir historias clínicas entre instituciones."],
 ];
 

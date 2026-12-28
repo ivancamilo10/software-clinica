@@ -34,7 +34,7 @@ export async function puestaEnMarcha(): Promise<PasoMarcha[]> {
     { titulo: "Horarios de atención", detalle: "De ahí salen las horas que se ofrecen.", href: "/disponibilidad", hecho: r.horarios },
     { titulo: "Festivos de Colombia", detalle: "Se cargan con un clic.", href: "/disponibilidad", hecho: r.festivos },
     { titulo: "Consultorios y cabinas", detalle: "Para que dos citas no usen la misma sala.", href: "/salas", hecho: r.salas },
-    { titulo: "Servicios con precio", detalle: "Consulta, láser, toxina, rellenos…", href: "/convenios", hecho: r.servicios },
+    { titulo: "Servicios con precio", detalle: "Consulta, láser, toxina, rellenos…", href: "/servicios", hecho: r.servicios },
     { titulo: "Consentimientos por procedimiento", detalle: "Revisa los textos con tu asesor jurídico y asígnalos.", href: "/salas", hecho: r.consent },
     { titulo: "Usuarios del equipo", detalle: "Cada persona con su propio ingreso.", href: "/usuarios", hecho: r.equipo },
     ...(moduloActivo("whatsapp")

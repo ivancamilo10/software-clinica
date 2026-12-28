@@ -14,7 +14,7 @@ import { fmtFecha, fmtMoneda, horaHHMM } from "@/lib/fechas";
 
 export const metadata: Metadata = { title: "Cierre de caja" };
 
-const METODO: Record<string, string> = { saldo: "Saldo a favor", efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Aseguradora" };
+const METODO: Record<string, string> = { saldo: "Saldo a favor", efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia", seguro: "Registro histórico" };
 
 export default async function CierreDetallePage({ params }: PageProps<"/caja/cierres/[id]">) {
   await connection();
@@ -40,7 +40,7 @@ export default async function CierreDetallePage({ params }: PageProps<"/caja/cie
         subtitle={`Abrió ${r.abrio} a las ${horaHHMM(r.c.abiertaEn)} · cerró ${r.cerro} a las ${horaHHMM(r.c.cerradaEn)}`}
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={`grid gap-4 ${verIngresos ? "sm:grid-cols-3" : "sm:grid-cols-1"}`}>
         {verIngresos && <div className="card p-5">
           <p className="text-xs text-muted">Efectivo esperado</p>
           <p className="text-xl font-bold tabular-nums">{fmtMoneda(esperado)}</p>
@@ -52,12 +52,12 @@ export default async function CierreDetallePage({ params }: PageProps<"/caja/cie
           <p className="text-xs text-muted">Efectivo contado</p>
           <p className="text-xl font-bold tabular-nums">{fmtMoneda(contado)}</p>
         </div>
-        <div className="card flex flex-col justify-between p-5">
+        {verIngresos && <div className="card flex flex-col justify-between p-5">
           <p className="text-xs text-muted">Resultado</p>
           <div>
             <Diferencia valor={contado - esperado} />
           </div>
-        </div>
+        </div>}
       </div>
       {r.c.observaciones && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Observaciones: {r.c.observaciones}</p>}
 

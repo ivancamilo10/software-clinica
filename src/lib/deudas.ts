@@ -1,4 +1,4 @@
-/** Quién le debe dinero a la consulta: cobros pendientes, atenciones sin cobrar y presupuestos con saldo. Lo de aseguradoras va aparte (Facturación EPS). */
+/** Quién le debe dinero a la consulta: cobros pendientes, atenciones sin cobrar y presupuestos con saldo. */
 import { connection } from "next/server";
 import { sql } from "drizzle-orm";
 import { db, schema } from "@/db";

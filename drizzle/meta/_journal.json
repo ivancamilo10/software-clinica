@@ -323,6 +323,20 @@
       "when": 1798476763867,
       "tag": "0045_white_invaders",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798482037332,
+      "tag": "0046_ordinary_serpent_society",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798482113384,
+      "tag": "0047_acoustic_wildside",
+      "breakpoints": true
     }
   ]
 }

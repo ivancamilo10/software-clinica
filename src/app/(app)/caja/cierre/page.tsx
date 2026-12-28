@@ -69,10 +69,10 @@ export default async function CierrePage() {
                 <dt className="text-muted">Cobros en efectivo</dt>
                 <dd className="font-semibold tabular-nums">+{fmtMoneda(r.efectivoCobrado)}</dd>
               </div>}
-              <div className="flex justify-between">
+              {verEsperado && <div className="flex justify-between">
                 <dt className="text-muted">Egresos en efectivo ({r.egresos.filter((e) => e.metodo === "efectivo").length})</dt>
                 <dd className="font-semibold tabular-nums text-danger">−{fmtMoneda(r.egresosEfectivo)}</dd>
-              </div>
+              </div>}
               <div className="flex justify-between border-t border-line pt-2">
                 <dt className="font-semibold">Efectivo esperado</dt>
                 <dd className="font-bold tabular-nums text-brand">

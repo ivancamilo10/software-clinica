@@ -20,6 +20,7 @@ const ACCIONES: Record<(typeof schema.accionAuditoria.enumValues)[number], strin
   exportar: "Exportó datos",
   registro_dermato: "Dermatología",
   guardar_ficha_aparatologia: "Actualizó ficha de aparatología",
+  guardar_ficha_nutricion: "Actualizó ficha nutricional",
   imprimir_hc: "Imprimió HC",
   descargar_hc: "Descargó HC en PDF",
   exportar_interop: "Exportó HC (FHIR)",
@@ -36,6 +37,7 @@ const TONO: Partial<Record<keyof typeof ACCIONES, string>> = {
   enmienda: "bg-amber-50 text-amber-800",
   crear_consulta: "bg-brand-50 text-brand",
   guardar_ficha_aparatologia: "bg-brand-50 text-brand",
+  guardar_ficha_nutricion: "bg-brand-50 text-brand",
 };
 
 export default async function AuditoriaPage({ searchParams }: PageProps<"/auditoria">) {

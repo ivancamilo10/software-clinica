@@ -22,6 +22,7 @@ const PESTANAS: { k: string; l: string; permiso: Permiso }[] = [
   { k: "mapa-facial", l: "Mapa facial", permiso: "historia" },
   { k: "dermatologia", l: "Ficha dermatológica", permiso: "historia" },
   { k: "aparatologia", l: "TT de aparatología", permiso: "historia" },
+  { k: "nutricion", l: "Ficha nutricional", permiso: "historia" },
   { k: "pendientes", l: "Tareas y alertas", permiso: "tareas" },
 ];
 

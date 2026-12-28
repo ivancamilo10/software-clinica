@@ -81,7 +81,7 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
             {previa ? "Editar atención" : "Realizar atención"}
           </h1>
           <p className="mt-1 text-sm font-medium text-muted">
-            {p.nombres} {p.apellidos} · {[`${p.tipoDocumento} ${p.documento}`, años != null && `${años} años`, p.grupoSanguineo && `RH ${p.grupoSanguineo}`, data.cobertura ?? "Particular"].filter(Boolean).join(" · ")}
+            {p.nombres} {p.apellidos} · {[`${p.tipoDocumento} ${p.documento}`, años != null && `${años} años`, p.grupoSanguineo && `RH ${p.grupoSanguineo}`].filter(Boolean).join(" · ")}
           </p>
         </div>
         {!conConsentimiento && (

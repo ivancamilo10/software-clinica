@@ -256,7 +256,7 @@ export async function eliminarPlan(_: ActionState, fd: FormData): Promise<Action
 const ServicioEdit = z.object({ nombre: z.string().trim().min(3).max(160), especialidadId: z.coerce.number().int().positive().optional() });
 
 export async function editarServicio(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const parsed = ServicioEdit.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   // El código CUPS no se cambia: ya figura en RIPS y facturas emitidas.
@@ -264,15 +264,15 @@ export async function editarServicio(_: ActionState, fd: FormData): Promise<Acti
     .update(servicios)
     .set({ nombre: parsed.data.nombre, especialidadId: parsed.data.especialidadId ?? null })
     .where(eq(servicios.id, idDe(fd)));
-  revalidatePath("/convenios");
+  revalidatePath("/servicios");
   return OK;
 }
 
 export async function eliminarServicio(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const id = idDe(fd);
   const r = await borrar(() => db.delete(servicios).where(eq(servicios.id, id)), "Ya se usó en turnos o paquetes: no se puede borrar. Usa Desactivar.");
-  if (!r.error) revalidatePath("/convenios");
+  if (!r.error) revalidatePath("/servicios");
   return r;
 }
 
@@ -287,7 +287,7 @@ const PackEdit = z.object({
 
 /** Cambiar el catálogo no afecta lo ya vendido: cada venta guardó sus sesiones y su precio. */
 export async function editarPack(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const id = idDe(fd);
   const parsed = PackEdit.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
@@ -302,7 +302,7 @@ export async function editarPack(_: ActionState, fd: FormData): Promise<ActionSt
 }
 
 export async function eliminarPack(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const id = idDe(fd);
   const r = await borrar(() => db.delete(packs).where(eq(packs.id, id)), "Ya se vendió a pacientes: no se puede borrar. Usa Retirar de la venta.");
   if (!r.error) revalidatePath("/packs");

@@ -25,7 +25,7 @@ const MATRIZ = {
   disponibilidad: ["admin", "recepcion"], // horarios de atención, licencias, feriados y cierres
   pacientes: ["admin", "medico", "recepcion", "auditor"], // ver datos administrativos
   editarPaciente: ["admin", "recepcion", "medico"],
-  historia: ["admin", "medico", "auditor"], // pedir acceso a la HC: el médico tratante entra directo; el resto, por emergencia
+  historia: ["admin", "medico", "auditor"], // administración clínica y médicos tratantes; otros accesos quedan auditados como emergencia
   clinico: ["admin", "medico"], // registrar en las fichas clínicas (lesiones, biopsias), siempre con acceso a la historia
   auditoria: ["admin", "auditor"], // registro de auditoría e integridad de la HC
   fotos: ["admin", "medico", "recepcion"], // tomar y ver fotos antes/después (exige consentimiento fotográfico firmado)
@@ -45,8 +45,10 @@ const MATRIZ = {
   egresos: ["admin", "recepcion", "contador"], // registrar gastos (en efectivo salen de la caja)
   verIngresos: ["admin"], // cuánto genera la clínica: totales, gráficos, reportes de dinero e informe mensual
   verEsperado: ["admin", "contador"], // ver el efectivo esperado antes de contar (recepción hace arqueo "ciego")
-  convenios: ["admin", "contador"], // aseguradoras, planes, nomenclador y tarifas
-  facturacion: ["admin", "contador"], // facturas a EPS, radicación, pagos y glosas, RIPS
+  tarifas: ["admin", "contador"], // servicios y precios particulares
+  rips: ["admin", "contador"], // exportación clínica RIPS, independiente de convenios
+  convenios: [], // no hay convenios activos; se conservan los registros históricos
+  facturacion: [], // facturación a terceros deshabilitada; se conservan los registros históricos
   honorarios: ["admin", "contador"], // liquidación y pago de honorarios médicos
   exportar: ["admin", "contador"], // descargar reportes para Excel
   facturaElectronica: ["admin", "contador", "recepcion", "auditor"], // ver facturas electrónicas

@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { and, asc, desc, eq, gt, ne, notInArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { puede, type Rol } from "./permisos";
+import { atiende, puede, type Rol } from "./permisos";
 
 const { auditoria, accesosEmergencia, consultas, enmiendas, profesionales, especialidades, turnos, pacientes } = schema;
 
@@ -46,12 +46,14 @@ export async function auditar(
 
 /**
  * ¿Puede este usuario ver la historia clínica de este paciente?
+ * - Administrador clínico: administra y tiene ficha profesional activa.
  * - Médico tratante: tiene (o tuvo) un turno o una consulta con el paciente.
  * - Cualquiera con permiso "historia": acceso de emergencia vigente.
  * El resto del personal nunca la ve (recepción, contador).
  */
-export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true; via: "tratante" } | { ok: true; via: "emergencia"; hasta: Date } | { ok: false; puedeSolicitar: boolean }> {
+export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true; via: "administracion-clinica" | "tratante" } | { ok: true; via: "emergencia"; hasta: Date } | { ok: false; puedeSolicitar: boolean }> {
   if (!puede(u.rol, "historia")) return { ok: false, puedeSolicitar: false };
+  if (u.rol === "admin" && atiende(u)) return { ok: true, via: "administracion-clinica" };
   // Las tres comprobaciones van en paralelo: una sola espera de red en lugar de dos seguidas.
   const profesionalId = u.profesionalId;
   const [turno, consulta, [acc], [prueba]] = await Promise.all([
@@ -83,8 +85,9 @@ export async function accesoHC(u: Quien, pacienteId: number): Promise<{ ok: true
   return { ok: false, puedeSolicitar: true };
 }
 
-/** Condición SQL "este paciente es accesible para el usuario" (para listados). */
+/** Condición SQL de acceso a historias: administración clínica, pacientes tratantes o acceso de emergencia. */
 export function pacienteAccesible(u: Quien, pacienteIdCol: AnyColumn | SQL): SQL {
+  if (u.rol === "admin" && atiende(u)) return sql`true`;
   const emergencia = sql`(exists(select 1 from ${pacientes} pp where pp.id = ${pacienteIdCol} and pp.es_prueba) or exists(select 1 from ${accesosEmergencia} ae where ae.usuario_id = ${u.id} and ae.paciente_id = ${pacienteIdCol} and ae.hasta > now()))`;
   if (!u.profesionalId) return emergencia;
   return sql`(exists(select 1 from ${turnos} t where t.paciente_id = ${pacienteIdCol} and t.profesional_id = ${u.profesionalId} and t.estado not in ('cancelado', 'reprogramado'))
@@ -95,9 +98,10 @@ export function pacienteAccesible(u: Quien, pacienteIdCol: AnyColumn | SQL): SQL
 /** Registra CADA apertura de la historia, sin retrasar la página: se escribe cuando la respuesta ya salió (after). */
 export async function auditarLecturaDiferida(u: Quien, pacienteId: number, via: string, que = "Historia clínica") {
   // IP y navegador se leen antes: dentro de after() ya no se puede leer la petición.
+  const motivo = via === "emergencia" ? "acceso de emergencia" : via === "administracion-clinica" ? "administración clínica" : "profesional tratante";
   const [ip, agente] = await Promise.all([ipActual(), agenteActual()]);
   after(() =>
-    auditar(u, "ver_hc", { pacienteId, ip, agente: agente ?? "", detalle: `${que} · ${via === "emergencia" ? "acceso de emergencia" : "profesional tratante"}` }).catch((e) => console.error("No se pudo auditar la lectura de la HC", e)),
+    auditar(u, "ver_hc", { pacienteId, ip, agente: agente ?? "", detalle: `${que} · ${motivo}` }).catch((e) => console.error("No se pudo auditar la lectura de la HC", e)),
   );
 }
 

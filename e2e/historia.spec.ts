@@ -106,6 +106,38 @@ test.describe("historia clínica", () => {
     await expect(page.locator('textarea[name="zonasATratar"]')).toHaveValue("Piernas");
   });
 
+  test("la ficha nutricional es única por paciente y conserva sus cambios en móvil", async ({ page }) => {
+    await ingresar(page, "hragheb");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/pacientes/${pacienteId}/nutricion`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await expect(page.getByRole("heading", { name: "Ficha nutricional" }).first()).toBeVisible();
+    await page.locator('textarea[name="motivoConsulta"]').fill("Mejorar hábitos alimentarios");
+    await page.locator('input[name="objetivos"][value="perder_peso"]').check();
+    await page.locator('input[name="objetivos"][value="otros"]').check();
+    await page.locator('textarea[name="objetivoOtros"]').fill("Mejorar energía durante el día");
+    await page.locator('input[name="pesoKg"]').fill("80");
+    await page.locator('input[name="tallaM"]').fill("1.70");
+    await expect(page.getByText(/27\.7/)).toBeVisible();
+    await page.locator('input[name="pesoHabitual"]').fill("82");
+    await page.locator('input[name="pesoIdeal"]').fill("70");
+    await page.locator('textarea[name="diagnosticoNutricional"]').fill("Exceso de peso");
+    await page.locator('textarea[name="objetivoNutricional"]').fill("Plan gradual de alimentación equilibrada");
+    await page.locator('textarea[name="planLunes"]').fill("Desayuno: fruta, avena y yogur");
+    await page.locator('textarea[name="recomendacionesGenerales"]').fill("Tomar agua durante el día");
+    await page.getByRole("button", { name: "Guardar ficha" }).click();
+    await expect(page.getByText("Ficha nutricional guardada.")).toBeVisible();
+    await page.reload();
+    await expect(page.locator('textarea[name="motivoConsulta"]')).toHaveValue("Mejorar hábitos alimentarios");
+    await expect(page.locator('textarea[name="objetivoOtros"]')).toHaveValue("Mejorar energía durante el día");
+    await expect(page.locator('textarea[name="planLunes"]')).toHaveValue("Desayuno: fruta, avena y yogur");
+    await page.locator('textarea[name="motivoConsulta"]').fill("Seguimiento nutricional");
+    await page.getByRole("button", { name: "Guardar ficha" }).click();
+    await expect(page.getByText("Ficha nutricional guardada.")).toBeVisible();
+    await page.reload();
+    await expect(page.locator('textarea[name="motivoConsulta"]')).toHaveValue("Seguimiento nutricional");
+  });
+
   test("otro médico no ve la historia sin declarar emergencia", async ({ page }) => {
     await ingresar(page, "rsalem");
     await page.goto(`/pacientes/${pacienteId}`);
@@ -128,21 +160,35 @@ test.describe("historia clínica", () => {
     await ingresar(page, "admin");
     await page.goto(`/pacientes/${pacienteId}/consulta`);
     await expect(page.getByRole("heading", { name: "Sin permiso" })).toBeVisible(); // administrar no basta: hace falta la ficha
+    await page.goto(`/pacientes/${pacienteId}/nutricion`);
+    await expect(page.getByText("Historia clínica reservada")).toBeVisible(); // administrar sin ficha clínica no abre historias ajenas
+
+    const profesionalId = await idProfesional(page, "Salem");
     await page.goto("/usuarios");
     const alta = page.locator("form").filter({ has: page.locator('input[name="usuario"]') });
     await page.getByText("Nuevo usuario", { exact: true }).click();
     await alta.locator('input[name="nombre"]').fill("Dra. Dueña Prueba");
     await alta.locator('input[name="usuario"]').fill("duena");
     await alta.locator('select[name="rol"]').selectOption("admin");
-    await alta.locator('select[name="profesionalId"]').selectOption({ label: "Dr. Hazem Ragheb" });
+    await alta.locator('select[name="profesionalId"]').selectOption(String(profesionalId));
     await alta.locator('input[name="password"]').fill(CLAVE_DEMO);
     await alta.getByRole("button", { name: "Crear usuario" }).click();
     await expect(page.getByText("@duena")).toBeVisible();
 
+    const pacienteSinTurno = await registrarPaciente(page, {
+      nombres: "María",
+      apellidos: "Sin Turno",
+      documento: documentoUnico(),
+    });
     const dra = await (await browser.newContext()).newPage();
     await ingresar(dra, "duena", "/informe-mensual");
     await expect(dra.getByRole("heading", { name: "Informe mensual" })).toBeVisible();
     await expect(dra.getByText("Administración y consulta").first()).toBeAttached();
+    await dra.goto(`/pacientes/${pacienteSinTurno}/nutricion`);
+    await expect(dra.getByRole("heading", { name: "Ficha nutricional" }).first()).toBeVisible();
+    await expect(dra.getByText("Historia clínica reservada")).toHaveCount(0);
+    await dra.goto("/historias");
+    await expect(dra.getByText("Hilda Clínica").first()).toBeVisible(); // también lista historias de otros tratantes
     await dra.goto(`/pacientes/${pacienteId}/consulta`);
     await dra.locator('input[name="motivo"]').fill("Control de la dueña");
     await dra.locator('input[name="diagnostico"]').fill("Rinofaringitis en mejoría");

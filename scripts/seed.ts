@@ -6,10 +6,9 @@ import { TZ_OFFSET, hoyISO, rangoDia } from "../src/lib/fechas";
 import { DENOMINACIONES, type Conteo } from "../src/lib/arqueo";
 import { hashPassword } from "../src/lib/password";
 import { festivosColombia } from "../src/lib/festivos";
-import { repartir } from "../src/lib/copago";
 import { detectarAlertas, hayMolestia, puntuarPorReglas, tiemposRespuesta, type MensajeEval } from "../src/lib/calidad-reglas";
 
-const { profesionales, pacientes, turnos, consultas, pagos, usuarios, sedes, especialidades, organizacion, profesionalSedes, usuarioSedes, horarios, bloqueos, aseguradoras, planes, servicios, tarifas, cajas, egresos } =
+const { profesionales, pacientes, turnos, consultas, pagos, usuarios, sedes, especialidades, organizacion, profesionalSedes, usuarioSedes, horarios, bloqueos, servicios, tarifas, cajas, egresos } =
   schema;
 
 const nombres = ["Laura", "Andrés", "Camila", "Juan", "Valentina", "Santiago", "Mariana", "Felipe", "Daniela", "Sebastián", "Paula", "Mateo", "Natalia", "Carlos", "Sofía", "Diego", "Isabella", "Julián", "Gabriela", "Tomás", "Lucía", "Martín", "Ana", "Nicolás"];
@@ -100,24 +99,15 @@ async function sembrarSedes() {
 }
 
 /**
- * Convenios de ejemplo: aseguradoras, planes, nomenclador (códigos tipo CUPS) y tarifas.
- * Los valores de cuota moderadora y precios son ILUSTRATIVOS: cada clínica carga los suyos.
+ * Servicios y tarifas particulares de ejemplo. Los precios son ILUSTRATIVOS.
  * Incremental: crea lo que falte por nombre/código, así sirve también en una base existente.
  */
-async function sembrarConvenios() {
+async function sembrarServicios() {
   const anio = Number(hoyISO().slice(0, 4));
   const desde = `${anio - 1}-01-01`;
   const esp = await db.select().from(especialidades);
   const espId = (n: string) => esp.find((e) => e.nombre === n)?.id ?? null;
 
-  // [aseguradora, tipo, [[plan, cuota fija, copago %, factor de precio, sólo medicina general]]]
-  const convenios: [string, "eps" | "prepagada", [string, number, number, number, boolean][]][] = [
-    ["Sura EPS", "eps", [["General", 5000, 0, 0.7, false], ["Subsidiado", 0, 10, 0.6, true]]],
-    ["Nueva EPS", "eps", [["General", 5000, 0, 0.65, false]]],
-    ["Sanitas", "eps", [["General", 5000, 0, 0.7, false]]],
-    ["Compensar", "eps", [["General", 5000, 0, 0.7, false]]],
-    ["Colsanitas Prepagada", "prepagada", [["General", 28000, 0, 0.9, false]]],
-  ];
   const catalogo: [string, string, string | null, number][] = [
     ["890201", "Consulta de primera vez por medicina general", "Medicina general", 60000],
     ["890301", "Consulta de control o seguimiento por medicina general", "Medicina general", 45000],
@@ -132,30 +122,14 @@ async function sembrarConvenios() {
     .onConflictDoNothing();
   const svs = await db.select().from(servicios).where(inArray(servicios.codigo, catalogo.map((c) => c[0])));
   const precioBase = (id: number) => catalogo.find((c) => c[0] === svs.find((s) => s.id === id)!.codigo)![3];
-  const esGeneral = (id: number) => svs.find((s) => s.id === id)!.especialidadId === espId("Medicina general");
 
   const nuevas: (typeof tarifas.$inferInsert)[] = [];
-  const conTarifa = new Set((await db.select({ k: sql<string>`${tarifas.servicioId} || '-' || coalesce(${tarifas.planId}, 0)` }).from(tarifas)).map((r) => r.k));
-  const agregar = (servicioId: number, planId: number | null, precio: number) => {
-    if (conTarifa.has(`${servicioId}-${planId ?? 0}`)) return;
-    nuevas.push({ servicioId, planId, precio: (Math.round(precio / 100) * 100).toFixed(2), vigenteDesde: desde });
+  const conTarifa = new Set((await db.select({ servicioId: tarifas.servicioId }).from(tarifas).where(isNull(tarifas.planId))).map((r) => r.servicioId));
+  for (const s of svs) {
+    if (conTarifa.has(s.id)) continue;
+    nuevas.push({ servicioId: s.id, planId: null, precio: (Math.round(precioBase(s.id) / 100) * 100).toFixed(2), vigenteDesde: desde });
     // Aumento particular ya programado para el próximo año: así se ve cómo funciona la vigencia.
-    if (!planId) nuevas.push({ servicioId, planId, precio: (Math.round((precio * 1.06) / 100) * 100).toFixed(2), vigenteDesde: `${anio + 1}-01-01` });
-  };
-  for (const s of svs) agregar(s.id, null, precioBase(s.id));
-
-  for (const [nombre, tipo, pls] of convenios) {
-    await db.insert(aseguradoras).values({ nombre, tipo }).onConflictDoNothing();
-    const [a] = await db.select().from(aseguradoras).where(eq(aseguradoras.nombre, nombre));
-    for (const [plan, copagoFijo, copagoPorcentaje, factor, soloGeneral] of pls) {
-      await db.insert(planes).values({ aseguradoraId: a.id, nombre: plan }).onConflictDoNothing();
-      const [p] = await db
-        .update(planes)
-        .set({ copagoFijo: copagoFijo.toFixed(2), copagoPorcentaje })
-        .where(and(eq(planes.aseguradoraId, a.id), eq(planes.nombre, plan)))
-        .returning();
-      for (const s of svs) if (!soloGeneral || esGeneral(s.id)) agregar(s.id, p.id, precioBase(s.id) * factor);
-    }
+    nuevas.push({ servicioId: s.id, planId: null, precio: (Math.round((precioBase(s.id) * 1.06) / 100) * 100).toFixed(2), vigenteDesde: `${anio + 1}-01-01` });
   }
   if (nuevas.length) {
     await db.insert(tarifas).values(nuevas);
@@ -174,10 +148,9 @@ async function sembrarConvenios() {
     where t.servicio_id is null and t.profesional_id = p.id
       and s.codigo = case when p.especialidad_id = ${espId("Medicina general")} then '890201' else '890202' end`);
 
-  const todos = await db.select({ p: planes, a: aseguradoras }).from(planes).innerJoin(aseguradoras, eq(planes.aseguradoraId, aseguradoras.id));
-  const ts = await db.select().from(tarifas);
-  console.log(`✔ Convenios: ${todos.length} planes, ${svs.length} servicios, ${nuevas.length} tarifas nuevas.`);
-  return { planes: todos, servicios: svs, tarifas: ts };
+  const ts = await db.select().from(tarifas).where(isNull(tarifas.planId));
+  console.log(`✔ Servicios particulares: ${svs.length} servicios, ${nuevas.length} tarifas nuevas.`);
+  return { servicios: svs, tarifas: ts };
 }
 
 /**
@@ -255,46 +228,12 @@ async function sembrarCaja() {
 }
 
 /**
- * Paso 8: deja la cartera como en una clínica real. Lo de la EPS del mes pasado ya se facturó,
- * radicó y pagó (una con glosa); lo de este mes queda "por facturar" para practicar.
+ * Código de prestador de ejemplo para probar las funciones de salud que siguen vigentes.
  */
-async function sembrarFacturacion() {
+async function sembrarPrestador() {
   if ((await db.select({ id: schema.facturas.id }).from(schema.facturas).limit(1)).length) return;
   await db.update(organizacion).set({ codigoPrestador: "110010000001" }).where(isNull(organizacion.codigoPrestador));
-  // Partes "seguro" antiguas sin aseguradora: la del plan del paciente.
-  await db.execute(sql`
-    update pagos p set aseguradora_id = pl.aseguradora_id
-    from pacientes pa join planes pl on pl.id = pa.plan_id
-    where p.paciente_id = pa.id and p.metodo = 'seguro' and p.aseguradora_id is null`);
-  const inicioMes = rangoDia(`${hoyISO().slice(0, 7)}-01`).inicio.toISOString();
-  // Lo de este mes vuelve a "pendiente": aún no se ha facturado.
-  await db.execute(sql`update pagos set estado = 'pendiente' where metodo = 'seguro' and estado = 'pagado' and fecha >= ${inicioMes}`);
-
-  const aseg = (await db.execute(sql`
-    select distinct aseguradora_id as id from pagos
-    where metodo = 'seguro' and estado <> 'anulado' and aseguradora_id is not null and fecha < ${inicioMes} order by 1`)) as unknown as { rows: { id: number }[] };
-  const [admin] = await db.select({ id: schema.usuarios.id }).from(schema.usuarios).where(eq(schema.usuarios.usuario, "admin"));
-  const hoy = hoyISO();
-  const mesPasado = new Date(Date.parse(`${hoy.slice(0, 7)}-01T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  let n = 0;
-  for (const { id } of aseg.rows) {
-    n++;
-    const glosa = n === 1; // la primera EPS paga con glosa del 10 %
-    await db.execute(sql`
-      with sel as (
-        select id, monto from pagos where metodo = 'seguro' and estado <> 'anulado' and aseguradora_id = ${id} and fecha < ${inicioMes}
-      ), f as (
-        insert into facturas (consecutivo, aseguradora_id, periodo_desde, periodo_hasta, emitida_en, emitida_por, total, estado,
-          radicada_en, numero_radicado, pagada_en, valor_pagado, glosa, observaciones)
-        select ${n}, ${id}, (${mesPasado}::date - interval '29 days')::date, ${mesPasado}::date, ${`${hoy.slice(0, 7)}-02T10:00:00${TZ_OFFSET}`}, ${admin?.id ?? null},
-          sum(monto), 'pagada', ${hoy.slice(0, 7) + "-03"}::date, ${"RAD-" + String(4810 + n).padStart(6, "0")}, ${hoy.slice(0, 7) + "-14"}::date,
-          round(sum(monto) * ${glosa ? 0.9 : 1}), sum(monto) - round(sum(monto) * ${glosa ? 0.9 : 1}),
-          ${glosa ? "Glosa parcial: 2 atenciones sin número de autorización." : null}
-        from sel returning id
-      )
-      update pagos set factura_id = (select id from f), estado = 'pagado' where id in (select id from sel)`);
-  }
-  console.log(`✔ Facturación: ${n} facturas del mes pasado (radicadas y pagadas, una con glosa).`);
+  console.log("✔ Código de prestador de ejemplo.");
 }
 
 /**
@@ -587,10 +526,10 @@ async function main() {
   const ya = await db.select({ id: profesionales.id }).from(profesionales).limit(1);
   if (ya.length) {
     console.log("Datos clínicos ya sembrados; se omiten.");
-    await sembrarConvenios();
+    await sembrarServicios();
     await sembrarUsuarios();
     await sembrarCaja();
-    await sembrarFacturacion();
+    await sembrarPrestador();
     await sembrarPortal();
     await sembrarPacks();
     await sembrarPlataforma();
@@ -607,13 +546,10 @@ async function main() {
     .values(["Cardiología", "Medicina general", "Medicina interna", "Pediatría", "Dermatología", "Ginecología", "Odontología", "Fisioterapia"].map((nombre) => ({ nombre })))
     .returning();
   const espId = (n: string) => esp.find((e) => e.nombre === n)!.id;
-  const conv = await sembrarConvenios();
-  const servicioDe = (especialidadId: number) => conv.servicios.find((s) => s.codigo === (especialidadId === espId("Medicina general") ? "890201" : "890202"))!;
-  /** Precio de un servicio para un plan en una fecha; si el plan no lo cubre, particular. */
-  const precioEn = (servicioId: number, planId: number | null, fecha: string) =>
-    conv.tarifas.find(
-      (t) => t.servicioId === servicioId && t.planId === planId && t.vigenteDesde <= fecha && (!t.vigenteHasta || t.vigenteHasta >= fecha),
-    );
+  const catalogo = await sembrarServicios();
+  const servicioDe = (especialidadId: number) => catalogo.servicios.find((s) => s.codigo === (especialidadId === espId("Medicina general") ? "890201" : "890202"))!;
+  const precioEn = (servicioId: number, fecha: string) =>
+    catalogo.tarifas.find((t) => t.servicioId === servicioId && t.vigenteDesde <= fecha && (!t.vigenteHasta || t.vigenteHasta >= fecha));
 
   // Por defecto la clínica tiene una sola profesional: la Dra. Angélica Gnecco.
   // Las pruebas automáticas necesitan varios médicos (SEED_VARIOS_PROFESIONALES=1, lo pone e2e/preparar-db.ts).
@@ -686,8 +622,6 @@ async function main() {
           sexo: i % 2 ? "M" : "F",
           telefono: `+57 3${rnd(3)}${rnd(10)} ${100 + rnd(900)} ${1000 + rnd(9000)}`,
           email: `${n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")}.${a1.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")}@correo.com`,
-          planId: i % 5 === 0 ? null : pick(conv.planes).p.id, // 1 de cada 5, particular
-          numeroAfiliado: String(rnd(10_000_000)),
           grupoSanguineo: pick(grupos),
           fototipo: 2 + (i % 4),
           municipio: "Barranquilla",
@@ -780,22 +714,14 @@ async function main() {
         };
       }),
     );
-    // Cobros con el tarifario, igual que la caja: el paciente paga su parte y la de la EPS queda
-    // pendiente. Los atendidos de hoy quedan sin cobrar para verlos en "Por cobrar".
+    // Los atendidos de hoy quedan sin cobrar para verlos en "Por cobrar".
     const filas: (typeof pagos.$inferInsert)[] = [];
     for (const t of atendidos.filter((t) => hoyISO(t.inicio) < hoyISO())) {
-      const pac = pacs.find((p) => p.id === t.pacienteId)!;
       const fecha = hoyISO(t.inicio);
-      const s = conv.servicios.find((x) => x.id === t.servicioId)!;
-      const cob = conv.planes.find((x) => x.p.id === pac.planId);
-      const delPlan = cob && precioEn(s.id, cob.p.id, fecha);
-      const precio = Number((delPlan ?? precioEn(s.id, null, fecha))!.precio);
-      const parte = delPlan ? repartir(precio, Number(cob.p.copagoFijo), cob.p.copagoPorcentaje) : { paciente: precio, aseguradora: 0 };
+      const s = catalogo.servicios.find((x) => x.id === t.servicioId)!;
+      const precio = Number(precioEn(s.id, fecha)!.precio);
       const base = { pacienteId: t.pacienteId, turnoId: t.id, sedeId: t.sedeId, fecha: t.inicio };
-      if (parte.paciente > 0)
-        filas.push({ ...base, concepto: `${s.codigo} ${s.nombre} · ${delPlan ? "copago" : "particular"}`, monto: parte.paciente.toFixed(2), metodo: pick(["efectivo", "tarjeta", "transferencia"] as const), estado: "pagado" });
-      if (parte.aseguradora > 0)
-        filas.push({ ...base, concepto: `${s.codigo} ${s.nombre} · a cargo de ${cob!.a.nombre}`, monto: parte.aseguradora.toFixed(2), metodo: "seguro", estado: "pendiente", aseguradoraId: cob!.a.id });
+      if (precio > 0) filas.push({ ...base, concepto: `${s.codigo} ${s.nombre} · particular`, monto: precio.toFixed(2), metodo: pick(["efectivo", "tarjeta", "transferencia"] as const), estado: "pagado" });
     }
     if (filas.length) await db.insert(pagos).values(filas);
   }
@@ -803,7 +729,7 @@ async function main() {
   console.log(`✔ Sembrados: ${pros.length} profesionales, ${pacs.length} pacientes, ${ts.length} turnos, ${atendidos.length} consultas.`);
   await sembrarUsuarios();
   await sembrarCaja();
-  await sembrarFacturacion();
+  await sembrarPrestador();
   await sembrarPortal();
   await sembrarPacks();
   await sembrarPlataforma();

@@ -10,6 +10,7 @@ import { formToObject, primerError, type ActionState } from "./action-state";
 import { requerir } from "./auth";
 import { accesoHC, auditar, HORAS_EMERGENCIA, TIPOS_EMERGENCIA } from "./hc";
 import { FichaAparatologiaDatosSchema, FichaAparatologiaInputSchema } from "./ficha-aparatologia";
+import { FichaNutricionalInputSchema } from "./ficha-nutricional";
 
 const { accesosEmergencia, consultas, enmiendas } = schema;
 
@@ -28,7 +29,7 @@ export async function accesoEmergencia(_: ActionState, fd: FormData): Promise<Ac
   await db.insert(accesosEmergencia).values({ ...d, usuarioId: u.id, hasta });
   await auditar(u, "acceso_emergencia", { pacienteId: d.pacienteId, detalle: `${d.tipo}: ${d.motivo}` });
   revalidatePath(`/pacientes/${d.pacienteId}`);
-  const seccion = z.enum(["mapa-facial", "dermatologia", "aparatologia"]).safeParse(fd.get("seccion"));
+  const seccion = z.enum(["mapa-facial", "dermatologia", "aparatologia", "nutricion"]).safeParse(fd.get("seccion"));
   redirect(`/pacientes/${d.pacienteId}${seccion.success ? `/${seccion.data}` : ""}`);
 }
 
@@ -55,6 +56,54 @@ export async function guardarFichaAparatologia(_: ActionState, fd: FormData): Pr
     });
   await auditar(u, "guardar_ficha_aparatologia", { pacienteId, detalle: "Guardó la ficha editable de tratamiento con aparatología" });
   revalidatePath(`/pacientes/${pacienteId}/aparatologia`);
+  revalidatePath(`/pacientes/${pacienteId}`);
+  return { error: null };
+}
+
+export async function guardarFichaNutricional(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requerir("clinico");
+  const valores = {
+    ...formToObject(fd),
+    objetivos: fd.getAll("objetivos").filter((v): v is string => typeof v === "string"),
+  };
+  const parsed = FichaNutricionalInputSchema.safeParse(valores);
+  if (!parsed.success) return { error: primerError(parsed.error) };
+  const { pacienteId, ...datos } = parsed.data;
+  const acceso = await accesoHC(u, pacienteId);
+  if (!acceso.ok) {
+    await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó guardar la ficha nutricional sin acceso a la historia" });
+    return { error: "No tienes acceso a la historia clínica de este paciente." };
+  }
+  const datosGuardados = {
+    ...datos,
+    motivoConsulta: datos.motivoConsulta ?? "",
+    objetivoOtros: datos.objetivoOtros ?? "",
+    pesoKg: datos.pesoKg ?? "",
+    tallaM: datos.tallaM ?? "",
+    pesoHabitual: datos.pesoHabitual ?? "",
+    pesoIdeal: datos.pesoIdeal ?? "",
+    diagnosticoNutricional: datos.diagnosticoNutricional ?? "",
+    objetivoNutricional: datos.objetivoNutricional ?? "",
+    planLunes: datos.planLunes ?? "",
+    planMartes: datos.planMartes ?? "",
+    planMiercoles: datos.planMiercoles ?? "",
+    planJueves: datos.planJueves ?? "",
+    planViernes: datos.planViernes ?? "",
+    planSabado: datos.planSabado ?? "",
+    planDomingo: datos.planDomingo ?? "",
+    recomendacionesGenerales: datos.recomendacionesGenerales ?? "",
+    recomendacionesEspecificas: datos.recomendacionesEspecificas ?? "",
+    recomendacionesSnacks: datos.recomendacionesSnacks ?? "",
+  };
+  await db
+    .insert(schema.fichasNutricion)
+    .values({ pacienteId, datos: datosGuardados, actualizadoPor: u.id })
+    .onConflictDoUpdate({
+      target: schema.fichasNutricion.pacienteId,
+      set: { datos: datosGuardados, actualizadoPor: u.id, actualizadoEn: new Date() },
+    });
+  await auditar(u, "guardar_ficha_nutricion", { pacienteId, detalle: "Guardó la ficha nutricional del paciente" });
+  revalidatePath(`/pacientes/${pacienteId}/nutricion`);
   revalidatePath(`/pacientes/${pacienteId}`);
   return { error: null };
 }

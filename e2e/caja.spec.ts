@@ -8,10 +8,10 @@ test.describe("caja", () => {
       await page.getByRole("button", { name: "Abrir caja" }).click();
       await expect(page.getByRole("heading", { name: "Caja abierta" })).toBeVisible();
     }
-    const fila = page.locator(".fila", { has: page.getByRole("button", { name: /^Cobrar|^Registrar \(sin copago\)/ }) }).first();
+    const fila = page.locator(".fila", { has: page.getByRole("button", { name: /^Cobrar|^Registrar$/ }) }).first();
     const paciente = (await fila.locator("a").first().innerText()).trim();
     const turnoId = await fila.locator('input[name="turnoId"]').getAttribute("value");
-    await fila.getByRole("button", { name: /^Cobrar|^Registrar \(sin copago\)/ }).click();
+    await fila.getByRole("button", { name: /^Cobrar|^Registrar$/ }).click();
     await expect(page.locator(`input[name="turnoId"][value="${turnoId}"]`)).toHaveCount(0);
 
     // Queda registrado en la lista de pagos del mes
@@ -21,6 +21,14 @@ test.describe("caja", () => {
   test("recepción hace el arqueo a ciegas; el administrador ve el esperado", async ({ page }) => {
     await ingresar(page, "recepcion", "/caja");
     await expect(page.getByText("Efectivo esperado")).toHaveCount(0);
+    if (await page.getByRole("button", { name: "Abrir caja" }).isVisible()) {
+      await page.getByRole("button", { name: "Abrir caja" }).click();
+      await expect(page.getByRole("heading", { name: "Caja abierta" })).toBeVisible();
+    }
+    await page.goto("/caja/cierre");
+    await expect(page.getByText("Egresos en efectivo")).toHaveCount(0);
+    const efectivoEsperado = page.locator("dl > div").filter({ has: page.getByText("Efectivo esperado") });
+    await expect(efectivoEsperado).toContainText("se ve al cerrar");
     await page.context().clearCookies();
     await ingresar(page, "admin", "/caja");
     if (await page.getByRole("heading", { name: "Caja abierta" }).isVisible()) await expect(page.getByText("Efectivo esperado")).toBeVisible();

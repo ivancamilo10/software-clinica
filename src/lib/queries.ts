@@ -5,10 +5,7 @@ import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lt, or, sql, type SQ
 import { db, schema } from "@/db";
 import { hoyISO, rangoDia, sumarDias } from "./fechas";
 
-const { pacientes, profesionales, turnos, consultas, pagos, especialidades, sedes, profesionalSedes, usuarioSedes, organizacion, planes, aseguradoras } = schema;
-
-/** "Sura EPS · Contributivo A", o null si es particular. */
-const cobertura = sql<string | null>`${aseguradoras.nombre} || ' · ' || ${planes.nombre}`;
+const { pacientes, profesionales, turnos, consultas, pagos, especialidades, sedes, profesionalSedes, usuarioSedes, organizacion } = schema;
 
 /** ¿El profesional atiende en esta sede? (para filtrar listas por sede) */
 const atiendeEn = (sedeId: number) =>
@@ -116,15 +113,12 @@ export async function listPacientes(q?: string, pagina = 1, archivados = false) 
       tipoDocumento: pacientes.tipoDocumento,
       fechaNacimiento: pacientes.fechaNacimiento,
       telefono: pacientes.telefono,
-      cobertura,
       archivadoEn: pacientes.archivadoEn,
       esPrueba: pacientes.esPrueba,
       // La última atención puede venir de la importación, sin consulta en este software.
       ultimaVisita: sql<Date | null>`coalesce((select max(${consultas.fecha}) from ${consultas} where ${consultas.pacienteId} = ${pacientes.id}), ${pacientes.ultimaAtencion}::timestamp at time zone 'America/Bogota')`,
     })
     .from(pacientes)
-    .leftJoin(planes, eq(pacientes.planId, planes.id))
-    .leftJoin(aseguradoras, eq(planes.aseguradoraId, aseguradoras.id))
     .where(donde)
     .orderBy(asc(pacientes.apellidos), asc(pacientes.nombres))
     .limit(PACIENTES_POR_PAGINA)
@@ -135,13 +129,11 @@ export async function listPacientes(q?: string, pagina = 1, archivados = false) 
 export async function getPaciente(id: number) {
   await connection();
   const [fila] = await db
-    .select({ p: pacientes, cobertura })
+    .select({ p: pacientes })
     .from(pacientes)
-    .leftJoin(planes, eq(pacientes.planId, planes.id))
-    .leftJoin(aseguradoras, eq(planes.aseguradoraId, aseguradoras.id))
     .where(eq(pacientes.id, id));
   if (!fila) return null;
-  return { paciente: fila.p, cobertura: fila.cobertura };
+  return { paciente: fila.p };
 }
 
 /** Turnos recientes del paciente (la ficha los consulta en paralelo con la historia). */

@@ -111,7 +111,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
           <div className="min-w-0 flex-1 basis-56">
             <h1 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">{nombre}</h1>
             <p className="text-sm text-muted">
-              {p.tipoDocumento} {p.documento} · {edad(p.fechaNacimiento) ?? "—"} años · {data.cobertura ?? "Particular"}
+              {p.tipoDocumento} {p.documento} · {edad(p.fechaNacimiento) ?? "—"} años
               {p.archivadoEn && <span className="pill ml-2 bg-well text-ink">En archivo pasivo</span>}
             </p>
           </div>

@@ -1,4 +1,4 @@
-import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, CalendarPlus, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Handshake, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, ShoppingBag, Bank, ChartBar, Star, Door, BookOpen, ScanFace, ImagePlus, Play, Activity } from "@/components/iconos";
+import { Sparkles, UserPlus, CreditCard, SquaresFour, LifeBuoy, Mail, CalendarCheck, CalendarPlus, ChatsCircle, HourglassMedium, BellRinging, UserFocus, ClipboardText, Diamond, Wallet, Receipt, Coins, Stethoscope, Key, Buildings, PenNib, Scroll, Camera, FileText, Package, Smiley, ListChecks, ShoppingBag, ChartBar, Star, Door, BookOpen, ScanFace, ImagePlus, Play, Activity } from "@/components/iconos";
 import type { Permiso } from "@/lib/permisos";
 
 /** Menú en el orden en que avanza el trabajo: el día, la persona, el dinero, la mejora y los ajustes. */
@@ -43,8 +43,6 @@ export const grupos = [
       { href: "/caja", label: "Caja", icon: Wallet, permiso: "caja" },
       { href: "/deudas", label: "Pacientes que deben", icon: CreditCard, permiso: "caja" },
       { href: "/factura-electronica", label: "Factura electrónica", icon: Receipt, permiso: "facturaElectronica" },
-      { href: "/facturacion", label: "Facturación EPS", icon: Bank, permiso: "facturacion" },
-      { href: "/convenios", label: "Convenios y tarifas", icon: Handshake, permiso: "convenios" },
       { href: "/honorarios", label: "Honorarios", icon: Coins, permiso: "honorarios" },
     ],
   },
@@ -64,6 +62,7 @@ export const grupos = [
     items: [
       { href: "/automatizaciones", label: "Automatizaciones", icon: Activity, permiso: "configuracion" },
       { href: "/salas", label: "Salas y servicios", icon: Door, permiso: "salas" },
+      { href: "/servicios", label: "Servicios y precios", icon: ListChecks, permiso: "tarifas" },
       { href: "/pantalla", label: "Pantalla de la sala", icon: Play, permiso: "salas" },
       { href: "/disponibilidad", label: "Horarios", icon: HourglassMedium, permiso: "disponibilidad" },
       { href: "/recordatorios", label: "Recordatorios", icon: BellRinging, permiso: "recordatorios" },

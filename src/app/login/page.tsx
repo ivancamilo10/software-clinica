@@ -43,7 +43,7 @@ async function Formulario({ searchParams }: { searchParams: PageProps<"/login">[
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col lg:flex-row">
-      <Image src={fondo} alt="" fill priority sizes="100vw" quality={90} placeholder="blur" className="-z-20 object-cover object-[16%_center] lg:object-left" />
+      <Image src={fondo} alt="" fill priority sizes="max(100vw, 160vh)" quality={90} placeholder="blur" className="-z-20 object-cover object-[16%_center] lg:object-left" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-white/60 to-transparent to-40% lg:bg-gradient-to-t lg:from-white/95 lg:from-12% lg:to-32%" />
 
       <section className="flex-1 px-6 pb-2 pt-8 sm:px-12 lg:flex lg:flex-col lg:justify-between lg:py-10 lg:pl-12 lg:pr-6">

@@ -2,7 +2,6 @@ import type { Paciente } from "@/db/schema";
 import { guardarPaciente } from "@/lib/actions";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field } from "@/components/ui";
-import { planesParaSelect } from "@/lib/tarifas";
 import { SelectorFototipo } from "@/components/fototipo";
 import { DISCAPACIDADES, ESTADOS_CIVILES, ETNIAS, IDENTIDADES_GENERO, REGIMENES, TIPOS_DOCUMENTO, ZONAS_RESIDENCIA } from "@/lib/hc-legal";
 import { separarApellidos } from "@/lib/hc-plantilla";
@@ -15,8 +14,6 @@ const Opciones = ({ lista }: { lista: readonly { v: string; l: string }[] }) =>
   ));
 
 export async function PacienteForm({ p }: { p?: Paciente }) {
-  const planes = await planesParaSelect();
-  const porAseguradora = Object.groupBy(planes, (pl) => pl.aseguradora);
   const [primerApellido, segundoApellido] = separarApellidos(p?.apellidos ?? "");
   return (
     <ActionForm action={guardarPaciente} className="space-y-6">
@@ -75,7 +72,7 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
       </fieldset>
 
       <fieldset className="card space-y-4 p-6">
-        <legend className="section-title mb-2">Contacto y cobertura</legend>
+        <legend className="section-title mb-2">Contacto y datos generales</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Teléfono">
@@ -108,25 +105,6 @@ export async function PacienteForm({ p }: { p?: Paciente }) {
                 <option value="">—</option>
                 <Opciones lista={ESTADOS_CIVILES} />
               </select>
-            </Field>
-          </div>
-          <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3">
-            <Field label="EPS / plan" hint="Define cuánto paga el paciente en caja.">
-              <select name="planId" className="input" defaultValue={p?.planId ?? ""}>
-                <option value="">Particular</option>
-                {Object.entries(porAseguradora).map(([aseguradora, pls]) => (
-                  <optgroup key={aseguradora} label={aseguradora}>
-                    {pls!.map((pl) => (
-                      <option key={pl.id} value={pl.id}>
-                        {aseguradora} · {pl.nombre}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </Field>
-            <Field label="N.º afiliado">
-              <input name="numeroAfiliado" className="input" defaultValue={p?.numeroAfiliado ?? ""} />
             </Field>
           </div>
           <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-3">

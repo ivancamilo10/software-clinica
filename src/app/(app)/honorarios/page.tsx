@@ -26,7 +26,7 @@ export default async function HonorariosPage({ searchParams }: PageProps<"/honor
     <div>
       <PageHeader
         title="Honorarios"
-        subtitle="Cada profesional cobra un porcentaje de lo facturado por sus atenciones (lo que pagó el paciente más lo que paga la EPS)."
+        subtitle="Cada profesional cobra un porcentaje sobre los pagos recibidos por sus atenciones."
         action={
           <a href={`/exportar/honorarios?mes=${mes}`} className="btn-primary">
             Exportar (Excel) <Download size={16} />

@@ -196,7 +196,7 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                   <BuscadorPaciente inicial={pacInicial} required />
                 </Field>
                 {svs.length > 0 ? (
-                  <Field label="Servicio" hint="Lo que se cobrará en caja según el plan del paciente.">
+                  <Field label="Servicio" hint="Lo que se cobrará en caja con la tarifa particular.">
                     <select name="servicioId" className="input" defaultValue={servicioId ?? ""}>
                       <option value="">Sin definir</option>
                       {svs.map((s) => (
@@ -211,16 +211,16 @@ export default async function NuevoTurnoPage({ searchParams }: PageProps<"/agend
                     <p className="mb-1.5 font-semibold text-muted">Servicio</p>
                     <p className="text-muted">
                       Aún no hay servicios creados. Puedes reservar igual{" "}
-                      {puede(u.rol, "convenios") ? (
+                      {puede(u.rol, "tarifas") ? (
                         <>
                           o{" "}
-                          <Link href="/convenios/servicios" className="font-semibold text-brand hover:underline">
+                          <Link href="/servicios" className="font-semibold text-brand hover:underline">
                             crearlos pegando tu lista de precios
                           </Link>
                           .
                         </>
                       ) : (
-                        "y pedirle a la administración que los cree en Convenios y tarifas."
+                        "y pedirle a la administración que los cree en Servicios y precios."
                       )}
                     </p>
                   </div>

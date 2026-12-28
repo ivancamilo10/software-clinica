@@ -11,7 +11,7 @@ import { puede, type Rol } from "@/lib/permisos";
  * al expedirse, hay que revisar esta lista.
  */
 const REGLAS: { pide: string; hace: string; norma: string }[] = [
-  { pide: "Identificar al paciente", hace: "La historia lleva documento, edad, sexo, ocupación, dirección, aseguradora y responsable. Si falta un dato, avisa cuál.", norma: "Resolución 1995 de 1999" },
+  { pide: "Identificar al paciente", hace: "La historia lleva documento, edad, sexo, ocupación, dirección y responsable. Si falta un dato, avisa cuál.", norma: "Resolución 1995 de 1999" },
   { pide: "Escribir en orden y con autor", hace: "Cada consulta queda con número de folio, fecha, hora, nombre, registro y firma de quien atendió.", norma: "Resolución 1995 de 1999" },
   { pide: "No cambiar lo firmado", hace: "Una consulta firmada no se edita ni se borra. Se corrige con una nota aclaratoria y el original queda a la vista. Sólo la historia de práctica se puede editar.", norma: "Resolución 1995 de 1999" },
   { pide: "Firma electrónica que se pueda comprobar", hace: "Al firmar se guarda una huella del contenido. Si alguien lo altera, el software lo muestra.", norma: "Ley 527 de 1999" },
@@ -28,7 +28,6 @@ const NORMAS: { norma: string; trata: string; clinica: string }[] = [
   { norma: "Ley 2015 de 2020 y Resolución 866 de 2021", trata: "Historia clínica electrónica que se puede compartir y los datos que lleva.", clinica: "Aplica." },
   { norma: "Resolución 1888 de 2025", trata: "Resumen Digital de Atención (RDA) para el Ministerio.", clinica: "Aplica. Falta conectar el envío." },
   { norma: "Resolución 1799 de 2026", trata: "Agrega al RDA la entrega de medicamentos.", clinica: "Sólo si la clínica tiene servicio farmacéutico." },
-  { norma: "Circular Externa 019 de 2026", trata: "Pasa al RDA los medicamentos que se pagan con recursos de las EPS.", clinica: "No aplica a la consulta particular." },
 ];
 
 export async function HistoriaLey({ rol }: { rol: Rol }) {

@@ -138,7 +138,7 @@ export async function pdfHistoria(pacienteId: number, generadaPor: string, conFo
   });
   if (p.esPrueba) d.aviso("Documento de ejemplo: la persona y sus datos son ficticios.");
   d.seccion("Identificación del paciente").escribir(`${p.nombres} ${p.apellidos}`, { tam: 13, fuerte: true });
-  d.ficha(identificacion(p, data.cobertura));
+  d.ficha(identificacion(p));
   if (p.alergias) {
     if (sinAlergias(p.alergias)) d.dato("Alergias", p.alergias);
     else d.aviso(`Alergias: ${p.alergias}`);

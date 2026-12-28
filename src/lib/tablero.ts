@@ -21,7 +21,7 @@ export type MesFinanzas = { mes: string; ingresos: number; gastos: number; atend
 
 /**
  * Dinero y pacientes de los últimos meses, hasta `mes` incluido. «Ingresos» es lo efectivamente cobrado: atenciones y
- * productos; lo que deben las aseguradoras no cuenta hasta que pagan. Incluye lo cargado del software anterior. Sin sede, suma todas.
+ * productos; los registros históricos a terceros no cuentan hasta que se reciben. Incluye lo cargado del software anterior. Sin sede, suma todas.
  */
 export async function getFinanzas(mes: string, cuantos = 6, sedeId?: number) {
   const primero = moverMes(mes, 1 - cuantos);

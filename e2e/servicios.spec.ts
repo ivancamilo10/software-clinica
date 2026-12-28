@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { ingresar } from "./ayudas";
 
 test("una lista de precios se convierte en servicios que salen al dar una cita", async ({ page }) => {
-  await ingresar(page, "admin", "/convenios/servicios");
+  await ingresar(page, "admin", "/servicios");
   const sello = Date.now().toString(36).replace(/\d/g, "x");
   await page.getByLabel("Tu lista de precios").fill(`Peeling ${sello} 180 mil 45 min\nLáser ${sello} $650.000\nHidratación ${sello}`);
   await page.getByRole("button", { name: "Armar los servicios" }).click();
@@ -16,12 +16,12 @@ test("una lista de precios se convierte en servicios que salen al dar una cita",
   await page.getByLabel(`Precio de Hidratación ${sello}`).fill("90000");
   await guardar.click();
 
-  await expect(page).toHaveURL(/\/convenios\?ok=servicios/);
+  await expect(page).toHaveURL(/\/servicios\?ok=servicios/);
   await page.goto("/agenda/nuevo?profesional=1");
   await expect(page.locator('select[name="servicio"] option', { hasText: `Peeling ${sello}` })).toHaveCount(1);
 
   // La misma lista otra vez no duplica nada.
-  await page.goto("/convenios/servicios");
+  await page.goto("/servicios");
   await page.getByLabel("Tu lista de precios").fill(`peeling ${sello} 200 mil`);
   await page.getByRole("button", { name: "Armar los servicios" }).click();
   await expect(page.getByText("Ya lo tienes: no se vuelve a crear.")).toBeVisible();
@@ -29,6 +29,6 @@ test("una lista de precios se convierte en servicios que salen al dar una cita",
 });
 
 test("recepción no puede crear servicios", async ({ page }) => {
-  await ingresar(page, "recepcion", "/convenios/servicios");
+  await ingresar(page, "recepcion", "/servicios");
   await expect(page.getByRole("heading", { name: "Sin permiso" })).toBeVisible();
 });

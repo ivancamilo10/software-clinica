@@ -16,7 +16,7 @@ const clave = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
 
 /** Arma los servicios a partir de una lista escrita. No guarda nada: lo revisa una persona. */
 export async function leerServicios(entrada: string): Promise<{ filas: (FilaServicio & { existe: boolean })[]; conIA: boolean; aviso?: string; error?: string }> {
-  const u = await requerir("convenios");
+  const u = await requerir("tarifas");
   const texto = z.string().trim().min(3).max(MAX_LETRAS).safeParse(entrada);
   const nada = { filas: [], conIA: false };
   if (!texto.success) return { ...nada, error: "Pega una lista con al menos un servicio. Si es muy larga, hazlo por partes." };
@@ -49,7 +49,7 @@ const Filas = z
   .max(MAX_SERVICIOS);
 
 export async function guardarServicios(entrada: FilaServicio[]): Promise<{ error: string | null }> {
-  const u = await requerir("convenios");
+  const u = await requerir("tarifas");
   const d = Filas.safeParse(entrada);
   if (!d.success) return { error: `No se guardó: ${d.error.issues[0].message}.` };
   const repetido = d.data.find((f, i) => d.data.findIndex((g) => clave(g.nombre) === clave(f.nombre)) !== i);

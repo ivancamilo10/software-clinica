@@ -72,7 +72,7 @@ const nombre = (l: Lista, v: string | null) => l.find((x) => x.v === v)?.l ?? nu
 export const sexoLegible = (s: string | null) => (s === "F" ? "Femenino" : s === "M" ? "Masculino" : s === "O" ? "Indeterminado o intersexual" : null);
 
 /** Identificación completa del usuario, en el orden de la norma. Un valor vacío se muestra como «Sin dato», no se oculta. */
-export function identificacion(p: Paciente, cobertura: string | null): [string, string | null][] {
+export function identificacion(p: Paciente): [string, string | null][] {
   return [
     ["Documento", `${nombre(TIPOS_DOCUMENTO, p.tipoDocumento) ?? p.tipoDocumento} ${p.documento}`],
     ["Fecha de nacimiento", p.fechaNacimiento && fmtFecha(new Date(`${p.fechaNacimiento}T12:00:00-05:00`))],
@@ -83,12 +83,10 @@ export function identificacion(p: Paciente, cobertura: string | null): [string, 
     ["Dirección", p.direccion],
     ["Lugar de residencia", p.municipio && [p.municipio, p.zona && `zona ${p.zona}`].filter(Boolean).join(", ")],
     ["Teléfono", p.telefono],
-    ["Aseguradora", cobertura ?? (p.regimen === "particular" ? "Ninguna (particular)" : null)],
     ["Tipo de vinculación", nombre(REGIMENES, p.regimen)],
     ["Responsable", p.emergenciaNombre && [p.emergenciaNombre, p.emergenciaParentesco, p.emergenciaTelefono].filter(Boolean).join(", ")],
     ["Grupo sanguíneo", p.grupoSanguineo],
     ...([
-      ["N.º de afiliado", p.numeroAfiliado],
       ["Identidad de género", nombre(IDENTIDADES_GENERO, p.identidadGenero)],
       ["Pertenencia étnica", nombre(ETNIAS, p.etnia)],
       ["Discapacidad", nombre(DISCAPACIDADES, p.discapacidad)],
@@ -100,8 +98,8 @@ export function identificacion(p: Paciente, cobertura: string | null): [string, 
 export const sinAlergias = (a: string | null | undefined) => /^\s*(ningun[ao]|niega|no (conoce|conocid[ao]s?|refiere|tiene|presenta)|sin alergias)\b/i.test(a ?? "") && !/\b(pero|excepto|salvo)\b/i.test(a ?? "");
 
 /** Datos obligatorios de identificación que faltan en la ficha. */
-export function datosFaltantes(p: Paciente, cobertura: string | null) {
-  return identificacion(p, cobertura)
+export function datosFaltantes(p: Paciente) {
+  return identificacion(p)
     .filter(([k, v]) => !v && !["Edad", "Grupo sanguíneo"].includes(k))
     .map(([k]) => k.toLowerCase());
 }

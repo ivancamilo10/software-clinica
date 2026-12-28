@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 import { cadenaPara } from "../src/db/cadena";
 import { comprobar, leerLista } from "../src/lib/lista-servicios";
 import { atiende, puede, ROLES, veTodasLasSedes } from "../src/lib/permisos";
-import { repartir } from "../src/lib/copago";
 import { festivosColombia, pascua } from "../src/lib/festivos";
 import { sumarDias, rangoDia, edad, aMinutos, deMinutos, lunesDe, diaSemana } from "../src/lib/fechas";
 import { totalConteo } from "../src/lib/arqueo";
@@ -39,12 +38,20 @@ test.describe("permisos por rol", () => {
     expect(sin).toEqual([]); // administrar no da permiso para escribir en la historia
     expect(con).toEqual(["admin", "medico"]);
   });
-  test("recepción hace arqueo ciego y no ve historias, convenios ni honorarios", () => {
+  test("recepción hace arqueo ciego y no ve historias, tarifas ni honorarios", () => {
     for (const p of ["verEsperado", "historia", "convenios", "honorarios", "facturacion", "usuarios"] as const) expect(puede("recepcion", p)).toBe(false);
     for (const p of ["agendar", "caja", "pacientes", "packs"] as const) expect(puede("recepcion", p)).toBe(true);
   });
   test("el contador no toca la parte clínica ni la agenda", () => {
     for (const p of ["agenda", "agendar", "historia", "pacientes", "consultar"] as const) expect(puede("contador", p)).toBe(false);
+  });
+  test("tarifas privadas y RIPS tienen permisos independientes; no hay convenios ni facturación a terceros", () => {
+    expect(puede("admin", "tarifas")).toBe(true);
+    expect(puede("contador", "tarifas")).toBe(true);
+    expect(puede("recepcion", "tarifas")).toBe(false);
+    expect(puede("admin", "rips")).toBe(true);
+    expect(ROLES.some((rol) => puede(rol, "convenios"))).toBe(false);
+    expect(ROLES.some((rol) => puede(rol, "facturacion"))).toBe(false);
   });
   test("el médico no maneja dinero", () => {
     for (const p of ["caja", "egresos", "convenios", "facturacion", "honorarios", "packs"] as const) expect(puede("medico", p)).toBe(false);
@@ -53,20 +60,6 @@ test.describe("permisos por rol", () => {
     for (const p of ["usuarios", "profesionales", "organizacion", "configuracion"] as const) expect(ROLES.filter((r) => puede(r, p))).toEqual(["admin"]);
     expect(ROLES.filter((r) => puede(r, "auditoria"))).toEqual(["admin", "auditor"]);
     expect(ROLES.filter(veTodasLasSedes)).toEqual(["admin", "auditor"]);
-  });
-});
-
-test.describe("reparto de copagos", () => {
-  test("cuota fija + porcentaje", () => {
-    expect(repartir(100_000, 5_000, 10)).toEqual({ paciente: 15_000, aseguradora: 85_000 });
-  });
-  test("el paciente nunca paga más que el precio", () => {
-    expect(repartir(4_000, 5_000, 0)).toEqual({ paciente: 4_000, aseguradora: 0 });
-    expect(repartir(50_000, 10_000, 100)).toEqual({ paciente: 50_000, aseguradora: 0 });
-  });
-  test("sin copago, todo a la aseguradora; redondeo a pesos", () => {
-    expect(repartir(80_000, 0, 0)).toEqual({ paciente: 0, aseguradora: 80_000 });
-    expect(repartir(33_333, 0, 10)).toEqual({ paciente: 3_333, aseguradora: 30_000 });
   });
 });
 

@@ -45,8 +45,10 @@ const MATRIZ = {
   egresos: ["admin", "recepcion", "contador"], // registrar gastos (en efectivo salen de la caja)
   verIngresos: ["admin"], // cuánto genera la clínica: totales, gráficos, reportes de dinero e informe mensual
   verEsperado: ["admin", "contador"], // ver el efectivo esperado antes de contar (recepción hace arqueo "ciego")
-  convenios: ["admin", "contador"], // aseguradoras, planes, nomenclador y tarifas
-  facturacion: ["admin", "contador"], // facturas a EPS, radicación, pagos y glosas, RIPS
+  tarifas: ["admin", "contador"], // servicios y precios particulares
+  rips: ["admin", "contador"], // exportación clínica RIPS, independiente de convenios
+  convenios: [], // no hay convenios activos; se conservan los registros históricos
+  facturacion: [], // facturación a terceros deshabilitada; se conservan los registros históricos
   honorarios: ["admin", "contador"], // liquidación y pago de honorarios médicos
   exportar: ["admin", "contador"], // descargar reportes para Excel
   facturaElectronica: ["admin", "contador", "recepcion", "auditor"], // ver facturas electrónicas

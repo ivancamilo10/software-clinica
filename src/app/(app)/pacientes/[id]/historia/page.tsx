@@ -53,8 +53,8 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
   await auditarLecturaDiferida(u, pacienteId, acceso.via);
 
   const p = data.paciente;
-  const datos = identificacion(p, data.cobertura);
-  const faltan = datosFaltantes(p, data.cobertura);
+  const datos = identificacion(p);
+  const faltan = datosFaltantes(p);
   const pares = paresAntesDespues(fotos);
 
   return (

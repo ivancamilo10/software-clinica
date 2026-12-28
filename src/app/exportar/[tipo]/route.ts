@@ -6,13 +6,14 @@ import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
 import { auditar } from "@/lib/hc";
-import { facturasDelMes, getHonorariosMes, numeroFactura, rangoMes } from "@/lib/facturacion";
+import { getHonorariosMes, rangoMes } from "@/lib/facturacion";
 import { hoyISO } from "@/lib/fechas";
 import { CATEGORIAS_EGRESO } from "@/lib/arqueo";
+import { METODO_PAGO } from "@/lib/cuenta";
 import { listPresupuestos } from "@/lib/presupuestos";
 import { getEncuestas } from "@/lib/encuestas";
 
-const { aseguradoras, egresos, movimientosInventario, pacientes, pagos, productos, sedes, ventasProductos } = schema;
+const { egresos, movimientosInventario, pacientes, pagos, productos, sedes, ventasProductos } = schema;
 
 const celda = (v: unknown) => {
   const s = v == null ? "" : String(v);
@@ -37,16 +38,15 @@ export async function GET(req: Request, ctx: RouteContext<"/exportar/[tipo]">) {
   switch (tipo) {
     case "pagos": {
       const rows = await db
-        .select({ p: pagos, sede: sedes.nombre, doc: pacientes.documento, nombres: pacientes.nombres, apellidos: pacientes.apellidos, aseguradora: aseguradoras.nombre })
+        .select({ p: pagos, sede: sedes.nombre, doc: pacientes.documento, nombres: pacientes.nombres, apellidos: pacientes.apellidos })
         .from(pagos)
         .innerJoin(pacientes, eq(pagos.pacienteId, pacientes.id))
         .innerJoin(sedes, eq(pagos.sedeId, sedes.id))
-        .leftJoin(aseguradoras, eq(pagos.aseguradoraId, aseguradoras.id))
         .where(and(gte(pagos.fecha, inicio), lt(pagos.fecha, fin)))
         .orderBy(asc(pagos.fecha));
       cuerpo = csv(
-        ["Fecha", "Sede", "Documento", "Paciente", "Concepto", "Método", "Aseguradora", "Estado", "Valor"],
-        rows.map((r) => [dia(r.p.fecha), r.sede, r.doc, `${r.nombres} ${r.apellidos}`, r.p.concepto, r.p.metodo, r.aseguradora, r.p.estado, pesos(r.p.monto)]),
+        ["Fecha", "Sede", "Documento", "Paciente", "Concepto", "Método", "Estado", "Valor"],
+        rows.map((r) => [dia(r.p.fecha), r.sede, r.doc, `${r.nombres} ${r.apellidos}`, r.p.concepto, METODO_PAGO[r.p.metodo] ?? "Registro histórico", r.p.estado, pesos(r.p.monto)]),
       );
       break;
     }
@@ -63,32 +63,10 @@ export async function GET(req: Request, ctx: RouteContext<"/exportar/[tipo]">) {
       );
       break;
     }
-    case "facturas": {
-      const rows = await facturasDelMes(mes);
-      cuerpo = csv(
-        ["Factura", "Emitida", "Aseguradora", "NIT", "Periodo desde", "Periodo hasta", "Estado", "Radicado", "Fecha radicación", "Total", "Pagado", "Glosa", "Fecha pago"],
-        rows.map(({ f, aseguradora, nit }) => [
-          numeroFactura(f.consecutivo),
-          dia(f.emitidaEn),
-          aseguradora,
-          nit,
-          f.periodoDesde,
-          f.periodoHasta,
-          f.estado,
-          f.numeroRadicado,
-          f.radicadaEn,
-          pesos(f.total),
-          pesos(f.valorPagado),
-          pesos(f.glosa),
-          f.pagadaEn,
-        ]),
-      );
-      break;
-    }
     case "honorarios": {
       const rows = await getHonorariosMes(mes);
       cuerpo = csv(
-        ["Mes", "Profesional", "Especialidad", "Registro", "Atenciones", "Base facturada", "%", "Honorario", "Estado"],
+        ["Mes", "Profesional", "Especialidad", "Registro", "Atenciones", "Base pagada", "%", "Honorario", "Estado"],
         rows.map((r) => {
           const l = r.liquidacion?.h;
           return [

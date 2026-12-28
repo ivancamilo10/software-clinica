@@ -29,7 +29,7 @@ const PackSchema = z.object({
 });
 
 export async function crearPack(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const parsed = PackSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const d = parsed.data;
@@ -41,7 +41,7 @@ export async function crearPack(_: ActionState, fd: FormData): Promise<ActionSta
 }
 
 export async function alternarPack(fd: FormData) {
-  await requerir("convenios");
+  await requerir("tarifas");
   await db
     .update(packs)
     .set({ activo: sql`not ${packs.activo}` })

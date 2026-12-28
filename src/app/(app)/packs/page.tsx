@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Paquetes de sesiones" };
 
 export default async function PacksPage() {
   const u = await requerir("packs");
-  const editar = puede(u.rol, "convenios");
+  const editar = puede(u.rol, "tarifas");
   const [catalogo, enCurso, servicios] = await Promise.all([getCatalogoPacks(), packsEnCurso(), editar ? serviciosParaPacks() : []]);
   const hoy = hoyISO();
 

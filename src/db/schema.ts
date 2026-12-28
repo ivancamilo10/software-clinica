@@ -259,7 +259,18 @@ export const fichasAparatologia = pgTable("fichas_aparatologia", {
   datos: jsonb("datos").$type<Record<string, string>>().notNull(),
   actualizadoPor: integer("actualizado_por").references(() => usuarios.id, { onDelete: "set null" }),
   actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
-});
+}).enableRLS();
+
+/* ───────────── Ficha nutricional ───────────── */
+
+export const fichasNutricion = pgTable("fichas_nutricion", {
+  pacienteId: integer("paciente_id")
+    .primaryKey()
+    .references(() => pacientes.id, { onDelete: "cascade" }),
+  datos: jsonb("datos").$type<Record<string, string | string[]>>().notNull(),
+  actualizadoPor: integer("actualizado_por").references(() => usuarios.id, { onDelete: "set null" }),
+  actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
 
 /* ───────────── Turnos (agenda / citas) ───────────── */
 
@@ -1053,6 +1064,7 @@ export const accionAuditoria = pgEnum("accion_auditoria", [
   "exportar", // descargó un reporte o RIPS con datos de pacientes (Paso 8)
   "registro_dermato", // registró o consultó lesiones, seguimientos o biopsias
   "guardar_ficha_aparatologia",
+  "guardar_ficha_nutricion",
   "imprimir_hc",
   "descargar_hc", // PDF de la historia
   "exportar_interop", // JSON/FHIR para interoperabilidad

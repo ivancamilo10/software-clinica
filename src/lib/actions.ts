@@ -53,8 +53,6 @@ const PacienteSchema = z.object({
   telefono: optStr,
   email: z.email("correo inválido").optional(),
   direccion: optStr,
-  planId: z.coerce.number().int().positive().optional(), // vacío = particular
-  numeroAfiliado: optStr,
   grupoSanguineo: z.enum(["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"]).optional(),
   alergias: optStr,
   antecedentes: z.string().max(2000).optional(),
@@ -99,7 +97,7 @@ export async function guardarPaciente(_: ActionState, fd: FormData): Promise<Act
     .where(and(eq(pacientes.documento, data.documento), id ? ne(pacientes.id, id) : undefined));
   if (dup) return { error: "Ya existe un paciente con ese número de documento." };
 
-  const vacios = { resideColombia: null, numeroHijos: null, fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, planId: null, numeroAfiliado: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null, telefonoWhatsapp: null, municipio: null, municipioCodigo: null, ocupacion: null, estadoCivil: null, regimen: null, zona: null, identidadGenero: null, etnia: null, discapacidad: null, fototipo: null, emergenciaNombre: null, emergenciaTelefono: null, emergenciaParentesco: null };
+  const vacios = { resideColombia: null, numeroHijos: null, fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null, telefonoWhatsapp: null, municipio: null, municipioCodigo: null, ocupacion: null, estadoCivil: null, regimen: null, zona: null, identidadGenero: null, etnia: null, discapacidad: null, fototipo: null, emergenciaNombre: null, emergenciaTelefono: null, emergenciaParentesco: null };
   let pacienteId = id;
   if (id) {
     await db.update(pacientes).set({ ...vacios, ...data }).where(eq(pacientes.id, id));
@@ -438,7 +436,7 @@ const PagoSchema = z.object({
   turnoId: optInt,
   concepto: z.string().min(3).max(160),
   monto: z.coerce.number().positive("el monto debe ser mayor a 0").max(100_000_000),
-  metodo: z.enum(["efectivo", "tarjeta", "transferencia", "seguro"]),
+  metodo: z.enum(["efectivo", "tarjeta", "transferencia"]),
   estado: z.enum(["pagado", "pendiente"]).default("pagado"),
 });
 
@@ -450,7 +448,7 @@ export async function crearPago(_: ActionState, fd: FormData): Promise<ActionSta
   const d = parsed.data;
   // El dinero que entra hoy queda asociado a la caja abierta; el efectivo exige caja abierta.
   const abierta = await getCajaAbierta(sede.id);
-  const entra = d.estado === "pagado" && d.metodo !== "seguro";
+  const entra = d.estado === "pagado";
   if (entra && d.metodo === "efectivo" && !abierta) return { error: "Para recibir efectivo, primero abre la caja." };
   await db.insert(pagos).values({ ...d, monto: d.monto.toFixed(2), sedeId: sede.id, cajaId: entra ? (abierta?.c.id ?? null) : null });
   revalidatePath("/caja");
@@ -462,7 +460,6 @@ export async function marcarPagado(fd: FormData) {
   const id = Number(fd.get("id"));
   const [p] = await db.select({ sedeId: pagos.sedeId, metodo: pagos.metodo }).from(pagos).where(eq(pagos.id, id));
   if (!p || !(await puedeOperarEnSede(p.sedeId))) return;
-  // Lo que debe una aseguradora se cobra con su factura (Paso 8), no uno por uno.
   if (p.metodo === "seguro") return;
   const abierta = await getCajaAbierta(p.sedeId);
   if (p.metodo === "efectivo" && !abierta) return;
@@ -492,7 +489,7 @@ export async function cobrarDeuda(_: ActionState, fd: FormData): Promise<ActionS
   const error = await db.transaction(async (tx) => {
     const [p] = await tx.select().from(pagos).where(eq(pagos.id, id)).for("update"); // dos personas no cobran lo mismo a la vez
     if (p.estado !== "pendiente") return "Este cobro ya se había registrado.";
-    if (p.metodo === "seguro") return "Lo que debe la aseguradora se cobra en Facturación EPS.";
+    if (p.metodo === "seguro") return "Este es un registro histórico y no se puede cobrar desde aquí.";
     const debe = Number(p.monto);
     if (monto > debe) return "El pago es mayor que la deuda.";
     if (metodo === "saldo") {

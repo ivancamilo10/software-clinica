@@ -44,7 +44,7 @@ export default async function TurnoPortalPage({ params, searchParams }: PageProp
             {r.direccion && ` · ${r.direccion}`}
           </li>
         </ul>
-        {activo && <p className="rounded-xl bg-well px-4 py-3 text-xs text-muted">Llega 15 minutos antes con tu documento de identidad y, si tienes, el carné de tu EPS.</p>}
+        {activo && <p className="rounded-xl bg-well px-4 py-3 text-xs text-muted">Llega 15 minutos antes con tu documento de identidad.</p>}
 
         {activo && (
           <div className="flex flex-wrap gap-3">

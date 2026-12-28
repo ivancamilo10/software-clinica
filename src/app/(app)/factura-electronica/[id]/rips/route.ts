@@ -6,7 +6,7 @@ import { getFacturaElectronica } from "@/lib/fe";
 import { puedeOperarEnSede } from "@/lib/sede";
 
 export async function GET(_: Request, ctx: RouteContext<"/factura-electronica/[id]/rips">) {
-  const u = await requerir("facturacion");
+  const u = await requerir("rips");
   const data = await getFacturaElectronica(Number((await ctx.params).id) || 0);
   const r = data && data.f.estado === "aceptada" && (await puedeOperarEnSede(data.f.sedeId)) ? await ripsDeFacturaElectronica(data.f) : null;
   if (!r) return new Response("Factura no encontrada", { status: 404 });

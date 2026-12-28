@@ -118,7 +118,7 @@ export async function impideSalud(turnoId: number, lineas: LineaFactura[]) {
   if (!prestadorFactura(org?.codigo)) return "Falta el código de prestador (REPS), de 10 o 12 dígitos, en Organización.";
   if (lineas.some((l) => !l.excluido)) return "La factura de salud sólo lleva servicios excluidos de IVA. Lo que tenga IVA va en una factura libre aparte.";
   const [seguro] = await db.select({ id: pagos.id }).from(pagos).where(and(eq(pagos.turnoId, turnoId), eq(pagos.metodo, "seguro"), sql`${pagos.estado} <> 'anulado'`)).limit(1);
-  return seguro ? "Esta cita tiene una parte a cargo de una aseguradora: se factura desde Convenios." : null;
+  return seguro ? "Esta cita tiene un registro histórico de pago a terceros y no se puede facturar como atención particular." : null;
 }
 
 async function datosSalud(f: FacturaElectronica): Promise<SaludFactus | null> {

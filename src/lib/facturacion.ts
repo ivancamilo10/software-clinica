@@ -251,8 +251,8 @@ async function armarRips(numFactura: string, turnoIds: number[], particular: num
 /* ───────────── Honorarios ───────────── */
 
 /**
- * Para cada profesional: atenciones del mes (turnos atendidos) y la base = todo lo cobrado por ellas
- * (parte del paciente + parte de la EPS, sin anulados). Honorario = base × porcentaje.
+ * Para cada profesional: atenciones del mes (turnos atendidos) y la base = pagos recibidos por ellas.
+ * Honorario = base × porcentaje.
  */
 export async function getHonorariosMes(mes: string) {
   await connection();
@@ -264,7 +264,7 @@ export async function getHonorariosMes(mes: string) {
         especialidad: especialidades.nombre,
         atenciones: sql<number>`count(distinct ${turnos.id})::int`,
         // Lo cobrado por sus atenciones + la parte de cada sesión de paquete atendida (precio ÷ sesiones).
-        base: sql<number>`(coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} <> 'anulado'), 0)
+        base: sql<number>`(coalesce(sum(${pagos.monto}) filter (where ${pagos.estado} = 'pagado'), 0)
           + coalesce((select sum(pv.precio / pv.sesiones) from ${turnos} t2 join packs_vendidos pv on pv.id = t2.pack_vendido_id
               where t2.profesional_id = ${profesionales.id} and t2.estado = 'atendido' and not pv.anulado
                 and t2.inicio >= ${inicio.toISOString()} and t2.inicio < ${fin.toISOString()}), 0))::float`,

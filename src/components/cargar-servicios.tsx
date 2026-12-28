@@ -41,7 +41,7 @@ export function CargarServicios({ ia }: { ia: boolean }) {
       setError(null);
       const r = await guardarServicios(nuevas.map((f) => ({ nombre: f.nombre, precio: pesos(f.precio), minutos: f.minutos ? Number(f.minutos) : null })));
       if (r.error) return setError(r.error);
-      router.push("/convenios?ok=servicios");
+      router.push("/servicios?ok=servicios");
     });
 
   if (!filas)

@@ -147,8 +147,8 @@ export default async function ReservarPage({ searchParams }: PageProps<"/reserva
                 <details className="ml-7">
                   <summary className="cursor-pointer text-xs font-semibold text-brand">Ver qué autorizo</summary>
                   <p className="mt-2 text-xs text-muted">
-                        Tus datos (identificación, contacto y los datos de salud que se generen en la atención) se usan sólo para agendar, atenderte, facturar a tu
-                        aseguradora y cumplir obligaciones legales de la historia clínica. No se venden ni se comparten con fines comerciales. Puedes conocer,
+                        Tus datos (identificación, contacto y los datos de salud que se generen en la atención) se usan sólo para agendar, atenderte, gestionar los pagos
+                        de la atención y cumplir obligaciones legales de la historia clínica. No se venden ni se comparten con fines comerciales. Puedes conocer,
                         actualizar, rectificar o pedir la supresión de tus datos, y revocar esta autorización, en cualquier sede o por nuestros canales de contacto.
                     Responsable: {org?.nombre ?? "la clínica"}. Versión 2026-12.
                   </p>

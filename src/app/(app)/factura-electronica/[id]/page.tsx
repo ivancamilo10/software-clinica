@@ -26,7 +26,7 @@ export default async function FacturaPage({ params }: PageProps<"/factura-electr
   const e = ESTADOS_FE[f.estado as keyof typeof ESTADOS_FE];
   const edita = !ejemplo && puede(u.rol, "emitirFactura");
   const abierta = f.estado === "borrador" || f.estado === "rechazada";
-  const rips = f.salud && f.estado === "aceptada" && puede(u.rol, "facturacion") ? await ripsDeFacturaElectronica(f) : null;
+  const rips = f.salud && f.estado === "aceptada" && puede(u.rol, "rips") ? await ripsDeFacturaElectronica(f) : null;
   const qr = f.qr ? await QRCode.toDataURL(f.qr, { margin: 1, width: 220 }) : null;
 
   return (

@@ -17,8 +17,6 @@ import { getCajaAbierta } from "./caja";
 const { aseguradoras, planes, servicios, tarifas, turnos, pagos, profesionales } = schema;
 
 const ymd = z.iso.date("fecha inválida");
-/** "" en el formulario = tarifa particular (sin plan). */
-const planIdDe = (v: FormDataEntryValue | null) => (v && Number(v) > 0 ? Number(v) : null);
 
 /* ───────────── Aseguradoras y planes ───────────── */
 
@@ -93,7 +91,7 @@ const ServicioSchema = z.object({
 });
 
 export async function crearServicio(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const parsed = ServicioSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
   const { precio, ...d } = parsed.data;
@@ -102,14 +100,14 @@ export async function crearServicio(_: ActionState, fd: FormData): Promise<Actio
   const [s] = await db.insert(servicios).values(d).returning({ id: servicios.id });
   // Nace con precio particular: así siempre se puede cobrar.
   await db.insert(tarifas).values({ servicioId: s.id, planId: null, precio: precio.toFixed(2), vigenteDesde: hoyISO() });
-  revalidatePath("/convenios");
-  redirect("/convenios?ok=servicio");
+  revalidatePath("/servicios");
+  redirect("/servicios?ok=servicio");
 }
 
 export async function alternarServicio(fd: FormData) {
-  await requerir("convenios");
+  await requerir("tarifas");
   await db.update(servicios).set({ activo: sql`not ${servicios.activo}` }).where(eq(servicios.id, Number(fd.get("id"))));
-  revalidatePath("/convenios");
+  revalidatePath("/servicios");
 }
 
 /* ───────────── Tarifas con vigencia ───────────── */
@@ -157,25 +155,25 @@ const TarifaSchema = z.object({
 });
 
 export async function guardarTarifa(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const parsed = TarifaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
-  const planId = planIdDe(fd.get("planId"));
+  const planId = null;
   const { servicioId, precio, desde } = parsed.data;
   const error = await programarPrecio(servicioId, planId, precio, desde);
   if (error) return { error: `No se guardó: ${error}` };
-  revalidatePath("/convenios");
-  redirect(`/convenios?plan=${planId ?? "particular"}&ok=tarifa`);
+  revalidatePath("/servicios");
+  redirect("/servicios?ok=tarifa");
 }
 
 /** Aumento general (ej. ajuste anual): sube un % todos los precios vigentes del plan desde una fecha. */
 export async function ajustarTarifas(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requerir("convenios");
+  await requerir("tarifas");
   const parsed = z
     .object({ porcentaje: z.coerce.number().min(-50, "entre -50 y 100 %").max(100, "entre -50 y 100 %"), desde: ymd })
     .safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
-  const planId = planIdDe(fd.get("planId"));
+  const planId = null;
   const { porcentaje, desde } = parsed.data;
   if (porcentaje === 0) return { error: "Indica un porcentaje distinto de 0." };
 
@@ -190,16 +188,13 @@ export async function ajustarTarifas(_: ActionState, fd: FormData): Promise<Acti
     else omitidos.push(s.id);
   }
   if (!n) return { error: omitidos.length ? "Todos los servicios ya tienen un precio programado después de esa fecha." : "Ese plan no tiene precios vigentes en esa fecha." };
-  revalidatePath("/convenios");
-  redirect(`/convenios?plan=${planId ?? "particular"}&ok=ajuste&n=${n}`);
+  revalidatePath("/servicios");
+  redirect(`/servicios?ok=ajuste&n=${n}`);
 }
 
 /* ───────────── Cobro de un turno (caja) ───────────── */
 
-/**
- * Cobra un turno con el tarifario: el paciente paga su parte en caja y la parte de la
- * aseguradora queda como cuenta por cobrar (pendiente) para facturarle a fin de mes.
- */
+/** Cobra un turno con el precio particular vigente. */
 export async function cobrarTurno(fd: FormData) {
   const u = await requerir("caja");
   const id = Number(fd.get("turnoId"));
@@ -223,18 +218,9 @@ export async function cobrarTurno(fd: FormData) {
   if (metodo === "efectivo" && liq.paciente > 0 && !abierta) return; // efectivo sólo con caja abierta
   const concepto = `${liq.servicio.codigo} ${liq.servicio.nombre}`.slice(0, 120);
   const base = { pacienteId: t.t.pacienteId, turnoId: id, sedeId: t.t.sedeId };
-  const filas: (typeof pagos.$inferInsert)[] = [];
-  if (liq.paciente > 0)
-    filas.push({ ...base, concepto: `${concepto} · ${liq.cubierto ? "copago" : "particular"}`, monto: liq.paciente.toFixed(2), metodo, estado: "pagado", cajaId: metodo === "saldo" ? null : (abierta?.c.id ?? null) });
-  if (liq.aseguradora > 0)
-    filas.push({
-      ...base,
-      concepto: `${concepto} · a cargo de ${liq.cobertura.split(" · ")[0]}`.slice(0, 160),
-      monto: liq.aseguradora.toFixed(2),
-      metodo: "seguro",
-      estado: "pendiente",
-      aseguradoraId: liq.aseguradoraId,
-    });
+  const filas: (typeof pagos.$inferInsert)[] = liq.paciente > 0
+    ? [{ ...base, concepto, monto: liq.paciente.toFixed(2), metodo, estado: "pagado", cajaId: metodo === "saldo" ? null : (abierta?.c.id ?? null) }]
+    : [];
   const listo = await db.transaction(async (tx) => {
     // Primero el saldo: si no alcanza, no queda ningún cobro a medias.
     if (metodo === "saldo" && liq.paciente > 0 && (await gastarSaldo(tx, { pacienteId: t.t.pacienteId, monto: liq.paciente, concepto, pagoId: null, usuarioId: u.id }))) return false;

@@ -29,9 +29,9 @@ type Contexto =
 
 type Respuesta = { texto: string; intencion?: string; documentoId?: number };
 
-const MENU = "Puedo ayudarte con esto:\n1. Agendar una cita\n2. Ver, mover o cancelar mi cita\n3. Resolver una pregunta\n4. Hablar con una asesora\n\nEscribe el número o cuéntame qué necesitas.";
+const MENU = "✨ *¿Cómo puedo ayudarte hoy?*\n1. *Agendar una cita*\n2. *Consultar, reprogramar o cancelar una cita*\n3. *Hacer una pregunta*\n4. *Hablar con una asesora*\n\n💬 Escribe el número de la opción o cuéntame qué necesitas.";
 const guardar = (id: number, c: Contexto | null) => db.update(waConversaciones).set({ contexto: c ? JSON.stringify(c) : null }).where(eq(waConversaciones.id, id));
-const lista = (xs: string[]) => xs.map((x, i) => `${i + 1}. ${x}`).join("\n");
+const lista = (xs: string[]) => xs.map((x, i) => `*${i + 1}.* ${x}`).join("\n");
 const textoHueco = (h: { valor: string }) => `${fmtDiaISO(h.valor.slice(0, 10))}, ${h.valor.slice(11)}`;
 
 /* ───────────── Paso a una asesora ───────────── */
@@ -124,7 +124,7 @@ async function responder(conversacionId: number, texto: string) {
     // Un fallo interno nunca deja al paciente sin respuesta: lo toma una persona.
     console.error("Asistente:", e);
     await escalar(conv, "El asistente tuvo un error y no pudo continuar", "alta");
-    respuestas = [{ texto: "Tuve un inconveniente para continuar. Ya le avisé a una asesora para que siga contigo.", intencion: "humano" }];
+    respuestas = [{ texto: "⚠️ Tuve un inconveniente para continuar. Ya le avisé a una asesora; te responderá por aquí en cuanto pueda.", intencion: "humano" }];
   }
   for (const r of respuestas) await enviarEnConversacion(conv, { texto: r.texto, origen: "bot", intencion: r.intencion, documentoId: r.documentoId });
 }
@@ -137,15 +137,15 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
   // 1. Seguridad primero: esto interrumpe cualquier paso en que esté la conversación.
   if (intencion === "urgencia") {
     await escalar(conv, "Posible urgencia médica", "urgente");
-    return [{ intencion, texto: "Lo que describes necesita atención inmediata. Si te cuesta respirar, hay hinchazón en la cara o sangrado que no para, ve ahora a urgencias o llama al 123.\n\nYa avisé a la consulta con prioridad para que una persona te escriba." }];
+    return [{ intencion, texto: "🆘 *Lo que describes necesita atención inmediata.* Si te cuesta respirar, tienes hinchazón en la cara o un sangrado que no para, ve ahora a urgencias o llama al *123*.\n\n📲 Ya avisé a la consulta con prioridad para que una persona te escriba." }];
   }
   if (intencion === "molestia" && ctx?.flujo !== "anamnesis") {
     await escalar(conv, "El paciente está molesto o presenta una queja", "alta");
-    return [{ intencion, texto: "Lamento lo que pasó. Le paso tu caso a una asesora con todo lo que me contaste, para que no tengas que repetirlo. Te escribe en cuanto lo tome." }];
+    return [{ intencion, texto: "💬 Lamento lo que pasó. Ya pasé tu caso y el contexto a una asesora para que no tengas que repetirlo. Te escribirá por aquí en cuanto lo revise." }];
   }
   if (intencion === "humano") {
     await escalar(conv, "Pidió hablar con una persona", "normal");
-    return [{ intencion, texto: "Claro. Le paso la conversación completa a una asesora y te escribe por aquí en cuanto la tome." }];
+    return [{ intencion, texto: "🙋 Claro, te ayudaré con eso. Ya pasé la conversación completa a una asesora; te responderá por este medio en cuanto la tome." }];
   }
   if (ctx && esSalir(texto)) {
     await guardar(conv.id, null);
@@ -180,18 +180,18 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
     if (a && esSi(texto)) {
       await db.update(anamnesisPrevias).set({ estado: "en_curso" }).where(eq(anamnesisPrevias.id, a.id));
       await guardar(conv.id, { flujo: "anamnesis", id: a.id, paso: 0 });
-      return [{ intencion: "anamnesis", texto: `Gracias. Son ${PREGUNTAS_ANAMNESIS.length} preguntas cortas.\n\n${PREGUNTAS_ANAMNESIS[0].p}` }];
+      return [{ intencion: "anamnesis", texto: `📝 Gracias. Te haré ${PREGUNTAS_ANAMNESIS.length} preguntas breves sobre tu salud. Tus respuestas las revisará tu profesional antes de la cita.\n\n*Pregunta 1 de ${PREGUNTAS_ANAMNESIS.length}:* ${PREGUNTAS_ANAMNESIS[0].p}` }];
     }
     if (a) {
       await db.update(anamnesisPrevias).set({ estado: "omitida" }).where(eq(anamnesisPrevias.id, a.id));
-      return [{ intencion: "anamnesis", texto: "Sin problema, lo hablas directamente en la consulta. ¿Te ayudo con algo más?" }];
+      return [{ intencion: "anamnesis", texto: "👍 De acuerdo, dejamos esas preguntas para la consulta. ¿Hay algo más en lo que pueda ayudarte?" }];
     }
   }
 
   // 4. Opciones del menú y comprensión del mensaje.
   const o = opcion(texto, 4);
   if (o) intencion = (["agendar", "mis_citas", "faq", "humano"] as const)[o - 1];
-  if (o === 3) return [{ intencion: "faq", texto: "Escríbeme tu pregunta: horarios, ubicación, preparación para un procedimiento, formas de pago…" }];
+  if (o === 3) return [{ intencion: "faq", texto: "💬 Cuéntame qué te gustaría saber. Puedo ayudarte con horarios, ubicación, preparación para un procedimiento o formas de pago." }];
   if (o === 4) return pensar(conv, "quiero hablar con una asesora", config);
 
   const faqs = await db.select().from(waReglas).where(and(eq(waReglas.activa, true), isNotNull(waReglas.validadaEn))).orderBy(asc(waReglas.id));
@@ -211,10 +211,10 @@ async function pensar(conv: Conversacion, texto: string, config: { nombre: strin
       return entregarDocumento(conv, entendido.texto);
     case "clinica":
       return [
-        { intencion, texto: "No puedo darte diagnósticos ni indicarte medicamentos por este medio: eso lo valora la doctora al verte. ¿Quieres que te muestre los horarios disponibles? Escribe «agendar», o «asesora» para hablar con una persona." },
+        { intencion, texto: "🩺 Por este medio no puedo dar diagnósticos ni indicar medicamentos; eso debe valorarlo la doctora en consulta.\n\n📅 ¿Quieres que te muestre los horarios disponibles? Escribe *agendar*. Si prefieres hablar con una persona, escribe *asesora*." },
       ];
     case "saludo":
-      return [{ intencion, texto: `${config.bienvenida.replace("{nombre}", config.nombre)}\n\n${MENU}` }];
+      return [{ intencion, texto: `👋 ${config.bienvenida.replace("{nombre}", config.nombre)}\n\n${MENU}` }];
     default:
       if (faq) return [{ intencion: "faq", texto: faq.respuesta }];
       return responderPrecio(conv, entendido.texto);
@@ -260,10 +260,10 @@ async function responderPrecio(conv: Conversacion, texto: string): Promise<Respu
     const pedido = publicos.filter((s) => normalizar(s.nombre).split(" ").some((w) => w.length > 4 && t.includes(w)));
     const conPrecio = (await Promise.all((pedido.length ? pedido : publicos).slice(0, 8).map(async (s) => ({ s, t: await tarifaVigente(s.id, null, hoyISO()) })))).filter((x) => x.t);
     if (conPrecio.length)
-      return [{ intencion: "faq", texto: `Estos son los valores vigentes:\n${conPrecio.map((x) => `• ${x.s.nombre}: ${fmtMoneda(x.t!.precio)}`).join("\n")}\n\nEl valor final de un procedimiento lo define la valoración. ¿Quieres agendar?` }];
+      return [{ intencion: "faq", texto: `💰 *Valores vigentes*\n${conPrecio.map((x) => `• *${x.s.nombre}:* ${fmtMoneda(x.t!.precio)}`).join("\n")}\n\nℹ️ El valor final de un procedimiento se define durante la valoración.\n\n📅 ¿Quieres que te ayude a agendar?` }];
   }
   await escalar(conv, "Preguntó algo que no está en las respuestas validadas", "normal");
-  return [{ intencion: "humano", texto: "No tengo una respuesta validada para eso y prefiero no darte información equivocada. Le paso tu pregunta a una asesora, que te escribe por aquí." }];
+  return [{ intencion: "humano", texto: "🔎 No tengo una respuesta validada para esa consulta y prefiero no darte información equivocada. Ya pasé tu pregunta a una asesora; te responderá por aquí." }];
 }
 
 /* ───────────── Agendar ───────────── */
@@ -271,7 +271,7 @@ async function responderPrecio(conv: Conversacion, texto: string): Promise<Respu
 async function iniciarAgenda(conv: Conversacion): Promise<Respuesta[]> {
   if (!conv.pacienteId) {
     await guardar(conv.id, { flujo: "datos", paso: "autoriza" });
-    return [{ intencion: "agendar", texto: "Con gusto. Para agendarte necesito registrar tus datos y guardarlos de forma reservada, según la Ley 1581 de 2012; los usamos sólo para tu atención.\n\n¿Autorizas el tratamiento de tus datos personales? Responde sí o no." }];
+    return [{ intencion: "agendar", texto: "📅 ¡Con gusto te ayudo a agendar!\n\n🔒 Para continuar, necesito registrar tus datos personales y usarlos únicamente para tu atención, de acuerdo con la Ley 1581 de 2012.\n\n*¿Autorizas el tratamiento de tus datos personales?* Responde *sí* o *no*." }];
   }
   return elegirServicio(conv);
 }
@@ -285,14 +285,14 @@ async function elegirServicio(conv: Conversacion): Promise<Respuesta[]> {
       )).orderBy(asc(servicios.codigo)).limit(9);
   if (opciones.length <= 1) return ofrecerHuecos(conv, opciones[0]?.id ?? null, opciones[0]?.nombre ?? "Consulta", []);
   await guardar(conv.id, { flujo: "servicio", opciones });
-  return [{ intencion: "agendar", texto: `¿Qué servicio necesitas?\n${lista(opciones.map((o) => o.nombre))}\n\nResponde con el número.` }];
+  return [{ intencion: "agendar", texto: `🩺 *¿Qué servicio necesitas?*\n${lista(opciones.map((o) => o.nombre))}\n\n👉 Responde con el número de la opción.` }];
 }
 
 async function ofrecerHuecos(conv: Conversacion, servicioId: number | null, servicio: string, vistos: string[], reprogramar?: number, profesionalId?: number): Promise<Respuesta[]> {
   const opciones = await buscarHuecos({ servicioId, profesionalId, limite: 6, porDia: 2, excepto: vistos });
   if (!opciones.length) {
     await escalar(conv, `No hay horarios disponibles para ${servicio} en los próximos 30 días`, "normal");
-    return [{ intencion: "agendar", texto: "No encontré más horarios libres en los próximos 30 días. Le paso tu caso a una asesora para que te busque un espacio." }];
+    return [{ intencion: "agendar", texto: "📅 No encontré horarios disponibles para este servicio en los próximos 30 días. Ya pasé tu solicitud a una asesora para que te ayude a buscar un espacio." }];
   }
   await guardar(conv.id, { flujo: "hueco", servicioId, servicio, opciones, vistos: [...vistos, ...opciones.map((o) => o.valor)], reprogramar });
   const varios = new Set(opciones.map((o) => o.profesional)).size > 1;
@@ -300,7 +300,7 @@ async function ofrecerHuecos(conv: Conversacion, servicioId: number | null, serv
   return [
     {
       intencion: "agendar",
-      texto: `Horarios disponibles para ${servicio}:\n${lista(opciones.map((o) => `${textoHueco(o)}${varios ? ` con ${o.profesional}` : ""}${sedesVarias ? ` (${o.sede})` : ""}`))}\n\nResponde con el número, o escribe «más» para ver otros.`,
+      texto: `📅 *Horarios disponibles para ${servicio}*\n${lista(opciones.map((o) => `${textoHueco(o)}${varios ? ` · ${o.profesional}` : ""}${sedesVarias ? ` · ${o.sede}` : ""}`))}\n\n👉 Responde con el número de la opción. Escribe *más* para consultar otros horarios o *menú* para volver.`,
     },
   ];
 }
@@ -312,33 +312,33 @@ async function continuar(conv: Conversacion, ctx: Contexto, texto: string): Prom
     case "servicio": {
       const n = opcion(texto, ctx.opciones.length);
       const elegido = n ? ctx.opciones[n - 1] : ctx.opciones.find((o) => normalizar(texto).length > 3 && normalizar(o.nombre).includes(normalizar(texto)));
-      if (!elegido) return repetir(`Responde con un número del 1 al ${ctx.opciones.length}, o escribe «menú» para volver.`);
+      if (!elegido) return repetir(`Por favor, responde con un número del 1 al ${ctx.opciones.length}, o escribe *menú* para volver.`);
       return ofrecerHuecos(conv, elegido.id, elegido.nombre, []);
     }
     case "hueco": {
       if (/^(mas|otros?|ver mas|otro (dia|horario)|ningun[oa])\b/.test(normalizar(texto))) return ofrecerHuecos(conv, ctx.servicioId, ctx.servicio, ctx.vistos, ctx.reprogramar);
       const n = opcion(texto, ctx.opciones.length);
-      if (!n) return repetir(`Responde con un número del 1 al ${ctx.opciones.length}, «más» para ver otros horarios o «menú» para volver.`);
+      if (!n) return repetir(`Por favor, responde con un número del 1 al ${ctx.opciones.length}. También puedes escribir *más* para ver otros horarios o *menú* para volver.`);
       const hueco = ctx.opciones[n - 1];
       await guardar(conv.id, { flujo: "confirmar_hueco", servicioId: ctx.servicioId, servicio: ctx.servicio, hueco, reprogramar: ctx.reprogramar });
-      return [{ intencion: "agendar", texto: `${ctx.reprogramar ? "Movería tu cita a" : "Te agendaría"}:\n${ctx.servicio}\n${textoHueco(hueco)}\n${hueco.profesional}, ${hueco.sede}\n\n¿Confirmas? Responde sí o no.` }];
+      return [{ intencion: "agendar", texto: `🗓️ *Resumen de tu cita*\n*Servicio:* ${ctx.servicio}\n*Fecha y hora:* ${textoHueco(hueco)}\n*Profesional:* ${hueco.profesional}\n*Lugar:* ${hueco.sede}\n\n¿Confirmas esta ${ctx.reprogramar ? "reprogramación" : "reserva"}? Responde *sí* o *no*.` }];
     }
     case "confirmar_hueco": {
       if (esNo(texto)) return ofrecerHuecos(conv, ctx.servicioId, ctx.servicio, [], ctx.reprogramar);
-      if (!esSi(texto)) return repetir("Responde «sí» para confirmar o «no» para ver otros horarios.");
+      if (!esSi(texto)) return repetir("Para confirmar, responde *sí*. Si quieres ver otros horarios, responde *no*.");
       return agendar(conv, ctx);
     }
     case "elegir_cita": {
       const n = opcion(texto, ctx.opciones.length);
-      if (!n) return repetir(`Responde con un número del 1 al ${ctx.opciones.length}, o «menú» para volver.`);
+      if (!n) return repetir(`Por favor, responde con un número del 1 al ${ctx.opciones.length}, o escribe *menú* para volver.`);
       return accionCita(conv, ctx.accion, ctx.opciones[n - 1].id, ctx.opciones[n - 1].texto);
     }
     case "cancelar": {
       if (esNo(texto)) {
         await guardar(conv.id, null);
-        return [{ intencion: "cancelar", texto: "Listo, tu cita sigue en pie. ¿Te ayudo con algo más?" }];
+        return [{ intencion: "cancelar", texto: "✅ Listo, tu cita sigue vigente. ¿Puedo ayudarte con algo más?" }];
       }
-      if (!esSi(texto)) return repetir("Responde «sí» para cancelar la cita o «no» para conservarla.");
+      if (!esSi(texto)) return repetir("Para cancelar la cita, responde *sí*. Para conservarla, responde *no*.");
       // La cita ya se comprobó en gestionarCitas: es de este número.
       const [t] = await db
         .update(turnos)
@@ -346,10 +346,10 @@ async function continuar(conv: Conversacion, ctx: Contexto, texto: string): Prom
         .where(and(eq(turnos.id, ctx.turnoId), inArray(turnos.estado, ["pendiente", "confirmado"])))
         .returning({ id: turnos.id });
       await guardar(conv.id, null);
-      if (!t) return [{ intencion: "cancelar", texto: "Esa cita ya no estaba activa." }];
+      if (!t) return [{ intencion: "cancelar", texto: "ℹ️ Esa cita ya no está activa." }];
       await cancelarRecordatorios(t.id);
       await registrarEvento(conv.id, "cita_cancelada", { turnoId: t.id });
-      return [{ intencion: "cancelar", texto: "Tu cita quedó cancelada. Si quieres otra fecha, escribe «agendar»." }];
+      return [{ intencion: "cancelar", texto: "✅ *Tu cita fue cancelada.*\n\nSi deseas elegir otra fecha, escribe *agendar* y con gusto te ayudo." }];
     }
     case "anamnesis":
       return seguirAnamnesis(conv, ctx, texto);
@@ -362,31 +362,31 @@ async function pedirDatos(conv: Conversacion, ctx: Extract<Contexto, { flujo: "d
   if (ctx.paso === "autoriza") {
     if (esNo(texto)) {
       await escalar(conv, "No autorizó el registro de datos por WhatsApp y quiere una cita", "normal");
-      return [{ texto: "Está bien, no guardo tus datos. Una asesora te escribe para explicarte las opciones." }];
+      return [{ texto: "Entendido. No guardaré tus datos. Una asesora te escribirá para explicarte cómo puedes agendar sin registrarlos por este medio." }];
     }
-    if (!esSi(texto)) return repetir("Necesito un «sí» o un «no» sobre la autorización de datos para continuar.");
+    if (!esSi(texto)) return repetir("Para continuar, necesito que respondas *sí* o *no* a la autorización de tratamiento de datos.");
     await guardar(conv.id, { ...ctx, paso: "nombre" });
-    return [{ texto: "Gracias. ¿Cuál es tu nombre completo?" }];
+    return [{ texto: "Gracias. ✍️ *¿Cuál es tu nombre y apellido?*" }];
   }
   if (ctx.paso === "nombre") {
     const n = leerNombre(texto);
-    if (!n) return repetir("Escribe tu nombre y al menos un apellido, por favor.");
+    if (!n) return repetir("No logré identificar tu nombre completo. Por favor, escribe tu nombre y al menos un apellido.");
     await guardar(conv.id, { ...ctx, ...n, paso: "documento" });
-    return [{ texto: `Gracias, ${n.nombres.split(" ")[0]}. ¿Cuál es tu número de documento? Si no es cédula, pon el tipo antes (TI, CE, PA o RC).` }];
+    return [{ texto: `Gracias, ${n.nombres.split(" ")[0]}. 🪪 *¿Cuál es tu número de documento?*\n\nSi no es cédula, indica primero el tipo: *TI, CE, PA* o *RC*.` }];
   }
   if (ctx.paso === "documento") {
     const d = leerDocumento(texto);
-    if (!d) return repetir("No reconocí el documento. Escríbelo así: CC 1045678901.");
+    if (!d) return repetir("No pude reconocer el documento. Envíalo con el tipo y el número, por ejemplo: *CC 1045678901*.");
     await guardar(conv.id, { ...ctx, ...d, paso: "nacimiento" });
-    return [{ texto: "¿Cuál es tu fecha de nacimiento? Por ejemplo: 15/03/1990." }];
+    return [{ texto: "🎂 *¿Cuál es tu fecha de nacimiento?*\n\nEscríbela como día/mes/año, por ejemplo: *15/03/1990*." }];
   }
   const nacimiento = leerFechaNacimiento(texto);
-  if (!nacimiento) return repetir("No reconocí la fecha. Escríbela como día/mes/año, por ejemplo 15/03/1990.");
+  if (!nacimiento) return repetir("No pude reconocer la fecha. Inténtalo en formato día/mes/año, por ejemplo: *15/03/1990*.");
   const [existente] = await db.select().from(pacientes).where(eq(pacientes.documento, ctx.documento!));
   // Igual que en el portal: un documento conocido sólo se vincula si la fecha de nacimiento coincide.
   if (existente && existente.fechaNacimiento !== nacimiento) {
     await escalar(conv, "El documento ya existe con otros datos: verificar identidad antes de agendar", "alta");
-    return [{ texto: "Necesito verificar un dato de tu registro antes de agendar. Una asesora te escribe en un momento." }];
+    return [{ texto: "🔒 Necesito verificar un dato de tu registro antes de continuar. Ya avisé a una asesora; te escribirá para ayudarte." }];
   }
   // Si WhatsApp ocultó el celular (código @lid), la ficha queda sin número: lo completa el equipo.
   const celular = conv.telefono.includes("@") ? {} : { telefono: conv.telefono, telefonoWhatsapp: conv.telefono, canalRecordatorio: "whatsapp" as const };
@@ -402,7 +402,7 @@ async function pedirDatos(conv: Conversacion, ctx: Extract<Contexto, { flujo: "d
   await db.insert(consentimientos).values(["tratamiento_datos", "recordatorios"].map((tipo) => ({ pacienteId, tipo, version: VERSION_CONSENTIMIENTO, aceptado: true, canal: "whatsapp" })));
   await db.update(waConversaciones).set({ pacienteId }).where(eq(waConversaciones.id, conv.id));
   const [r, ...resto] = await elegirServicio({ ...conv, pacienteId });
-  return [{ ...r, texto: `Quedaste registrado(a).\n\n${r.texto}` }, ...resto];
+  return [{ ...r, texto: `✅ *Tus datos quedaron registrados de forma segura.*\n\n${r.texto}` }, ...resto];
 }
 
 async function agendar(conv: Conversacion, ctx: Extract<Contexto, { flujo: "confirmar_hueco" }>): Promise<Respuesta[]> {
@@ -420,13 +420,13 @@ async function agendar(conv: Conversacion, ctx: Extract<Contexto, { flujo: "conf
   });
   if (r.error !== undefined) {
     const [otra] = await ofrecerHuecos(conv, ctx.servicioId, ctx.servicio, [ctx.hueco.valor], ctx.reprogramar);
-    return [{ ...otra, texto: `${r.error}\n\n${otra.texto}` }];
+    return [{ ...otra, texto: `⚠️ ${r.error}\n\n${otra.texto}` }];
   }
   await guardar(conv.id, null);
   await registrarEvento(conv.id, ctx.reprogramar ? "cita_reprogramada" : "cita_agendada", { turnoId: r.id });
   const [s] = ctx.servicioId ? await db.select({ preparacion: servicios.preparacion }).from(servicios).where(eq(servicios.id, ctx.servicioId)) : [];
   return [
-    { intencion: "agendar", texto: `Listo, tu cita quedó ${ctx.reprogramar ? "reprogramada" : "agendada"} para el ${textoHueco(ctx.hueco)} con ${ctx.hueco.profesional}, en ${ctx.hueco.sede}. Te recordaré un día antes.${s?.preparacion ? `\n\nPara prepararte: ${s.preparacion}` : ""}` },
+    { intencion: "agendar", texto: `✅ *¡Tu cita quedó ${ctx.reprogramar ? "reprogramada" : "agendada"}!*\n\n🩺 *Servicio:* ${ctx.servicio}\n📅 *Fecha y hora:* ${textoHueco(ctx.hueco)}\n👩‍⚕️ *Profesional:* ${ctx.hueco.profesional}\n📍 *Lugar:* ${ctx.hueco.sede}\n\n⏰ Si tienes habilitados los recordatorios, te enviaremos uno un día antes.${s?.preparacion ? `\n\n📌 *Recomendaciones para prepararte:*\n${s.preparacion}` : ""}\n\nSi necesitas hacer un cambio, escribe *reprogramar*.` },
   ];
 }
 
@@ -435,7 +435,7 @@ async function agendar(conv: Conversacion, ctx: Extract<Contexto, { flujo: "conf
 async function gestionarCitas(conv: Conversacion, accion: "mis_citas" | "reprogramar" | "cancelar" | "confirmar"): Promise<Respuesta[]> {
   if (!conv.pacienteId) {
     await escalar(conv, "Quiere gestionar una cita, pero su número no coincide con un paciente", "normal");
-    return [{ intencion: accion, texto: "No encuentro citas con este número de WhatsApp. Una asesora te ayuda a ubicarla." }];
+    return [{ intencion: accion, texto: "🔎 No encuentro citas asociadas a este número de WhatsApp. Ya pasé tu solicitud a una asesora para que te ayude a ubicarlas." }];
   }
   // Un mismo celular puede recibir los avisos de varios pacientes (una madre y sus hijos): cuentan también las citas ya avisadas a este número.
   const avisadas = db
@@ -452,12 +452,12 @@ async function gestionarCitas(conv: Conversacion, accion: "mis_citas" | "reprogr
     .where(and(or(eq(turnos.pacienteId, conv.pacienteId), inArray(turnos.id, avisadas)), gte(turnos.inicio, new Date()), inArray(turnos.estado, ["pendiente", "confirmado"])))
     .orderBy(asc(turnos.inicio))
     .limit(5);
-  if (!citas.length) return [{ intencion: accion, texto: "No tienes citas próximas. ¿Quieres agendar una? Escribe «agendar»." }];
+  if (!citas.length) return [{ intencion: accion, texto: "📅 No tienes citas próximas registradas. Si quieres reservar una, escribe *agendar* y te mostraré las opciones disponibles." }];
   const texto = (c: (typeof citas)[number]) => `${fmtFechaHora(c.inicio)}, ${c.servicio ?? "consulta"} con ${c.profesional}${c.pacienteId === conv.pacienteId ? "" : `, para ${c.paciente}`} (${c.estado})`;
-  if (accion === "mis_citas") return [{ intencion: accion, texto: `Tus próximas citas:\n${lista(citas.map(texto))}\n\nPuedes escribir «confirmar», «reprogramar» o «cancelar».` }];
+  if (accion === "mis_citas") return [{ intencion: accion, texto: `🗓️ *Tus próximas citas*\n${lista(citas.map(texto))}\n\nPara gestionar una cita, escribe *confirmar*, *reprogramar* o *cancelar*.` }];
   if (citas.length === 1) return accionCita(conv, accion, citas[0].id, texto(citas[0]));
   await guardar(conv.id, { flujo: "elegir_cita", accion, opciones: citas.map((c) => ({ id: c.id, texto: texto(c) })) });
-  return [{ intencion: accion, texto: `¿Cuál cita quieres ${accion}?\n${lista(citas.map(texto))}\n\nResponde con el número.` }];
+  return [{ intencion: accion, texto: `🗓️ *¿Cuál cita quieres ${accion === "reprogramar" ? "reprogramar" : accion === "cancelar" ? "cancelar" : "confirmar"}?*\n${lista(citas.map(texto))}\n\n👉 Responde con el número de la cita.` }];
 }
 
 /** El paciente avisa que llegó: su cita de hoy pasa a «En sala» y el equipo lo ve en la agenda. */
@@ -476,25 +476,25 @@ async function registrarLlegada(conv: Conversacion): Promise<Respuesta[]> {
   const c = cerca.sort((x, y) => Number(x.estado === "en_sala") - Number(y.estado === "en_sala") || lejos(x) - lejos(y))[0];
   if (!c) {
     await escalar(conv, "Dice que ya llegó, pero no tiene cita hoy con este número", "alta");
-    return [{ intencion: "llegada", texto: "No encuentro una cita para hoy con este número. Ya le avisé a recepción para que te ayude." }];
+    return [{ intencion: "llegada", texto: "🔎 No encuentro una cita para hoy asociada a este número. Ya avisé a recepción para que te ayude." }];
   }
   if (c.estado !== "en_sala") {
     await db.update(turnos).set({ estado: "en_sala" }).where(and(eq(turnos.id, c.id), inArray(turnos.estado, ["pendiente", "confirmado"])));
     await registrarEvento(conv.id, "paciente_llego", { turnoId: c.id });
   }
-  return [{ intencion: "llegada", texto: `Listo, ${c.nombre.split(" ")[0]}. Ya saben que llegaste a tu cita de las ${fmtHora(c.inicio)}. Toma asiento, te llaman en un momento.` }];
+  return [{ intencion: "llegada", texto: `✅ ${c.nombre.split(" ")[0]}, ya avisamos en recepción que llegaste a tu cita de las *${fmtHora(c.inicio)}*.\n\nPor favor, toma asiento; te llamarán en un momento.` }];
 }
 
 async function accionCita(conv: Conversacion, accion: "reprogramar" | "cancelar" | "confirmar", turnoId: number, texto: string): Promise<Respuesta[]> {
   if (accion === "cancelar") {
     await guardar(conv.id, { flujo: "cancelar", turnoId, texto });
-    return [{ intencion: accion, texto: `Vas a cancelar: ${texto}.\n\n¿Seguro? Responde sí o no. Si prefieres otra hora, escribe «menú» y luego «reprogramar».` }];
+    return [{ intencion: accion, texto: `⚠️ *Vas a cancelar esta cita:*\n${texto}\n\n¿Confirmas la cancelación? Responde *sí* o *no*. Si prefieres cambiar la hora, escribe *menú* y luego *reprogramar*.` }];
   }
   if (accion === "confirmar") {
     await db.update(turnos).set({ estado: "confirmado" }).where(and(eq(turnos.id, turnoId), eq(turnos.estado, "pendiente")));
     await guardar(conv.id, null);
     await registrarEvento(conv.id, "cita_confirmada", { turnoId });
-    return [{ intencion: accion, texto: `Confirmada: ${texto.replace(/ \(\w+\)$/, "")}. Te esperamos; llega 15 minutos antes con tu documento.` }];
+    return [{ intencion: accion, texto: `✅ *¡Tu asistencia quedó confirmada!*\n${texto.replace(/ \(\w+\)$/, "")}\n\nTe esperamos. Por favor, llega 15 minutos antes con tu documento.` }];
   }
   const [t] = await db.select({ servicioId: turnos.servicioId, servicio: servicios.nombre, profesionalId: turnos.profesionalId }).from(turnos).leftJoin(servicios, eq(turnos.servicioId, servicios.id)).where(eq(turnos.id, turnoId));
   return ofrecerHuecos(conv, t.servicioId, t.servicio ?? "Consulta", [], turnoId, t.profesionalId);
@@ -506,7 +506,7 @@ async function entregarDocumento(conv: Conversacion, texto: string): Promise<Res
   if (conv.pacienteId) {
     if (t.includes("factura") || t.includes("recibo")) {
       const [f] = await db.select().from(facturasElectronicas).where(and(eq(facturasElectronicas.pacienteId, conv.pacienteId), eq(facturasElectronicas.estado, "aceptada"))).orderBy(desc(facturasElectronicas.id)).limit(1);
-      if (f?.pdfId) return [{ intencion: "documentos", texto: `Aquí está tu factura ${f.numero} por ${fmtMoneda(f.total)}.`, documentoId: f.pdfId }];
+      if (f?.pdfId) return [{ intencion: "documentos", texto: `🧾 *Aquí está tu factura ${f.numero}* por ${fmtMoneda(f.total)}.`, documentoId: f.pdfId }];
     }
     if (t.includes("consentimiento")) {
       const [d] = await db
@@ -516,7 +516,7 @@ async function entregarDocumento(conv: Conversacion, texto: string): Promise<Res
         .where(eq(consentimientosFirmados.pacienteId, conv.pacienteId))
         .orderBy(desc(documentos.id))
         .limit(1);
-      if (d) return [{ intencion: "documentos", texto: `Aquí está tu documento «${d.titulo}».`, documentoId: d.id }];
+      if (d) return [{ intencion: "documentos", texto: `📄 *Aquí está tu documento «${d.titulo}».*`, documentoId: d.id }];
     }
     if (t.includes("indicaciones")) {
       const [s] = await db
@@ -526,11 +526,11 @@ async function entregarDocumento(conv: Conversacion, texto: string): Promise<Res
         .where(and(eq(turnos.pacienteId, conv.pacienteId), eq(turnos.estado, "atendido"), isNotNull(servicios.indicaciones)))
         .orderBy(desc(turnos.inicio))
         .limit(1);
-      if (s?.indicaciones) return [{ intencion: "documentos", texto: `Cuidados después de ${s.nombre}:\n${s.indicaciones}` }];
+      if (s?.indicaciones) return [{ intencion: "documentos", texto: `📌 *Indicaciones después de ${s.nombre}:*\n${s.indicaciones}` }];
     }
   }
   await escalar(conv, "Pidió un documento que el asistente no pudo ubicar", "normal");
-  return [{ intencion: "documentos", texto: "No encontré ese documento con este número. Una asesora lo busca y te lo envía por aquí." }];
+  return [{ intencion: "documentos", texto: "🔎 No encontré ese documento asociado a este número. Ya pasé la solicitud a una asesora para que lo revise y te responda por aquí." }];
 }
 
 /* ───────────── Cuestionario previo a la consulta ───────────── */
@@ -546,8 +546,8 @@ async function seguirAnamnesis(conv: Conversacion, ctx: Extract<Contexto, { fluj
   const termino = siguiente >= PREGUNTAS_ANAMNESIS.length;
   await db.update(anamnesisPrevias).set({ respuestas: JSON.stringify(respuestas), ...(termino && { estado: "completa", completadaEn: new Date() }) }).where(eq(anamnesisPrevias.id, a.id));
   await guardar(conv.id, termino ? null : { ...ctx, paso: siguiente });
-  if (termino) return [{ intencion: "anamnesis", texto: "Gracias. La doctora leerá tus respuestas antes de verte. Nos vemos en tu cita." }];
-  return [{ intencion: "anamnesis", texto: `(${siguiente + 1} de ${PREGUNTAS_ANAMNESIS.length}) ${PREGUNTAS_ANAMNESIS[siguiente].p}` }];
+  if (termino) return [{ intencion: "anamnesis", texto: "✅ *Gracias por responder.* La doctora revisará tus respuestas antes de la consulta. ¡Nos vemos pronto!" }];
+  return [{ intencion: "anamnesis", texto: `📝 *Pregunta ${siguiente + 1} de ${PREGUNTAS_ANAMNESIS.length}:* ${PREGUNTAS_ANAMNESIS[siguiente].p}` }];
 }
 
 /** Envía el cuestionario a quienes tienen cita dentro de la ventana configurada y aceptaron mensajes por WhatsApp. */
@@ -576,7 +576,7 @@ export async function enviarAnamnesisPendientes(turnoId?: number) {
     const telefono = normalizarCelular(t.p.telefonoWhatsapp ?? t.p.telefono);
     if (!telefono) continue;
     try {
-      const conv = await enviarAPaciente({ telefono, pacienteId: t.p.id, modulo: "recordatorios", texto: `Hola ${t.p.nombres.split(" ")[0]}. Para aprovechar mejor tu cita del ${fmtFechaHora(t.inicio)} con ${t.profesional}, ¿me respondes unas preguntas cortas sobre tu salud? Sólo las lee tu profesional. Responde sí o no.` });
+      const conv = await enviarAPaciente({ telefono, pacienteId: t.p.id, modulo: "recordatorios", texto: `Hola ${t.p.nombres.split(" ")[0]} 👋\n\n📝 Para que ${t.profesional} pueda prepararse para tu cita del *${fmtFechaHora(t.inicio)}*, te invitamos a responder unas preguntas breves sobre tu salud. Tus respuestas sólo las verá tu profesional.\n\n¿Te gustaría comenzar? Responde *sí* o *no*.` });
       await db.insert(anamnesisPrevias).values({ turnoId: t.id, pacienteId: t.p.id, conversacionId: conv.id }).onConflictDoNothing();
       n++;
     } catch (e) {

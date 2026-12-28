@@ -3,9 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { AplicacionVista } from "@/components/aplicacion-vista";
-import { CabeceraPaciente, PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente } from "@/components/ficha-paciente";
 import { HistoriaReservada } from "@/components/historia-reservada";
-import { AlertTriangle } from "@/components/iconos";
 import { MapaFacial } from "@/components/mapa-facial";
 import { Field, PageHeader } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -15,7 +14,6 @@ import { getAplicaciones, insumosConLotes, recibeWhatsapp } from "@/lib/aplicaci
 import { requerir } from "@/lib/auth";
 import { fmtDiaISO, hoyISO, rangoDia } from "@/lib/fechas";
 import { accesoHC, auditar, auditarLecturaDiferida } from "@/lib/hc";
-import { sinAlergias } from "@/lib/hc-legal";
 import { atiende } from "@/lib/permisos";
 import { getPaciente } from "@/lib/queries";
 import { requerirSede } from "@/lib/sede";
@@ -32,7 +30,7 @@ export default async function MapaPacientePage({ params, searchParams }: PagePro
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó abrir el mapa facial sin ser tratante" });
     return (
       <div className="space-y-6">
-        <CabeceraPaciente id={pacienteId} u={u} activa="mapa-facial" />
+        <CabeceraPaciente id={pacienteId} u={u} activa="mapa-facial" datos={data} acceso={acceso} />
         {acceso.puedeSolicitar && <HistoriaReservada pacienteId={pacienteId} rol={u.rol} seccion="mapa-facial" />}
       </div>
     );
@@ -58,14 +56,9 @@ export default async function MapaPacientePage({ params, searchParams }: PagePro
   return (
     <div className="space-y-8">
       <div className="space-y-4">
-        <PestanasPaciente id={p.id} rol={u.rol} activa="mapa-facial" />
-        <PageHeader title={`Mapa facial de ${p.nombres} ${p.apellidos}`} subtitle="Marca dónde, cuánto y de qué lote. El sistema suma; la dosis la decides tú." />
+        <CabeceraPaciente id={p.id} u={u} activa="mapa-facial" datos={data} acceso={acceso} />
+        <PageHeader title="Mapa facial" subtitle="Marca dónde, cuánto y de qué lote. El sistema suma; la dosis la decides tú." />
         {firmada && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">Aplicación firmada y guardada en la historia clínica.</p>}
-        {p.alergias && !sinAlergias(p.alergias) && (
-          <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">
-            <AlertTriangle size={16} className="shrink-0" /> Alergias: {p.alergias}
-          </p>
-        )}
         {edita && !permiso && (
           <p className="rounded-xl bg-oro-50 px-4 py-3 text-sm">
             Hoy no ha firmado un consentimiento de procedimiento.{" "}

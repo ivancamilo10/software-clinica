@@ -43,6 +43,7 @@ export type UsuarioSesion = {
   nombre: string;
   usuario: string;
   email: string | null;
+  tieneFoto: boolean;
   rol: Rol;
   profesionalId: number | null;
 };
@@ -58,6 +59,7 @@ export const getSesion = cache(async (): Promise<UsuarioSesion | null> => {
       nombre: usuarios.nombre,
       usuario: usuarios.usuario,
       email: usuarios.email,
+      tieneFoto: sql<boolean>`${usuarios.fotoPerfil} is not null`,
       rol: usuarios.rol,
       profesionalId: usuarios.profesionalId,
     })

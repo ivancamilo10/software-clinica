@@ -1,5 +1,5 @@
 import { HistoriaReservada } from "@/components/historia-reservada";
-import { CabeceraPaciente, PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente } from "@/components/ficha-paciente";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { requerir } from "@/lib/auth";
@@ -26,7 +26,7 @@ export default async function DermatologiaPage({ params }: PageProps<"/pacientes
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó abrir la ficha dermatológica sin ser tratante" });
     return (
       <div className="space-y-6">
-        <CabeceraPaciente id={pacienteId} u={u} activa="dermatologia" />
+        <CabeceraPaciente id={pacienteId} u={u} activa="dermatologia" datos={data} acceso={acceso} />
         {acceso.puedeSolicitar && <HistoriaReservada pacienteId={pacienteId} rol={u.rol} seccion="dermatologia" />}
       </div>
     );
@@ -37,8 +37,8 @@ export default async function DermatologiaPage({ params }: PageProps<"/pacientes
 
   return (
     <div className="space-y-8">
-      <PestanasPaciente id={p.id} rol={u.rol} activa="dermatologia" />
-      <PageHeader title="Ficha dermatológica" subtitle={`${p.nombres} ${p.apellidos} · mapa corporal, seguimiento de lesiones y biopsias.`} />
+      <CabeceraPaciente id={p.id} u={u} activa="dermatologia" datos={data} acceso={acceso} />
+      <PageHeader title="Ficha dermatológica" subtitle="Mapa corporal, seguimiento de lesiones y biopsias." />
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="min-w-0 space-y-8">

@@ -43,13 +43,19 @@ export { normalizarCelular } from "./telefono";
 
 type Datos = { nombre: string; inicio: Date; profesional: string; especialidad: string; sede: string; direccion: string | null; org: string };
 
-export const PIDE_CONFIRMAR = "Responde *confirmo* si asistes, o *cancelar* si no puedes.";
+export const PIDE_CONFIRMAR = "📲 Para confirmar tu asistencia, responde *confirmo*. Si no puedes asistir, responde *cancelar*.";
 
 /** Se confirma o cancela respondiendo el chat: el asistente entiende «confirmo» y «cancelar». */
 export function textoMensaje(tipo: string, d: Datos, canal: "email" | "whatsapp") {
   const cuando = `${fmtDiaISO(hoyISO(d.inicio))} a las ${fmtHora(d.inicio)}`;
   const donde = `${d.sede}${d.direccion ? ` (${d.direccion})` : ""}`;
   const link = canal === "whatsapp" ? `\n${PIDE_CONFIRMAR}` : "\nPara confirmar o cancelar, escríbenos por WhatsApp.";
+  if (canal === "whatsapp") {
+    if (tipo === "confirmacion") {
+      return `Hola ${d.nombre} 👋\n\n✅ *Tu cita quedó agendada*\n📅 *Fecha y hora:* ${cuando}\n👩‍⚕️ *Profesional:* ${d.profesional} (${d.especialidad})\n📍 *Lugar:* ${donde}${link}`;
+    }
+    return `Hola ${d.nombre} 👋\n\n⏰ *Te recordamos tu próxima cita*\n📅 *Fecha y hora:* ${cuando}\n👩‍⚕️ *Profesional:* ${d.profesional}\n📍 *Lugar:* ${donde}\n\nPor favor, llega 15 minutos antes con tu documento. Si no puedes asistir, cancélala para que otra persona pueda aprovechar el espacio.${link}`;
+  }
   if (tipo === "confirmacion") {
     return `Hola ${d.nombre}, tu cita en ${d.org} quedó agendada para el ${cuando} con ${d.profesional} (${d.especialidad}), en ${donde}.${link}`;
   }

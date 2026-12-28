@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente } from "@/components/ficha-paciente";
 import { Camera } from "@/components/iconos";
 import { requerir } from "@/lib/auth";
 import { fmtFecha } from "@/lib/fechas";
@@ -34,10 +34,10 @@ export default async function FotosPacientePage({ params }: PageProps<"/paciente
   if (acceso?.ok && mediciones.length) await auditarLecturaDiferida(u, id, acceso.via, "Comparaciones de fotos");
   return (
     <div className="max-w-5xl space-y-6">
-      <PestanasPaciente id={id} rol={u.rol} activa="fotos" />
+      <CabeceraPaciente id={id} u={u} activa="fotos" datos={data} acceso={acceso ?? undefined} />
       <PageHeader
         title="Antes y después"
-        subtitle={`${p.nombres} ${p.apellidos}`}
+        subtitle="Fotos clínicas antes y después."
         action={
           <Link href={`/fotos?paciente=${id}`} className="btn-primary">
             <Camera size={18} /> Tomar foto

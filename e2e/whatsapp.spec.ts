@@ -73,7 +73,7 @@ test.describe("chat de WhatsApp", () => {
     await enviar({ type: "reaction", reaction: { emoji: "👍" } }, "reaccion");
     await enviar({ type: "image", image: { id: "foto-1", caption: "mira esta mancha" } }, "foto");
     await expect(chat.getByText("Foto: mira esta mancha")).toBeVisible({ timeout: 20_000 });
-    await expect(chat.getByText(/se lo paso a una asesora/)).toBeVisible({ timeout: 20_000 });
+    await expect(chat.getByText(/ya lo compartí con una asesora/)).toBeVisible({ timeout: 20_000 });
     await expect(chat.getByText(/reaction/)).toHaveCount(0);
     await expect(page.getByLabel("Resumen del caso")).toBeVisible();
 

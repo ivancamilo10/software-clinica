@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { getUsuarioActual } from "@/lib/auth";
-import { actualizarPerfil, cambiarMiPassword } from "@/lib/usuarios-actions";
+import { actualizarFotoPerfil, actualizarPerfil, cambiarMiPassword } from "@/lib/usuarios-actions";
 import { Aviso, Field, PageHeader } from "@/components/ui";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -11,7 +12,7 @@ import { PASSWORD_MIN } from "@/lib/password";
 
 export const metadata: Metadata = { title: "Editar perfil" };
 
-const MENSAJES: Record<string, string> = { perfil: "Perfil actualizado.", password: "Contraseña actualizada." };
+const MENSAJES: Record<string, string> = { perfil: "Perfil actualizado.", password: "Contraseña actualizada.", foto: "Foto de perfil actualizada." };
 
 export default async function CuentaPage({ searchParams }: PageProps<"/cuenta">) {
   const u = await getUsuarioActual();
@@ -23,6 +24,28 @@ export default async function CuentaPage({ searchParams }: PageProps<"/cuenta">)
     <div className="max-w-xl space-y-6">
       <PageHeader title="Editar perfil" subtitle={`${u.nombre} · ${nombreRol(u)}`} />
       {mensaje && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{mensaje}</p>}
+
+      <section className="card space-y-4 p-6">
+        <div>
+          <h2 className="section-title">Foto de perfil</h2>
+          <p className="mt-1 text-sm text-muted">Elige una imagen JPG, PNG o WebP de máximo 700 KB.</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-brand text-xl font-bold text-white">
+            {u.tieneFoto ? (
+              <Image src="/api/cuenta/foto" alt="Foto de perfil actual" width={64} height={64} unoptimized className="size-full object-cover" />
+            ) : (
+              u.nombre.trim().slice(0, 1).toUpperCase()
+            )}
+          </span>
+          <ActionForm action={actualizarFotoPerfil} className="flex flex-1 flex-col items-start gap-3">
+            <Field label="Cambiar foto">
+              <input name="fotoPerfil" type="file" accept="image/jpeg,image/png,image/webp" className="input" required />
+            </Field>
+            <SubmitButton>Guardar foto de perfil</SubmitButton>
+          </ActionForm>
+        </div>
+      </section>
 
       <ActionForm action={actualizarPerfil} className="card space-y-4 p-6">
         <h2 className="section-title">Datos de la cuenta</h2>

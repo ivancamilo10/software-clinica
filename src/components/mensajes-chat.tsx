@@ -5,6 +5,16 @@ import { fmtFechaHora } from "@/lib/fechas";
 type Mensajes = NonNullable<Awaited<ReturnType<typeof getConversacion>>>["mensajes"];
 const ENTREGA: Record<string, string> = { simulado: "simulado: no enviado (WhatsApp sin conectar)", enviado: "enviado", entregado: "entregado", leido: "leído" };
 
+function FormatoWhatsApp({ texto }: { texto: string }) {
+  return (
+    <>
+      {texto.split(/(\*[^*\n]+\*)/g).map((parte, i) =>
+        parte.startsWith("*") && parte.endsWith("*") ? <strong key={i}>{parte.slice(1, -1)}</strong> : parte,
+      )}
+    </>
+  );
+}
+
 /** Burbujas de la conversación. `comoPaciente`: vista del simulador, donde lo propio es lo del paciente. */
 export function MensajesChat({ mensajes, nombre, comoPaciente = false }: { mensajes: Mensajes; nombre: string; comoPaciente?: boolean }) {
   return (
@@ -21,7 +31,7 @@ export function MensajesChat({ mensajes, nombre, comoPaciente = false }: { mensa
                   {m.origen === "paciente" ? nombre : m.origen === "bot" ? "Respuesta automática" : m.origen === "sistema" ? "Aviso del sistema" : (autor ?? "Desde el celular")}
                 </p>
               )}
-              <p className="whitespace-pre-line break-words">{m.texto}{m.transcripcion && `: «${m.transcripcion}»`}</p>
+              <p className="whitespace-pre-line break-words">{m.direccion === "saliente" ? <FormatoWhatsApp texto={m.texto} /> : m.texto}{m.transcripcion && `: «${m.transcripcion}»`}</p>
               {m.documentoId && (
                 <a href={`/documentos/${m.documentoId}`} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-lg bg-card px-3 py-2 text-sm font-medium text-ink">
                   <FileText size={16} className="text-brand" /> {documento}

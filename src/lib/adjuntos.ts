@@ -87,7 +87,7 @@ export async function procesarAdjunto(conversacionId: number, waId: string, a: A
       await db.update(waConversaciones).set({ ultimoTexto: `Nota de voz: ${dicho}`.slice(0, 160) }).where(eq(waConversaciones.id, conv.id));
       return atender(conv.id, dicho);
     }
-    if (conv.modo === "bot") await enviarEnConversacion(conv, { origen: "bot", intencion: "otra", texto: "No pude escuchar tu nota de voz. ¿Me lo escribes, por favor? Si prefieres que te atienda una persona, escribe «asesora»." });
+    if (conv.modo === "bot") await enviarEnConversacion(conv, { origen: "bot", intencion: "otra", texto: "🎙️ No logré transcribir tu nota de voz. ¿Podrías escribirme tu consulta? Si prefieres hablar con una persona, escribe *asesora*." });
     return;
   }
 
@@ -95,5 +95,5 @@ export async function procesarAdjunto(conversacionId: number, waId: string, a: A
   if (conv.modo !== "bot") return;
   if (a.leyenda && entenderPaciente(a.leyenda).intencion === "urgencia") return atender(conv.id, a.leyenda);
   await escalar(conv, `Envió: ${(NOMBRE[a.tipo] ?? "archivo").toLowerCase()}`, "normal");
-  await enviarEnConversacion(conv, { origen: "bot", intencion: "humano", texto: "Recibí tu archivo y se lo paso a una asesora para que lo revise. Por aquí no podemos dar un diagnóstico: eso lo valora la doctora en la consulta.\n\nSi tienes dificultad para respirar, hinchazón en la cara o sangrado que no para, ve a urgencias o llama al 123." });
+  await enviarEnConversacion(conv, { origen: "bot", intencion: "humano", texto: "📎 Recibí tu archivo y ya lo compartí con una asesora para que lo revise.\n\n🩺 Por este medio no podemos dar diagnósticos; eso debe valorarlo la doctora en consulta.\n\n🆘 Si tienes dificultad para respirar, hinchazón en la cara o un sangrado que no para, ve a urgencias o llama al *123*." });
 }

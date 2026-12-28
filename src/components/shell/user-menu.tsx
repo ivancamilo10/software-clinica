@@ -1,8 +1,9 @@
 import Link from "next/link";
+import Image from "next/image";
 import { LifeBuoy, LogOut, UserRound } from "@/components/iconos";
 import { cerrarSesion } from "@/lib/auth-actions";
 
-export function UserMenu({ nombre, perfil }: { nombre: string; perfil: string }) {
+export function UserMenu({ nombre, perfil, tieneFoto }: { nombre: string; perfil: string; tieneFoto: boolean }) {
   const iniciales = nombre
     .replace(/^(Dra?\.)\s*/, "")
     .split(/\s+/)
@@ -13,8 +14,12 @@ export function UserMenu({ nombre, perfil }: { nombre: string; perfil: string })
   return (
     <details className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl py-1 pl-1 pr-1 transition hover:bg-white hover:shadow-[var(--shadow-soft)] sm:pr-3 [&::-webkit-details-marker]:hidden">
-        <span className="shrink-0 grid size-9 place-items-center rounded-[10px] bg-brand text-sm font-bold text-white ">
-          {iniciales}
+        <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-brand text-sm font-bold text-white">
+          {tieneFoto ? (
+            <Image src="/api/cuenta/foto" alt="" width={36} height={36} unoptimized className="size-full object-cover" />
+          ) : (
+            iniciales
+          )}
         </span>
         <span className="hidden text-left lg:block">
           <span className="block text-sm font-bold leading-tight ">{nombre}</span>

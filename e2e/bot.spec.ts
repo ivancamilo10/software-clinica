@@ -15,25 +15,27 @@ test("de la pregunta a la cita, el recordatorio y la asesora con todo el context
   const cel = nuevoCelular();
   await ingresar(page, "admin", `/chat/simulador?telefono=${cel}`);
   await decir(page, "Hola", /asistente virtual[\s\S]*1\. Agendar una cita/);
+  const saludo = page.getByLabel("Mensajes").locator("p.whitespace-pre-line").last();
+  await expect(saludo.locator("strong").first()).toHaveText("¿Cómo puedo ayudarte hoy?");
   await decir(page, "¿Dónde están ubicados?", /Cra\. 53 # 91-150/);
   // Nada de medicina por chat
-  await decir(page, "¿Qué crema me aplico para esta mancha?", /No puedo darte diagnósticos/);
+  await decir(page, "¿Qué crema me aplico para esta mancha?", /no puedo dar diagnósticos/i);
   // Paciente nuevo: autorización y datos
   await decir(page, "Quiero agendar una cita", /Ley 1581/);
-  await decir(page, "sí", /nombre completo/);
+  await decir(page, "sí", /nombre y apellido/);
   await decir(page, "Berta Conversa Robles", /número de documento/);
   await decir(page, `CC ${documentoUnico()}`, /fecha de nacimiento/);
-  await decir(page, "12/05/1988", /Quedaste registrado[\s\S]*¿Qué servicio/);
+  await decir(page, "12/05/1988", /tus datos quedaron registrados[\s\S]*¿Qué servicio/i);
   await decir(page, "1", /Horarios disponibles/);
   await decir(page, "más", /Horarios disponibles/);
-  await decir(page, "1", /¿Confirmas\?/);
-  await decir(page, "sí", /tu cita quedó agendada/);
-  await decir(page, "¿Cuándo es mi cita?", /Tus próximas citas:\s*1\./);
+  await decir(page, "1", /¿Confirmas esta reserva\?/);
+  await decir(page, "sí", /¡Tu cita quedó agendada!/i);
+  await decir(page, "¿Cuándo es mi cita?", /Tus próximas citas\s*1\./);
   await decir(page, "quiero cambiar mi cita", /Horarios disponibles/);
-  await decir(page, "2", /Movería tu cita/);
+  await decir(page, "2", /Resumen de tu cita/);
   await decir(page, "sí", /quedó reprogramada/);
-  await decir(page, "confirmo", /Confirmada:/);
-  await decir(page, "Quiero hablar con una asesora", /Le paso la conversación completa a una asesora/);
+  await decir(page, "confirmo", /asistencia quedó confirmada/i);
+  await decir(page, "Quiero hablar con una asesora", /pasé la conversación completa a una asesora/);
   // El bot calla mientras espera a una persona
   const n = await page.getByLabel("Mensajes").locator("p.whitespace-pre-line").count();
   await decir(page, "¿Siguen ahí?", /¿Siguen ahí\?/);
@@ -118,19 +120,19 @@ test("un celular para dos pacientes: el aviso se responde en el chat y se elige 
   await expect(page.getByText("Guardado", { exact: false }).first()).toBeVisible();
   await request.get("/api/recordatorios", { headers: { authorization: "Bearer cron-e2e" } });
   await page.goto(`/chat/simulador?telefono=${cel}`);
-  await expect(page.getByLabel("Mensajes")).toContainText("Responde *confirmo* si asistes");
+  await expect(page.getByLabel("Mensajes")).toContainText("Para confirmar tu asistencia, responde confirmo");
   await expect(page.getByLabel("Mensajes")).not.toContainText("/reservar/");
   await decir(page, "reprogramar", /¿Cuál cita quieres reprogramar/);
   await decir(page, "2", /Horarios disponibles/);
-  await decir(page, "1", /Movería tu cita/);
+  await decir(page, "1", /Resumen de tu cita/);
   await decir(page, "sí", /quedó reprogramada/);
   await decir(page, "confirmo", /¿Cuál cita quieres confirmar\?[\s\S]*para (Marta|Tomas)/);
-  await decir(page, "2", /Confirmada:/);
+  await decir(page, "2", /asistencia quedó confirmada/i);
   // Cancelar también gana sobre el cuestionario previo pendiente, y pide confirmación
   await decir(page, "no puedo asistir", /¿Cuál cita quieres cancelar\?/);
   await decir(page, "1", /Vas a cancelar/);
   await decir(page, "sí", /cancelad/i);
   // Y en medio del cuestionario, «confirmo» sigue siendo de la cita
-  await decir(page, "sí", /Son 8 preguntas/);
-  await decir(page, "confirmo", /Confirmada:/);
+  await decir(page, "sí", /Te haré 8 preguntas/);
+  await decir(page, "confirmo", /asistencia quedó confirmada/i);
 });

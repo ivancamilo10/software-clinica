@@ -14,11 +14,38 @@ type TurnoCuadricula = {
   pacienteId: number;
   paciente: string;
   columnaId: number;
+  sinPago: boolean;
   sala?: string | null;
   servicio?: string | null;
 };
 
 const PX_POR_15 = 30;
+
+export function MarcaSinPago() {
+  return (
+    <span role="img" aria-label="Sin pago registrado" title="Sin pago registrado" className="inline-grid size-4 shrink-0 place-items-center rounded-full bg-danger text-[11px] font-bold leading-none text-white">
+      !
+    </span>
+  );
+}
+
+export function LeyendaAgenda() {
+  return (
+    <p aria-label="Leyenda de la agenda" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+      {(["pendiente", "confirmado", "en_sala", "en_atencion", "atendido", "ausente"] as const).map((estado) => (
+        <span key={estado} className="inline-flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full" style={{ background: ESTADOS[estado].color }} />
+          {ESTADOS[estado].label}
+        </span>
+      ))}
+      <span className="inline-flex items-center gap-1.5">
+        <MarcaSinPago />
+        Sin pago
+      </span>
+    </p>
+  );
+}
+
 /** Agenda del día en columnas (por profesional o por sala), con eje de horas cada 15 minutos. `ahora`: minuto actual, si es hoy. */
 export function AgendaCuadricula({ turnos, columnas, ahora }: { ahora?: number; turnos: TurnoCuadricula[]; columnas: { id: number; nombre: string; especialidad?: string }[] }) {
   const mins = turnos.map((t) => ({ t, ini: aMinutos(fmtHora(t.inicio)) }));
@@ -69,10 +96,10 @@ export function AgendaCuadricula({ turnos, columnas, ahora }: { ahora?: number; 
                       href={`/pacientes/${t.pacienteId}`}
                       title={`${fmtHora(t.inicio)} · ${t.paciente} · ${ESTADOS[t.estado].label}${t.motivo ? ` · ${t.motivo}` : ""}`}
                       className={`absolute inset-x-1.5 overflow-hidden rounded-md border-l-4 px-2 py-0.5 text-[13px] leading-snug text-ink transition-colors hover:z-10 hover:outline-2 hover:outline-brand ${t.estado === "cancelado" || t.estado === "reprogramado" ? "line-through opacity-60" : ""}`}
-                      style={{ top: top + 1, height: h, borderColor: ESTADOS[t.estado].color, background: `color-mix(in srgb, ${ESTADOS[t.estado].color} 22%, white)` }}
+                      style={{ top: top + 1, height: h, borderColor: ESTADOS[t.estado].color, background: `color-mix(in srgb, ${ESTADOS[t.estado].color} 36%, white)` }}
                     >
                       <span className="block truncate font-semibold">
-                        {fmtHora(t.inicio)} · {t.paciente}
+                        {fmtHora(t.inicio)} · {t.paciente} {t.sinPago && <MarcaSinPago />}
                       </span>
                       <span className="block truncate text-xs text-muted">
                         {ESTADOS[t.estado].label}

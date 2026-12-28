@@ -40,7 +40,7 @@ export async function registrarPaciente(page: Page, datos: { nombres: string; ap
     await page.locator('input[name="autoriza"]').check();
   }
   await page.locator('input[name="nombres"]').fill(datos.nombres);
-  await page.locator('input[name="apellidos"]').fill(datos.apellidos);
+  await page.locator('input[name="primerApellido"]').fill(datos.apellidos);
   await page.locator('input[name="documento"]').fill(datos.documento);
   await page.getByRole("button", { name: "Registrar paciente" }).click();
   await expect(page).toHaveURL(/\/pacientes\/\d+$/);

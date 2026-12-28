@@ -222,6 +222,7 @@ export async function getAgenda(fecha: string, sedeId: number, { profesionalId, 
       consentimientoFirmado: sql<boolean>`exists(select 1 from consentimientos_firmados cf where cf.turno_id = ${turnos.id} and cf.decision = 'acepta')`,
       cuestionario: sql<string | null>`(select a.estado from anamnesis_previas a where a.turno_id = ${turnos.id})`,
       tieneConsulta: sql<boolean>`exists(select 1 from ${consultas} where ${consultas.turnoId} = ${turnos.id})`,
+      sinPago: sql<boolean>`${turnos.estado} not in ('cancelado', 'reprogramado') and ${turnos.packVendidoId} is null and not exists(select 1 from ${pagos} where ${pagos.turnoId} = ${turnos.id} and ${pagos.estado} <> 'anulado')`,
     })
     .from(turnos)
     .innerJoin(pacientes, eq(turnos.pacienteId, pacientes.id))

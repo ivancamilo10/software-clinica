@@ -11,7 +11,7 @@ import { listProfesionales } from "@/lib/queries";
 import { serviciosConSalas } from "@/lib/salas";
 import { fmtDiaISO, fmtMoneda } from "@/lib/fechas";
 import { Cifra, Empty, PageHeader } from "@/components/ui";
-import { Barras, Columnas } from "@/components/ui/charts";
+import { Barras, Columnas, Dona } from "@/components/ui/charts";
 import { HistorialAnterior } from "@/components/historial-anterior";
 import { FiltroRango } from "@/components/filtro-rango";
 import { SERIES_CITAS } from "@/lib/series";
@@ -41,6 +41,13 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
   const [d, pros, servicios, antes] = await Promise.all([getIndicadores({ desde, hasta, sedeId: sede?.id, profesionalId, servicioId }), listProfesionales({ soloActivos: true }), serviciosConSalas(), propio ? [] : getMesesAnteriores(sede?.id)]);
   const { actual: a, previo: b } = d;
   const pct = (n: number) => `${n.toFixed(1).replace(".", ",")} %`;
+  const porAtender = Math.max(0, a.agendadas - a.atendidas - a.ausentes - a.canceladas);
+  const estadosCitas = [
+    { nombre: "Atendidas", v: a.atendidas, serie: 0, color: "#3f8f70" },
+    { nombre: "Por atender", v: porAtender, serie: 1, color: "#0f62fe" },
+    { nombre: "No asistieron", v: a.ausentes, serie: 2, color: "#d0605a" },
+    { nombre: "Canceladas", v: a.canceladas, serie: 3, color: "#a3afbf" },
+  ].filter((x) => x.v > 0);
   const extra: Record<string, string> = { ...(profesionalId && !propio && { profesional: String(profesionalId) }), ...(servicioId && { servicio: String(servicioId) }) };
   const verIngresos = puede(u.rol, "verIngresos");
   const qs = new URLSearchParams({ ...extra, desde, hasta });
@@ -103,10 +110,16 @@ export default async function IndicadoresPage({ searchParams }: PageProps<"/indi
         {a.portal > 0 && <Cifra k="Agendadas por la web" v={a.portal} />}
       </div>
 
-      <section className="card mt-6 p-5">
-        <h2 className="section-title mb-3">Citas por día</h2>
-        <Columnas etiqueta="Citas por día según su resultado" series={SERIES_CITAS} datos={d.serie.map((x) => ({ x: x.dia.slice(8), titulo: fmtDiaISO(x.dia), v: { atendidas: x.atendidas, otras: x.otras, ausentes: x.ausentes } }))} />
-      </section>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <section className="card p-5">
+          <h2 className="section-title mb-3">Citas por resultado</h2>
+          {estadosCitas.length ? <Dona etiqueta="Distribución de citas por resultado" datos={estadosCitas} centro="citas" formato="numero" /> : <Empty>No hay citas en este período.</Empty>}
+        </section>
+        <section className="card p-5">
+          <h2 className="section-title mb-3">Citas por día</h2>
+          <Columnas etiqueta="Citas por día según su resultado" series={SERIES_CITAS} datos={d.serie.map((x) => ({ x: x.dia.slice(8), titulo: fmtDiaISO(x.dia), v: { atendidas: x.atendidas, otras: x.otras, ausentes: x.ausentes } }))} />
+        </section>
+      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <section className="card p-5">

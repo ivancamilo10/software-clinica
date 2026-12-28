@@ -14,7 +14,9 @@ import { db, schema } from "@/db";
 import { requerir } from "@/lib/auth";
 import { getPaciente, getTurno } from "@/lib/queries";
 import { ConsultaForm } from "@/components/consulta-form";
-import { edad } from "@/lib/fechas";
+import { edad, fmtFecha } from "@/lib/fechas";
+import { ESTADOS_CIVILES, sexoLegible, TIPOS_DOCUMENTO } from "@/lib/hc-legal";
+import { separarApellidos } from "@/lib/hc-plantilla";
 
 /** Lo que no está en el formulario. */
 const FIJOS = ["id", "pacienteId", "profesionalId", "turnoId", "fecha", "iaAsistida", "autorNombre", "autorRegistro", "autorFirma", "autorUsuarioId", "firmadaEn", "huella"];
@@ -49,6 +51,26 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
   const resumen = await resumenHistorial(p);
   const t = turno && turno.pacienteId === p.id ? turno : null;
   const años = edad(p.fechaNacimiento);
+  const [primerApellido, segundoApellido] = separarApellidos(p.apellidos);
+  const documento = TIPOS_DOCUMENTO.find((x) => x.v === p.tipoDocumento)?.l ?? p.tipoDocumento;
+  const estadoCivil = ESTADOS_CIVILES.find((x) => x.v === p.estadoCivil)?.l ?? p.estadoCivil;
+  const fechaNacimiento = p.fechaNacimiento ? fmtFecha(new Date(`${p.fechaNacimiento}T12:00:00-05:00`)) : null;
+  const ficha = [
+    ["Nombres", p.nombres],
+    ["Primer apellido", primerApellido],
+    ["Segundo apellido", segundoApellido],
+    ["Tipo de documento", documento],
+    ["Número de documento", p.documento],
+    ["Residen en Colombia", p.resideColombia == null ? null : p.resideColombia ? "Sí reside" : "No reside"],
+    ["Ciudad de residencia", p.municipio],
+    ["Dirección completa", p.direccion],
+    ["Fecha nacimiento", fechaNacimiento],
+    ["Estado civil", estadoCivil],
+    ["Número de hijos", p.numeroHijos == null ? null : String(p.numeroHijos)],
+    ["Sexo", sexoLegible(p.sexo)],
+    ["Correo", p.email],
+    ["Teléfono", p.telefono],
+  ].map(([label, valor]) => ({ label: label!, valor: valor || "Sin dato" }));
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -56,11 +78,10 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
       <div className="mb-6 space-y-3">
         <div>
           <h1 className="text-[28px] font-semibold leading-tight sm:text-[32px]">
-            <span className="sr-only">{previa ? "Editar consulta de " : "Nueva consulta de "}</span>
-            {p.nombres} {p.apellidos}
+            {previa ? "Editar atención" : "Realizar atención"}
           </h1>
           <p className="mt-1 text-sm font-medium text-muted">
-            {[`${p.tipoDocumento} ${p.documento}`, años != null && `${años} años`, p.sexo && (p.sexo === "F" ? "Femenino" : p.sexo === "M" ? "Masculino" : "Otro"), p.grupoSanguineo && `RH ${p.grupoSanguineo}`, data.cobertura ?? "Particular"].filter(Boolean).join(" · ")}
+            {p.nombres} {p.apellidos} · {[`${p.tipoDocumento} ${p.documento}`, años != null && `${años} años`, p.grupoSanguineo && `RH ${p.grupoSanguineo}`, data.cobertura ?? "Particular"].filter(Boolean).join(" · ")}
           </p>
         </div>
         {!conConsentimiento && (
@@ -73,7 +94,7 @@ export default async function NuevaConsultaPage({ params, searchParams }: PagePr
         )}
       </div>
 
-      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} profesional={u.nombre} ia={ia} borradorPendiente={borradores.length > 0} hayCuestionario={!!resumen.cuestionario} edicion={previa && { id: previa.id, valores: Object.fromEntries(Object.entries(previa).filter(([k]) => !FIJOS.includes(k)).map(([k, v]) => [k, v === null ? "" : String(v)])) }} />
+      <ConsultaForm pacienteId={p.id} turnoId={t?.id} motivoInicial={t?.motivo ?? undefined} antecedentes={p.antecedentes} alergias={p.alergias} ficha={ficha} consentimientoInformado={conConsentimiento} profesional={u.nombre} ia={ia} borradorPendiente={borradores.length > 0} hayCuestionario={!!resumen.cuestionario} edicion={previa && { id: previa.id, valores: Object.fromEntries(Object.entries(previa).filter(([k]) => !FIJOS.includes(k)).map(([k, v]) => [k, v === null ? "" : String(v)])) }} />
       </div>
       <PanelResumen pacienteId={p.id} r={resumen} iaLista={ia === "lista"} />
     </div>

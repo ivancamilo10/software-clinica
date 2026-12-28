@@ -1,6 +1,6 @@
 import { AlertTriangle, ShieldCheck } from "@/components/iconos";
 import { fmtFechaHora } from "@/lib/fechas";
-import { CAUSAS_EXTERNAS, etiqueta, FINALIDADES, imc, TIPOS_DIAGNOSTICO } from "@/lib/hc-plantilla";
+import { CAUSAS_EXTERNAS, CAMPOS_ANTECEDENTES, etiqueta, FINALIDADES, imc, leerAnamnesis, leerAntecedentesHC, leerExamenFisico, TIPOS_DIAGNOSTICO } from "@/lib/hc-plantilla";
 import type { getHistoria } from "@/lib/hc";
 
 export type FilaHistoria = Awaited<ReturnType<typeof getHistoria>>[number];
@@ -41,6 +41,9 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
   const finalidad = etiqueta(FINALIDADES, c.finalidad);
   const causa = etiqueta(CAUSAS_EXTERNAS, c.causaExterna);
   const hayPlan = c.tratamiento || c.receta || c.ordenes || c.incapacidadDias || c.remision || c.recomendaciones || c.control;
+  const antecedentes = leerAntecedentesHC(c.antecedentes);
+  const examen = leerExamenFisico(c.examenFisico);
+  const anamnesis = leerAnamnesis(c.anamnesis);
 
   return (
     <article className="card break-inside-avoid-page p-5 print:rounded-none print:shadow-none print:ring-0 sm:p-6">
@@ -62,8 +65,9 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
       <dl className="mt-4 space-y-4">
         <Bloque t="Acompañante" v={c.acompanante} />
         <Bloque t="Enfermedad actual" v={c.enfermedadActual} />
-        <Bloque t={c.enfermedadActual ? "Anamnesis" : "Enfermedad actual y anamnesis"} v={c.anamnesis} />
-        <Bloque t="Antecedentes" v={c.antecedentes} />
+        <Bloque t="Anamnesis" v={anamnesis.anamnesis} />
+        {CAMPOS_ANTECEDENTES.map(([etiqueta, campo]) => <Bloque key={campo} t={etiqueta} v={antecedentes[campo]} />)}
+        <Bloque t="Otros antecedentes" v={antecedentes.otros} />
         <Bloque t="Revisión por sistemas" v={c.revisionSistemas} />
 
         {hayVitales && (
@@ -82,7 +86,10 @@ export function ConsultaVista({ fila, children }: { fila: FilaHistoria; children
           </div>
         )}
 
-        <Bloque t="Examen físico" v={c.examenFisico} />
+        <Bloque t="Evaluación general del estado de salud." v={examen.evaluacionGeneral} />
+        <Bloque t="Análisis detallado de la zona a tratar." v={examen.analisisZona} />
+        <Bloque t="Otros hallazgos del examen físico" v={examen.otros} />
+        <Bloque t="Expectativas y deseos del paciente" v={anamnesis.expectativas} />
         <Bloque t="Evolución" v={c.evolucion} />
         <Bloque t="Análisis" v={c.analisis} />
 

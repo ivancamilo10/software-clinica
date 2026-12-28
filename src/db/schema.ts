@@ -211,6 +211,8 @@ export const pacientes = pgTable(
     apellidos: varchar("apellidos", { length: 80 }).notNull(),
     tipoDocumento: varchar("tipo_documento", { length: 10 }).notNull().default("CC"),
     documento: varchar("documento", { length: 30 }).notNull().unique(),
+    resideColombia: boolean("reside_colombia"),
+    numeroHijos: integer("numero_hijos"),
     fechaNacimiento: date("fecha_nacimiento"),
     sexo: varchar("sexo", { length: 1 }), // F | M | O
     telefono: varchar("telefono", { length: 30 }),
@@ -247,6 +249,17 @@ export const pacientes = pgTable(
   },
   (t) => [index("pacientes_apellidos_idx").on(t.apellidos)],
 );
+
+/* ───────────── Ficha de tratamiento con aparatología ───────────── */
+
+export const fichasAparatologia = pgTable("fichas_aparatologia", {
+  pacienteId: integer("paciente_id")
+    .primaryKey()
+    .references(() => pacientes.id, { onDelete: "cascade" }),
+  datos: jsonb("datos").$type<Record<string, string>>().notNull(),
+  actualizadoPor: integer("actualizado_por").references(() => usuarios.id, { onDelete: "set null" }),
+  actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /* ───────────── Turnos (agenda / citas) ───────────── */
 
@@ -1039,6 +1052,7 @@ export const accionAuditoria = pgEnum("accion_auditoria", [
   "acceso_denegado", // intentó abrir una HC sin permiso
   "exportar", // descargó un reporte o RIPS con datos de pacientes (Paso 8)
   "registro_dermato", // registró o consultó lesiones, seguimientos o biopsias
+  "guardar_ficha_aparatologia",
   "imprimir_hc",
   "descargar_hc", // PDF de la historia
   "exportar_interop", // JSON/FHIR para interoperabilidad

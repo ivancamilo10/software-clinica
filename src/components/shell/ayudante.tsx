@@ -61,7 +61,7 @@ export function Ayudante({ conVoz }: { conVoz: boolean }) {
   const cuenta = useRef(0);
 
   // Estas pantallas tienen su propia barra fija abajo (firmar, importar): el botón sube para no taparla.
-  const alto = /\/(consulta|importar)$/.test(usePathname());
+  const alto = /\/(consulta|importar|aparatologia)$/.test(usePathname());
 
   const ultimo = turnos.at(-1);
   const espera: Espera | undefined = ultimo && "r" in ultimo ? ultimo.r.espera : undefined;

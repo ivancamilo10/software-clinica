@@ -22,7 +22,14 @@ import { enviarIndicaciones } from "./indicaciones";
 import { ErrorServicio } from "./modos";
 import { getCajaAbierta } from "./caja";
 import { accesoHC, auditar, ipActual } from "./hc";
-import { CAUSAS_EXTERNAS, FINALIDADES, TIPOS_DIAGNOSTICO } from "./hc-plantilla";
+import {
+  CAUSAS_EXTERNAS,
+  escribirAntecedentesHC,
+  escribirAnamnesis,
+  escribirExamenFisico,
+  FINALIDADES,
+  TIPOS_DIAGNOSTICO,
+} from "./hc-plantilla";
 import { cancelarRecordatorios, normalizarCelular, VERSION_CONSENTIMIENTO } from "./recordatorios";
 import { codigos, CODIGOS_DOCUMENTO, DISCAPACIDADES, ESTADOS_CIVILES, ETNIAS, IDENTIDADES_GENERO, REGIMENES, ZONAS_RESIDENCIA } from "./hc-legal";
 
@@ -37,6 +44,8 @@ const PacienteSchema = z.object({
   id: optInt,
   nombres: z.string().min(2, "mínimo 2 letras").max(80),
   apellidos: z.string().min(2, "mínimo 2 letras").max(80),
+  resideColombia: z.enum(["si", "no"]).optional(),
+  numeroHijos: z.coerce.number().int().min(0).max(99).optional(),
   tipoDocumento: z.enum(CODIGOS_DOCUMENTO).default("CC"),
   documento: z.string().regex(/^[A-Za-z0-9-]{4,30}$/, "solo letras, números o guion (4–30)"),
   fechaNacimiento: z.iso.date().optional(),
@@ -69,9 +78,14 @@ const PacienteSchema = z.object({
 
 export async function guardarPaciente(_: ActionState, fd: FormData): Promise<ActionState> {
   await requerir("editarPaciente");
-  const parsed = PacienteSchema.safeParse(formToObject(fd));
+  const valores = formToObject(fd);
+  if (valores.primerApellido !== undefined || valores.segundoApellido !== undefined) {
+    valores.apellidos = [valores.primerApellido, valores.segundoApellido].filter(Boolean).join(" ");
+  }
+  const parsed = PacienteSchema.safeParse(valores);
   if (!parsed.success) return { error: primerError(parsed.error) };
-  const { id, autoriza, ...data } = parsed.data;
+  const { id, autoriza, resideColombia, ...datosPaciente } = parsed.data;
+  const data = { ...datosPaciente, resideColombia: resideColombia === "si" ? true : resideColombia === "no" ? false : null };
   const canal = data.canalRecordatorio ?? null;
   if (canal === "email" && !data.email) return { error: "Para recordatorios por correo falta el correo del paciente." };
   if (canal === "whatsapp" && !normalizarCelular(data.telefonoWhatsapp ?? data.telefono)) return { error: "Para WhatsApp hace falta un celular válido: 10 dígitos, o con + e indicativo si es de otro país." };
@@ -85,7 +99,7 @@ export async function guardarPaciente(_: ActionState, fd: FormData): Promise<Act
     .where(and(eq(pacientes.documento, data.documento), id ? ne(pacientes.id, id) : undefined));
   if (dup) return { error: "Ya existe un paciente con ese número de documento." };
 
-  const vacios = { fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, planId: null, numeroAfiliado: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null, telefonoWhatsapp: null, municipio: null, municipioCodigo: null, ocupacion: null, estadoCivil: null, regimen: null, zona: null, identidadGenero: null, etnia: null, discapacidad: null, fototipo: null, emergenciaNombre: null, emergenciaTelefono: null, emergenciaParentesco: null };
+  const vacios = { resideColombia: null, numeroHijos: null, fechaNacimiento: null, sexo: null, telefono: null, email: null, direccion: null, planId: null, numeroAfiliado: null, grupoSanguineo: null, alergias: null, antecedentes: null, canalRecordatorio: null, telefonoWhatsapp: null, municipio: null, municipioCodigo: null, ocupacion: null, estadoCivil: null, regimen: null, zona: null, identidadGenero: null, etnia: null, discapacidad: null, fototipo: null, emergenciaNombre: null, emergenciaTelefono: null, emergenciaParentesco: null };
   let pacienteId = id;
   if (id) {
     await db.update(pacientes).set({ ...vacios, ...data }).where(eq(pacientes.id, id));
@@ -256,7 +270,80 @@ const ConsultaSchema = z.object({
   evolucion: z.string().max(5000).optional(),
   acompanante: z.string().max(160).optional(),
   iaRevisada: z.literal("on").optional(),
+  antecedentesPatologicos: z.string().max(2000).optional(),
+  antecedentesAlergicos: z.string().max(2000).optional(),
+  antecedentesQuirurgicos: z.string().max(2000).optional(),
+  antecedentesVih: z.string().max(2000).optional(),
+  antecedentesDiabetes: z.string().max(2000).optional(),
+  antecedentesCancer: z.string().max(2000).optional(),
+  antecedentesFarmacologicos: z.string().max(2000).optional(),
+  tratamientosEsteticosPrevios: z.string().max(2000).optional(),
+  tipoTratamientoPrevio: z.string().max(500).optional(),
+  fechaTratamientoPrevio: z.string().max(100).optional(),
+  resultadosTratamientoPrevio: z.string().max(2000).optional(),
+  evaluacionGeneral: z.string().max(2000).optional(),
+  analisisZona: z.string().max(2000).optional(),
+  expectativas: z.string().max(2000).optional(),
 });
+
+const CAMPOS_SOLO_FORM = [
+  "antecedentesPatologicos",
+  "antecedentesAlergicos",
+  "antecedentesQuirurgicos",
+  "antecedentesVih",
+  "antecedentesDiabetes",
+  "antecedentesCancer",
+  "antecedentesFarmacologicos",
+  "tratamientosEsteticosPrevios",
+  "tipoTratamientoPrevio",
+  "fechaTratamientoPrevio",
+  "resultadosTratamientoPrevio",
+  "evaluacionGeneral",
+  "analisisZona",
+  "expectativas",
+];
+
+function normalizarConsulta(d: z.infer<typeof ConsultaSchema>) {
+  const antecedentes = escribirAntecedentesHC({
+    antecedentesPatologicos: d.antecedentesPatologicos ?? "",
+    antecedentesAlergicos: d.antecedentesAlergicos ?? "",
+    antecedentesQuirurgicos: d.antecedentesQuirurgicos ?? "",
+    antecedentesVih: d.antecedentesVih ?? "",
+    antecedentesDiabetes: d.antecedentesDiabetes ?? "",
+    antecedentesCancer: d.antecedentesCancer ?? "",
+    antecedentesFarmacologicos: d.antecedentesFarmacologicos ?? "",
+    tratamientosEsteticosPrevios: d.tratamientosEsteticosPrevios ?? "",
+    tipoTratamientoPrevio: d.tipoTratamientoPrevio ?? "",
+    fechaTratamientoPrevio: d.fechaTratamientoPrevio ?? "",
+    resultadosTratamientoPrevio: d.resultadosTratamientoPrevio ?? "",
+    otros: d.antecedentes ?? "",
+  });
+  const examenFisico = escribirExamenFisico(d.evaluacionGeneral ?? "", d.analisisZona ?? "", d.examenFisico ?? "");
+  const anamnesis = escribirAnamnesis(d.expectativas ?? "", d.anamnesis ?? "");
+  if (antecedentes.length > 3000) return { ok: false as const, error: "Los antecedentes no pueden superar 3.000 caracteres en total." };
+  if (examenFisico.length > 5000) return { ok: false as const, error: "El examen físico no puede superar 5.000 caracteres en total." };
+  if (anamnesis.length > 5000) return { ok: false as const, error: "La anamnesis y las expectativas no pueden superar 5.000 caracteres en total." };
+  /* eslint-disable @typescript-eslint/no-unused-vars -- se quitan las propiedades de formulario no persistidas */
+  const {
+    antecedentesPatologicos: _antecedentesPatologicos,
+    antecedentesAlergicos: _antecedentesAlergicos,
+    antecedentesQuirurgicos: _antecedentesQuirurgicos,
+    antecedentesVih: _antecedentesVih,
+    antecedentesDiabetes: _antecedentesDiabetes,
+    antecedentesCancer: _antecedentesCancer,
+    antecedentesFarmacologicos: _antecedentesFarmacologicos,
+    tratamientosEsteticosPrevios: _tratamientosEsteticosPrevios,
+    tipoTratamientoPrevio: _tipoTratamientoPrevio,
+    fechaTratamientoPrevio: _fechaTratamientoPrevio,
+    resultadosTratamientoPrevio: _resultadosTratamientoPrevio,
+    evaluacionGeneral: _evaluacionGeneral,
+    analisisZona: _analisisZona,
+    expectativas: _expectativas,
+    ...campos
+  } = d;
+  /* eslint-enable @typescript-eslint/no-unused-vars */
+  return { ok: true as const, data: { ...campos, antecedentes, examenFisico, anamnesis } };
+}
 
 export async function crearConsulta(_: ActionState, fd: FormData): Promise<ActionState> {
   // Sólo un médico escribe en la historia clínica, y siempre queda firmada con SU nombre:
@@ -266,7 +353,9 @@ export async function crearConsulta(_: ActionState, fd: FormData): Promise<Actio
 
   const parsed = ConsultaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
-  const { temperatura, peso, iaRevisada, ...d } = parsed.data;
+  const normalizada = normalizarConsulta(parsed.data);
+  if (!normalizada.ok) return { error: normalizada.error };
+  const { temperatura, peso, iaRevisada, ...d } = normalizada.data;
   const [acceso, turno] = await Promise.all([
     accesoHC(u, d.pacienteId),
     d.turnoId ? db.select({ pacienteId: turnos.pacienteId }).from(turnos).where(eq(turnos.id, d.turnoId)) : Promise.resolve(null),
@@ -307,7 +396,7 @@ export async function crearConsulta(_: ActionState, fd: FormData): Promise<Actio
     auditar(u, "crear_consulta", { pacienteId: d.pacienteId, consultaId: nueva.id, detalle: `Firmada · folio ${nueva.id} · huella ${nueva.huella?.slice(0, 12)}${sugerido ? " · con borrador de IA revisado" : ""}` }),
     d.turnoId ? db.update(turnos).set({ estado: "atendido" }).where(eq(turnos.id, d.turnoId)) : null,
     // Los antecedentes viven en la ficha del paciente: lo que el médico actualiza hoy lo ve en la próxima consulta.
-    d.antecedentes !== undefined ? db.update(pacientes).set({ antecedentes: d.antecedentes }).where(eq(pacientes.id, d.pacienteId)) : null,
+    d.antecedentes !== undefined ? db.update(pacientes).set({ antecedentes: d.antecedentes ?? null }).where(eq(pacientes.id, d.pacienteId)) : null,
   ]);
 
   // Cuidados posteriores del procedimiento, si el servicio los tiene y así está configurado.
@@ -327,13 +416,16 @@ export async function editarConsultaPrueba(_: ActionState, fd: FormData): Promis
   const id = z.coerce.number().int().positive().parse(fd.get("consultaId"));
   const parsed = ConsultaSchema.safeParse(formToObject(fd));
   if (!parsed.success) return { error: primerError(parsed.error) };
+  const normalizada = normalizarConsulta(parsed.data);
+  if (!normalizada.ok) return { error: normalizada.error };
+  const d = normalizada.data;
   const [c] = await db.select({ pacienteId: consultas.pacienteId }).from(consultas).where(eq(consultas.id, id));
-  if (!c || c.pacienteId !== parsed.data.pacienteId || !(await esDePrueba(c.pacienteId))) return { error: "Sólo se pueden editar las consultas de una historia de prueba." };
+  if (!c || c.pacienteId !== d.pacienteId || !(await esDePrueba(c.pacienteId))) return { error: "Sólo se pueden editar las consultas de una historia de prueba." };
   // Lo que se dejó vacío queda vacío.
-  const vacios = Object.fromEntries(Object.keys(ConsultaSchema.shape).filter((k) => !["pacienteId", "turnoId", "motivo", "iaRevisada"].includes(k)).map((k) => [k, null]));
+  const vacios = Object.fromEntries(Object.keys(ConsultaSchema.shape).filter((k) => !["pacienteId", "turnoId", "motivo", "iaRevisada", ...CAMPOS_SOLO_FORM].includes(k)).map((k) => [k, null]));
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- no se guardan
-  const { pacienteId, turnoId, iaRevisada, temperatura, peso, ...d } = parsed.data;
-  await db.update(consultas).set({ ...vacios, ...d, temperatura: temperatura?.toString() ?? null, peso: peso?.toString() ?? null }).where(eq(consultas.id, id));
+  const { pacienteId, turnoId, iaRevisada, temperatura, peso, ...valores } = d;
+  await db.update(consultas).set({ ...vacios, ...valores, temperatura: temperatura?.toString() ?? null, peso: peso?.toString() ?? null }).where(eq(consultas.id, id));
   await auditar(u, "configuracion", { pacienteId, consultaId: id, detalle: "Editó una consulta de la historia de prueba" });
   revalidatePath(`/pacientes/${pacienteId}`);
   redirect(`/pacientes/${pacienteId}#consulta-${id}`);

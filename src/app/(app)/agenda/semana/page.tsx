@@ -11,6 +11,7 @@ import { puede } from "@/lib/permisos";
 import { aMinutos, DIAS_CORTOS, diaSemana, horaHHMM, hoyISO, lunesDe, sumarDias } from "@/lib/fechas";
 import { ESTADOS } from "@/components/ui";
 import { FiltrosAgenda, leerFiltros, qsFiltros } from "@/components/filtros-agenda";
+import { LeyendaAgenda, MarcaSinPago } from "@/components/agenda-cuadricula";
 
 export const metadata: Metadata = { title: "Agenda semanal" };
 
@@ -93,6 +94,8 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
 
       <FiltrosAgenda base="/agenda/semana" oculto={{ semana: lunes }} sedeId={sede.id} filtro={filtro} />
 
+      <LeyendaAgenda />
+
       <div className="card overflow-x-auto p-3">
         <div className="grid min-w-[860px] grid-cols-[48px_repeat(7,minmax(0,1fr))] gap-x-1.5">
           {/* Encabezados */}
@@ -169,7 +172,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                     className={`absolute z-20 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-[10px] leading-tight shadow-[var(--shadow-soft)] transition hover:z-30 hover:shadow-[var(--shadow-float)] text-ink`}
                     style={{
                       borderColor: ESTADOS[t.estado].color,
-                      background: `color-mix(in srgb, ${ESTADOS[t.estado].color} 22%, white)`,
+                      background: `color-mix(in srgb, ${ESTADOS[t.estado].color} 36%, white)`,
                       top: y(ini) + 1,
                       height: Math.max(18, y(fin) - y(ini) - 2),
                       left: `calc(${(carril / total) * 100}% + 2px)`,
@@ -177,7 +180,10 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                     }}
                   >
                     <span className="font-bold tabular-nums">{horaHHMM(t.inicio)}</span> {t.sobreturno && <span className="font-bold text-danger">+</span>}
-                    <span className="block truncate font-medium">{t.paciente}</span>
+                    <span className="flex items-center gap-1 font-medium">
+                      <span className="min-w-0 truncate">{t.paciente}</span>
+                      {t.sinPago && <MarcaSinPago />}
+                    </span>
                     {!profesionalId && <span className="block truncate opacity-70">{t.profesional}</span>}
                   </Link>
                 ))}

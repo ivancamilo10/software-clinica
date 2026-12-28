@@ -309,6 +309,20 @@
       "when": 1798309230787,
       "tag": "0043_historial_anterior",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798475277346,
+      "tag": "0044_fresh_lightspeed",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798476763867,
+      "tag": "0045_white_invaders",
+      "breakpoints": true
     }
   ]
 }

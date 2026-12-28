@@ -34,7 +34,7 @@ async function Buscador() {
 
 async function UsuarioSesion() {
   const u = await getUsuarioActual();
-  return <UserMenu nombre={u.nombre} perfil={nombreRol(u)} />;
+  return <UserMenu nombre={u.nombre} perfil={nombreRol(u)} tieneFoto={u.tieneFoto} />;
 }
 
 async function SedeSesion() {

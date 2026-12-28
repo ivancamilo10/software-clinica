@@ -1,22 +1,21 @@
 import Link from "next/link";
 import { HistoriaReservada } from "@/components/historia-reservada";
 import { notFound } from "next/navigation";
-import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, Printer, ShieldAlert, Stethoscope } from "@/components/iconos";
+import { Activity, AlertTriangle, CalendarPlus, Lock, Pencil, ShieldAlert } from "@/components/iconos";
 import { getPaciente, getTurnosPaciente } from "@/lib/queries";
 import { requerir } from "@/lib/auth";
-import { ESTADOS_CIVILES, REGIMENES, sinAlergias } from "@/lib/hc-legal";
+import { ESTADOS_CIVILES, REGIMENES } from "@/lib/hc-legal";
 import { atiende, puede } from "@/lib/permisos";
-import { Avatar, Empty, EstadoBadge } from "@/components/ui";
+import { Empty, EstadoBadge } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { accesoHC, auditarLecturaDiferida, getHistoria } from "@/lib/hc";
 import { crearEnmienda } from "@/lib/hc-actions";
 import { packsDePaciente, packsParaVender } from "@/lib/packs";
 import { getCuenta } from "@/lib/cuenta";
 import { PaquetesPaciente } from "@/components/paquetes-paciente";
-import { AlertasPaciente, PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente } from "@/components/ficha-paciente";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { Eliminar } from "@/components/ui/crud";
-import { eliminarPaciente } from "@/lib/crud-actions";
 import { borrarConsultaPrueba } from "@/lib/prueba-actions";
 import { imc } from "@/lib/hc-plantilla";
 import { getConsentimientosPaciente, tieneAutorizacionDatos } from "@/lib/consentimientos";
@@ -27,9 +26,8 @@ import { getLineaTiempo } from "@/lib/linea-tiempo";
 import { solicitudesPendientes } from "@/lib/solicitudes";
 import { moduloActivo } from "@/lib/plan";
 import { LineaTiempo } from "@/components/linea-tiempo";
-import { Fototipo } from "@/components/fototipo";
 import { SolicitudPendiente } from "@/components/solicitud-pendiente";
-import { edad, fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
+import { fmtFecha, fmtFechaHora, fmtMoneda } from "@/lib/fechas";
 
 export default async function PacientePage({ params }: PageProps<"/pacientes/[id]">) {
   const u = await requerir("pacientes");
@@ -65,8 +63,6 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   ]);
   if (!data) notFound();
   const { paciente: p } = data;
-  const nombre = `${p.nombres} ${p.apellidos}`;
-
   // Paso 7: la HC sólo la ve el médico tratante, o quien declara un acceso de emergencia.
   const verHistoria = acceso.ok;
   const historia = acceso.ok ? (historiaPrevia ?? []) : [];
@@ -106,48 +102,7 @@ export default async function PacientePage({ params }: PageProps<"/pacientes/[id
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-6">
-        <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={nombre} size="lg" />
-          <div className="min-w-0 flex-1 basis-56">
-            <h1 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">{nombre}</h1>
-            <p className="text-sm text-muted">
-              {p.tipoDocumento} {p.documento} · {edad(p.fechaNacimiento) ?? "—"} años
-              {p.archivadoEn && <span className="pill ml-2 bg-well text-ink">En archivo pasivo</span>}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {atiende(u) && verHistoria && (
-              <Link href={`/pacientes/${p.id}/consulta`} className="btn-primary">
-                <Stethoscope size={16} /> Nueva consulta
-              </Link>
-            )}
-            {verHistoria && (
-              <Link href={`/pacientes/${p.id}/historia`} className="btn-accion" title="Documento completo de la historia clínica, listo para imprimir o guardar en PDF">
-                <Printer size={13} /> Imprimir historia
-              </Link>
-            )}
-            {puede(u.rol, "editarPaciente") && (
-              <>
-                <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
-                  <Pencil size={13} /> Editar
-                </Link>
-                <Eliminar action={eliminarPaciente} id={p.id} nombre={`${p.nombres} ${p.apellidos}`} aviso={p.esPrueba ? "Se borra completa: consultas, fotos, consentimientos y cobros de práctica." : "Solo se puede si no tiene turnos, consultas ni pagos."} />
-              </>
-            )}
-          </div>
-        </div>
-
-        <PestanasPaciente id={p.id} rol={u.rol} />
-        <AlertasPaciente id={p.id} />
-
-        {p.alergias && sinAlergias(p.alergias) && <p className="text-sm text-muted">Alergias: {p.alergias}</p>}
-        {p.alergias && !sinAlergias(p.alergias) && (
-          <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">
-            <AlertTriangle size={16} /> Alergias: {p.alergias}
-          </p>
-        )}
-
-        {p.fototipo && <Fototipo valor={p.fototipo} />}
+        <CabeceraPaciente id={p.id} u={u} activa="" datos={data} acceso={acceso} />
 
         {acceso.ok && acceso.via === "emergencia" && (
           <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">

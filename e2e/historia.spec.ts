@@ -76,6 +76,7 @@ test.describe("historia clínica", () => {
     await expect(pestanaHistoria).toBeVisible();
     await pestanaHistoria.click();
     await expect(page).toHaveURL(new RegExp(`/pacientes/${pacienteId}/historia$`));
+    await expect(page.getByRole("heading", { name: "Hilda Clínica", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Historia clínica", exact: true })).toHaveAttribute("aria-current", "page");
     // La pestaña muestra el documento completo para imprimir: encabezado, identificación y evoluciones firmadas.
     // Next conserva la pantalla anterior oculta: se cuentan sólo los elementos visibles.
@@ -89,6 +90,8 @@ test.describe("historia clínica", () => {
     await ingresar(page, "hragheb");
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`/pacientes/${pacienteId}/aparatologia`);
+    await expect(page.getByRole("heading", { name: "Hilda Clínica", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Nueva consulta" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await page.locator('textarea[name="zonasATratar"]').fill("Rostro");
     await page.locator('textarea[name="problemaEstetico"]').fill("Manchas");
@@ -110,6 +113,8 @@ test.describe("historia clínica", () => {
     await ingresar(page, "hragheb");
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`/pacientes/${pacienteId}/nutricion`);
+    await expect(page.getByRole("heading", { name: "Hilda Clínica", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Imprimir historia" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await expect(page.getByRole("heading", { name: "Ficha nutricional" }).first()).toBeVisible();
     await page.locator('textarea[name="motivoConsulta"]').fill("Mejorar hábitos alimentarios");

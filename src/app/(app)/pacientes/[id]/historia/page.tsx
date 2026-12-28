@@ -21,7 +21,7 @@ import { ESTADOS_LESION, nombreZona } from "@/lib/dermatologia-zonas";
 import { ConsultaVista } from "@/components/consulta-vista";
 import { BotonImprimirHistoria } from "@/components/boton-imprimir-historia";
 import { getConsentimientosPaciente } from "@/lib/consentimientos";
-import { PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente } from "@/components/ficha-paciente";
 
 export const metadata: Metadata = { title: "Historia clínica" };
 
@@ -59,6 +59,10 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 print:max-w-none print:space-y-4">
+      <div className="print:hidden">
+        <CabeceraPaciente id={p.id} u={u} activa="historia" datos={data} acceso={acceso} mostrarAcciones={false} />
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={`/pacientes/${p.id}`} className="btn-ghost">
           <ArrowLeft size={15} /> Volver a la ficha
@@ -69,10 +73,6 @@ export default async function HistoriaImpresaPage({ params }: PageProps<"/pacien
           </a>
           <BotonImprimirHistoria pacienteId={p.id} />
         </div>
-      </div>
-
-      <div className="print:hidden">
-        <PestanasPaciente id={p.id} rol={u.rol} activa="historia" />
       </div>
 
       {faltan.length > 0 && (

@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { esDePrueba } from "@/lib/prueba";
 import { notFound } from "next/navigation";
-import { AlertTriangle } from "@/components/iconos";
+import { AlertTriangle, Pencil, Printer, Stethoscope } from "@/components/iconos";
 import { PestanasDeslizables } from "@/components/pestanas-deslizables";
+import { Eliminar } from "@/components/ui/crud";
 import { Avatar } from "@/components/ui";
+import { Fototipo } from "@/components/fototipo";
+import { accesoHC } from "@/lib/hc";
+import { eliminarPaciente } from "@/lib/crud-actions";
 import { getNotas } from "@/lib/cuenta";
 import { edad } from "@/lib/fechas";
 import { sinAlergias } from "@/lib/hc-legal";
-import { puede, type Permiso, type Rol } from "@/lib/permisos";
+import { atiende, puede, type Permiso, type Rol } from "@/lib/permisos";
 import { getPaciente } from "@/lib/queries";
 import type { requerir } from "@/lib/auth";
 
@@ -63,32 +67,77 @@ export async function AlertasPaciente({ id }: { id: number }) {
   );
 }
 
+type DatosPaciente = NonNullable<Awaited<ReturnType<typeof getPaciente>>>;
+type AccesoPaciente = Awaited<ReturnType<typeof accesoHC>>;
+
 /** Encabezado común de las secciones: quién es, qué hay que saber y adónde ir. */
-export async function CabeceraPaciente({ id, u, activa }: { id: number; u: Awaited<ReturnType<typeof requerir>>; activa: string }) {
-  const data = await getPaciente(id);
+export async function CabeceraPaciente({
+  id,
+  u,
+  activa,
+  datos: datosIniciales,
+  acceso: accesoInicial,
+  mostrarAcciones = true,
+}: {
+  id: number;
+  u: Awaited<ReturnType<typeof requerir>>;
+  activa: string;
+  datos?: DatosPaciente;
+  acceso?: AccesoPaciente;
+  mostrarAcciones?: boolean;
+}) {
+  const [data, acceso] = await Promise.all([datosIniciales ?? getPaciente(id), accesoInicial ?? accesoHC(u, id)]);
   if (!data) notFound();
   const p = data.paciente;
   const nombre = `${p.nombres} ${p.apellidos}`;
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Avatar name={nombre} size="lg" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-56">
           <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{nombre}</h1>
           <p className="text-sm text-muted">
-            {p.tipoDocumento} {p.documento}
-            {p.fechaNacimiento && `, ${edad(p.fechaNacimiento)} años`}
-            {p.telefono && `, ${p.telefono}`}
+            {p.tipoDocumento} {p.documento} · {edad(p.fechaNacimiento) ?? "—"} años
+            {p.archivadoEn && <span className="pill ml-2 bg-well text-ink">En archivo pasivo</span>}
           </p>
         </div>
+        {mostrarAcciones && (
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {atiende(u) && acceso.ok && (
+              <Link href={`/pacientes/${p.id}/consulta`} className="btn-primary">
+                <Stethoscope size={16} /> Nueva consulta
+              </Link>
+            )}
+            {acceso.ok && (
+              <Link href={`/pacientes/${p.id}/historia`} className="btn-accion" title="Documento completo de la historia clínica, listo para imprimir o guardar en PDF">
+                <Printer size={13} /> Imprimir historia
+              </Link>
+            )}
+            {puede(u.rol, "editarPaciente") && (
+              <>
+                <Link href={`/pacientes/${p.id}/editar`} className="btn-accion">
+                  <Pencil size={13} /> Editar
+                </Link>
+                <Eliminar
+                  action={eliminarPaciente}
+                  id={p.id}
+                  nombre={nombre}
+                  aviso={p.esPrueba ? "Se borra completa: consultas, fotos, consentimientos y cobros de práctica." : "Solo se puede si no tiene turnos, consultas ni pagos."}
+                />
+              </>
+            )}
+          </div>
+        )}
       </div>
       <PestanasPaciente id={id} rol={u.rol} activa={activa} />
       <AlertasPaciente id={id} />
+      {p.alergias && sinAlergias(p.alergias) && <p className="text-sm text-muted">Alergias: {p.alergias}</p>}
       {p.alergias && !sinAlergias(p.alergias) && (
-        <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger print:hidden">
+        <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-danger">
           <AlertTriangle size={16} className="shrink-0" /> Alergias: {p.alergias}
         </p>
       )}
+      {p.fototipo && <Fototipo valor={p.fototipo} />}
     </div>
   );
 }

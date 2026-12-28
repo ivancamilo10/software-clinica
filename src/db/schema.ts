@@ -905,6 +905,7 @@ export const usuarios = pgTable("usuarios", {
   nombre: varchar("nombre", { length: 120 }).notNull(),
   usuario: varchar("usuario", { length: 40 }).notNull().unique(), // nombre de ingreso, en minúsculas
   email: varchar("email", { length: 160 }).unique(), // opcional: cada uno lo configura en "Editar perfil"
+  fotoPerfil: text("foto_perfil"),
   passwordHash: text("password_hash").notNull(), // scrypt$sal$hash — nunca la contraseña
   rol: rolUsuario("rol").notNull(),
   // Un usuario médico está ligado a su ficha de profesional: así firma sus consultas.

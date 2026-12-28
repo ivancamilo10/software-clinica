@@ -37,6 +37,48 @@ test.describe("ingreso y sesión", () => {
     expect(c?.sameSite).not.toBe("None");
   });
 
+  test("cada usuario puede cambiar su foto y sólo se sirve con sesión", async ({ page }) => {
+    await ingresar(page, "recepcion", "/cuenta");
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c8AAAAASUVORK5CYII=", "base64");
+    await page.locator('input[name="fotoPerfil"]').setInputFiles({ name: "perfil.png", mimeType: "image/png", buffer: png });
+    await page.getByRole("button", { name: "Guardar foto de perfil" }).click();
+    await expect(page).toHaveURL(/\/cuenta\?ok=foto/);
+
+    const imagenes = page.locator('img[src="/api/cuenta/foto"]');
+    await expect(imagenes).toHaveCount(2);
+    await expect(imagenes.last()).toBeVisible();
+    const respuesta = await page.request.get("/api/cuenta/foto");
+    expect(respuesta.status()).toBe(200);
+    expect(respuesta.headers()["content-type"]).toBe("image/png");
+    const navegador = page.context().browser();
+    if (!navegador) throw new Error("El navegador no está disponible.");
+    const visitante = await navegador.newContext();
+    try {
+      expect(await visitante.cookies()).toHaveLength(0);
+      const sinSesion = await visitante.request.get(new URL("/api/cuenta/foto", page.url()).toString(), { maxRedirects: 0 });
+      expect(sinSesion.status()).toBe(307);
+      expect(sinSesion.headers().location).toContain("/login");
+    } finally {
+      await visitante.close();
+    }
+
+    await page.locator('input[name="fotoPerfil"]').setInputFiles({
+      name: "no-es-imagen.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"),
+    });
+    await page.getByRole("button", { name: "Guardar foto de perfil" }).click();
+    await expect(page.getByText("El archivo no es una imagen JPG, PNG o WebP válida.")).toBeVisible();
+
+    await page.locator('input[name="fotoPerfil"]').setInputFiles({
+      name: "demasiado-grande.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.alloc(700 * 1024 + 1),
+    });
+    await page.getByRole("button", { name: "Guardar foto de perfil" }).click();
+    await expect(page.getByText("La foto debe pesar como máximo 700 KB.")).toBeVisible();
+  });
+
   test("cerrar sesión invalida el acceso", async ({ page }) => {
     await ingresar(page, "recepcion");
     await page.locator("details > summary").last().click();

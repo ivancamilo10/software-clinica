@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { HistoriaReservada } from "@/components/historia-reservada";
 import { FichaNutricionalForm } from "@/components/ficha-nutricional-form";
-import { PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente } from "@/components/ficha-paciente";
 import { PageHeader } from "@/components/ui";
 import { db, schema } from "@/db";
 import { accesoHC, auditar, auditarLecturaDiferida } from "@/lib/hc";
@@ -26,7 +26,7 @@ export default async function FichaNutricionalPage({ params }: PageProps<"/pacie
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó abrir la ficha nutricional sin ser tratante" });
     return (
       <div className="space-y-6">
-        <PestanasPaciente id={pacienteId} rol={u.rol} activa="nutricion" />
+        <CabeceraPaciente id={pacienteId} u={u} activa="nutricion" datos={data} acceso={acceso} />
         {acceso.puedeSolicitar && <HistoriaReservada pacienteId={pacienteId} rol={u.rol} seccion="nutricion" />}
       </div>
     );
@@ -44,12 +44,11 @@ export default async function FichaNutricionalPage({ params }: PageProps<"/pacie
     .where(eq(schema.fichasNutricion.pacienteId, pacienteId));
   const parseada = FichaNutricionalDatosSchema.safeParse(registro?.datos ?? {});
   if (!parseada.success) throw new Error("La ficha nutricional contiene datos inválidos.");
-  const p = data.paciente;
 
   return (
     <div className="space-y-6">
-      <PestanasPaciente id={pacienteId} rol={u.rol} activa="nutricion" />
-      <PageHeader title="Ficha nutricional" subtitle={`${p.nombres} ${p.apellidos} · valoración y plan nutricional.`} />
+      <CabeceraPaciente id={pacienteId} u={u} activa="nutricion" datos={data} acceso={acceso} />
+      <PageHeader title="Ficha nutricional" subtitle="Valoración y plan nutricional." />
       <FichaNutricionalForm
         pacienteId={pacienteId}
         datos={parseada.data}

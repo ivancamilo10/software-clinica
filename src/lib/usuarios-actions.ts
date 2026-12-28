@@ -9,6 +9,7 @@ import { getUsuarioActual, requerir } from "./auth";
 import { errorFicha } from "./ficha";
 import { hashPassword, PASSWORD_MIN, verificarPassword } from "./password";
 import { formToObject, idsDe, primerError, type ActionState } from "./action-state";
+import { FOTO_PERFIL_MAX_BYTES, identificarMimeFotoPerfil } from "./foto-perfil";
 import { ROLES, puede, veTodasLasSedes } from "./permisos";
 
 const { usuarios, sesiones, usuarioSedes } = schema;
@@ -105,6 +106,23 @@ export async function actualizarPerfil(_: ActionState, fd: FormData): Promise<Ac
   }
   await db.update(usuarios).set({ email }).where(eq(usuarios.id, yo.id));
   redirect("/cuenta?ok=perfil");
+}
+
+/** Cada usuario cambia su propia foto de perfil. */
+export async function actualizarFotoPerfil(_: ActionState, fd: FormData): Promise<ActionState> {
+  const yo = await getUsuarioActual();
+  const foto = fd.get("fotoPerfil");
+  if (!(foto instanceof File) || !foto.size) return { error: "Selecciona una foto para continuar." };
+  if (foto.size > FOTO_PERFIL_MAX_BYTES) return { error: "La foto debe pesar como máximo 700 KB." };
+
+  const datos = new Uint8Array(await foto.arrayBuffer());
+  const mime = identificarMimeFotoPerfil(datos);
+  if (!mime) return { error: "El archivo no es una imagen JPG, PNG o WebP válida." };
+
+  const contenido = `data:${mime};base64,${Buffer.from(datos).toString("base64")}`;
+  await db.update(usuarios).set({ fotoPerfil: contenido }).where(eq(usuarios.id, yo.id));
+  revalidatePath("/", "layout");
+  redirect("/cuenta?ok=foto");
 }
 
 /** Cada usuario cambia su propia contraseña (requiere la actual). */

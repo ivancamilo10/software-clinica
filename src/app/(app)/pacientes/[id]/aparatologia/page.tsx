@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
-import { CabeceraPaciente, PestanasPaciente } from "@/components/ficha-paciente";
+import { CabeceraPaciente } from "@/components/ficha-paciente";
 import { HistoriaReservada } from "@/components/historia-reservada";
 import { FichaAparatologiaForm } from "@/components/ficha-aparatologia-form";
 import { PageHeader } from "@/components/ui";
@@ -28,7 +28,7 @@ export default async function FichaAparatologiaPage({ params }: PageProps<"/paci
     await auditar(u, "acceso_denegado", { pacienteId, detalle: "Intentó abrir la ficha de tratamiento con aparatología sin ser tratante" });
     return (
       <div className="space-y-6">
-        <CabeceraPaciente id={pacienteId} u={u} activa="aparatologia" />
+        <CabeceraPaciente id={pacienteId} u={u} activa="aparatologia" datos={data} acceso={acceso} />
         {acceso.puedeSolicitar && <HistoriaReservada pacienteId={pacienteId} rol={u.rol} seccion="aparatologia" />}
       </div>
     );
@@ -66,8 +66,8 @@ export default async function FichaAparatologiaPage({ params }: PageProps<"/paci
 
   return (
     <div className="space-y-6">
-      <PestanasPaciente id={pacienteId} rol={u.rol} activa="aparatologia" />
-      <PageHeader title="Ficha de TT con aparatología" subtitle={`${p.nombres} ${p.apellidos} · valoración y seguimiento del tratamiento.`} />
+      <CabeceraPaciente id={pacienteId} u={u} activa="aparatologia" datos={data} acceso={acceso} />
+      <PageHeader title="Ficha de TT con aparatología" subtitle="Valoración y seguimiento del tratamiento." />
       <FichaAparatologiaForm
         pacienteId={pacienteId}
         identificacion={identificacion}

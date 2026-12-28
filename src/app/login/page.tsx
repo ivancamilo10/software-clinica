@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { Inter } from "next/font/google";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSesion } from "@/lib/auth";
@@ -12,6 +13,8 @@ import laos from "./laos.webp";
 import { CampoClave } from "@/components/campo-clave";
 
 export const metadata: Metadata = { title: "Ingresar" };
+
+const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 async function Formulario({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   if (await getSesion()) redirect("/");
@@ -46,7 +49,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <section className="flex-1 px-6 pb-2 pt-8 sm:px-12 lg:flex lg:flex-col lg:justify-between lg:py-10 lg:pl-12 lg:pr-6">
         <Image src="/logo.png" alt="Dra. Angélica Gnecco, centro de medicina estética, dermatología y láser" width={600} height={459} priority className="h-auto w-36 self-start rounded-2xl bg-white/85 px-4 py-3 shadow-[0_10px_30px_-18px_rgb(15_23_42/0.4)] lg:w-44" />
         <div className="hidden lg:block">
-          <h2 className="text-[clamp(2.25rem,3.4vw,3.75rem)] font-bold leading-[1.05]">Tu piel, en buenas manos</h2>
+          <h2 className={`${inter.className} text-[clamp(2.25rem,3.4vw,3.75rem)] font-bold leading-[1.05] text-oro`}>Tu piel, en buenas manos</h2>
           <p className="mt-3 text-lg">Agenda, historias, fotos y WhatsApp de la consulta, en un solo lugar.</p>
         </div>
       </section>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AreaMeses, Barras, Columnas, Dona, SinDatosGrafico } from "@/components/ui/charts";
-import { Banknote, CalendarCheck, ChartBar, CreditCard, Sparkles } from "@/components/iconos";
+import { Banknote, CalendarCheck, ChartBar, CreditCard } from "@/components/iconos";
 import { fmtMoneda, hoyISO } from "@/lib/fechas";
 import { METODOS } from "@/lib/informe-mensual";
 import { SERIES_CITAS } from "@/lib/series";
@@ -19,9 +19,6 @@ export async function TableroAdmin({ sedeId }: { sedeId: number }) {
     <section className="space-y-5" aria-label="Cómo va la consulta">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-brand">
-            <Sparkles size={13} /> Resumen ejecutivo
-          </p>
           <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Cómo va la consulta</h2>
           <p className="mt-1 text-sm text-muted">Finanzas y actividad de la sede, en un solo vistazo.</p>
         </div>

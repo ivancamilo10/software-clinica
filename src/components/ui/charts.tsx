@@ -6,7 +6,7 @@
  */
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useId } from "react";
-import { ChartBar } from "@/components/iconos";
+import { ChartBar, CreditCard } from "@/components/iconos";
 import { fmtMoneda } from "@/lib/fechas";
 
 export const SERIE = ["#0f62fe", "#0d9488", "#d97706", "#8a4fd3"] as const;
@@ -29,7 +29,8 @@ const corto: Record<Formato, (n: number) => string> = {
 
 const ejes = { tickLine: false, axisLine: false, tick: { fill: "#64748b", fontSize: 12 }, tickMargin: 12 } as const;
 
-export function SinDatosGrafico({ titulo, detalle, icono: Icono = ChartBar }: { titulo: string; detalle: string; icono?: typeof ChartBar }) {
+export function SinDatosGrafico({ titulo, detalle, icono = "grafico" }: { titulo: string; detalle: string; icono?: "grafico" | "pagos" }) {
+  const Icono = icono === "pagos" ? CreditCard : ChartBar;
   return (
     <div className="relative flex min-h-56 flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300/80 bg-gradient-to-br from-slate-50 via-white to-brand-50/50 px-5 py-8 text-center">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: "linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)", backgroundSize: "32px 32px", maskImage: "linear-gradient(to bottom, black, transparent 85%)" }} />

@@ -50,13 +50,13 @@ export async function TableroAdmin({ sedeId }: { sedeId: number }) {
           />
         </TarjetaGrafico>
         <TarjetaGrafico icono={CreditCard} categoria="RECAUDO" titulo={`Medios de pago · ${titulo}`} detalle="Distribución de los cobros recibidos" periodo="ESTE MES">
-          {metodos.length ? <Dona etiqueta={`Medios de pago de ${titulo}`} centro="cobrado" datos={Object.keys(METODOS).flatMap((k, i) => metodos.filter((m) => m.metodo === k).map((m) => ({ nombre: METODOS[k], v: m.v, serie: i })))} /> : <SinDatosGrafico titulo="Aún no hay cobros" detalle={sinDetalle} icono={CreditCard} />}
+          {metodos.length ? <Dona etiqueta={`Medios de pago de ${titulo}`} centro="cobrado" datos={Object.keys(METODOS).flatMap((k, i) => metodos.filter((m) => m.metodo === k).map((m) => ({ nombre: METODOS[k], v: m.v, serie: i })))} /> : <SinDatosGrafico titulo="Aún no hay cobros" detalle={sinDetalle} icono="pagos" />}
         </TarjetaGrafico>
         <TarjetaGrafico icono={CalendarCheck} categoria="AGENDA" titulo="Citas por mes" detalle="Atendidas frente a inasistencias" periodo="6 MESES">
           <Columnas etiqueta="Citas atendidas e inasistencias por mes" eje="Mes" series={SERIES_CITAS.filter((s) => s.k !== "otras")} datos={meses.map((m) => ({ x: nombreMes(m.mes, false), titulo: nombreMes(m.mes), v: { atendidas: m.atendidas, ausentes: m.ausentes } }))} />
         </TarjetaGrafico>
         <TarjetaGrafico icono={ChartBar} categoria="SERVICIOS" titulo={`Mayor aporte · ${titulo}`} detalle="Servicios con más ingresos en el período" periodo="ESTE MES">
-          {servicios.length ? <Barras datos={servicios.map((s) => ({ nombre: s.nombre, v: s.v, texto: fmtMoneda(s.v), sub: s.n ? `${s.n} ${s.n === 1 ? "atención" : "atenciones"}` : undefined }))} /> : <SinDatosGrafico titulo="Sin servicios cobrados" detalle={sinDetalle} icono={ChartBar} />}
+          {servicios.length ? <Barras datos={servicios.map((s) => ({ nombre: s.nombre, v: s.v, texto: fmtMoneda(s.v), sub: s.n ? `${s.n} ${s.n === 1 ? "atención" : "atenciones"}` : undefined }))} /> : <SinDatosGrafico titulo="Sin servicios cobrados" detalle={sinDetalle} icono="grafico" />}
         </TarjetaGrafico>
       </div>
     </section>

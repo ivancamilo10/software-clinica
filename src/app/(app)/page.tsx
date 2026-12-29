@@ -123,7 +123,7 @@ export default async function PanelPage() {
         </div>
       </section>
 
-      {verCaja && (
+      {u.rol === "admin" && verCaja && (
         <Suspense fallback={<div className="esqueleto h-96" />}>
           <TableroAdmin sedeId={sede.id} />
         </Suspense>

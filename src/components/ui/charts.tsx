@@ -6,6 +6,7 @@
  */
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useId } from "react";
+import { ChartBar } from "@/components/iconos";
 import { fmtMoneda } from "@/lib/fechas";
 
 export const SERIE = ["#0f62fe", "#0d9488", "#d97706", "#8a4fd3"] as const;
@@ -26,7 +27,20 @@ const corto: Record<Formato, (n: number) => string> = {
   cop: (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("es-CO", { maximumFractionDigits: 1 })} M` : n >= 1e3 ? `${Math.round(n / 1e3)} mil` : String(n)),
 };
 
-const ejes = { tickLine: false, axisLine: false, tick: { fill: "#64748b", fontSize: 11 }, tickMargin: 10 } as const;
+const ejes = { tickLine: false, axisLine: false, tick: { fill: "#64748b", fontSize: 12 }, tickMargin: 12 } as const;
+
+export function SinDatosGrafico({ titulo, detalle, icono: Icono = ChartBar }: { titulo: string; detalle: string; icono?: typeof ChartBar }) {
+  return (
+    <div className="relative flex min-h-56 flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300/80 bg-gradient-to-br from-slate-50 via-white to-brand-50/50 px-5 py-8 text-center">
+      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: "linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)", backgroundSize: "32px 32px", maskImage: "linear-gradient(to bottom, black, transparent 85%)" }} />
+      <span className="relative grid size-12 place-items-center rounded-2xl border border-white bg-white text-brand shadow-[0_8px_20px_-10px_rgba(15,98,254,0.5)] ring-1 ring-brand/10">
+        <Icono size={21} />
+      </span>
+      <p className="relative mt-3 text-sm font-semibold text-ink">{titulo}</p>
+      <p className="relative mt-1 max-w-[34ch] text-xs leading-relaxed text-muted">{detalle}</p>
+    </div>
+  );
+}
 
 function Leyenda({ series }: { series: Serie[] }) {
   if (series.length < 2) return null;
@@ -62,8 +76,8 @@ function Detalle({ active, payload, series, formato }: { active?: boolean; paylo
 
 function Tabla({ datos, series, formato, eje }: { datos: Punto[]; series: Serie[]; formato: Formato; eje: string }) {
   return (
-    <details className="mt-3 text-sm">
-      <summary className="cursor-pointer text-[13px] font-semibold text-brand">Ver como tabla</summary>
+    <details className="mt-3 border-t border-line/80 pt-3 text-sm">
+      <summary className="inline-flex min-h-8 cursor-pointer items-center rounded-lg px-2 text-[13px] font-semibold text-brand transition hover:bg-brand-50">Ver datos en tabla</summary>
       <div className="mt-2 max-h-64 overflow-auto">
         <table className="w-full">
           <thead>
@@ -99,10 +113,11 @@ const TAMANO = { width: 640, height: 288 }; // tamaño inicial, antes de medir l
 /** Dinero mes a mes: líneas con relleno difuminado. */
 export function AreaMeses({ datos, series, etiqueta, formato = "cop", eje = "Mes" }: { datos: Punto[]; series: Serie[]; etiqueta: string; formato?: Formato; eje?: string }) {
   const id = useId().replace(/:/g, "");
+  const tieneDatos = datos.some((d) => series.some((s) => (d.v[s.k] ?? 0) > 0));
   return (
     <figure aria-label={etiqueta}>
       <Leyenda series={series} />
-      <div className="h-64 sm:h-72">
+      {tieneDatos ? <div className="h-72 sm:h-80">
         <ResponsiveContainer initialDimension={TAMANO}>
           <AreaChart data={datos} margin={{ top: 12, right: 12, left: 4, bottom: 4 }}>
             <defs>
@@ -123,7 +138,7 @@ export function AreaMeses({ datos, series, etiqueta, formato = "cop", eje = "Mes
             ))}
           </AreaChart>
         </ResponsiveContainer>
-      </div>
+      </div> : <SinDatosGrafico titulo="Sin actividad registrada" detalle="Los ingresos y gastos aparecerán aquí cuando se registren movimientos." />}
       <Tabla datos={datos} series={series} formato={formato} eje={eje} />
     </figure>
   );
@@ -131,10 +146,11 @@ export function AreaMeses({ datos, series, etiqueta, formato = "cop", eje = "Mes
 
 /** Columnas apiladas por día o por mes. */
 export function Columnas({ datos, series, etiqueta, formato = "numero", eje = "Día" }: { datos: Punto[]; series: Serie[]; etiqueta: string; formato?: Formato; eje?: string }) {
+  const tieneDatos = datos.some((d) => series.some((s) => (d.v[s.k] ?? 0) > 0));
   return (
     <figure aria-label={etiqueta}>
       <Leyenda series={series} />
-      <div className="h-64 sm:h-72">
+      {tieneDatos ? <div className="h-72 sm:h-80">
         <ResponsiveContainer initialDimension={TAMANO}>
           <BarChart data={datos} margin={{ top: 12, right: 8, left: 4, bottom: 4 }} maxBarSize={34} barCategoryGap="28%">
             <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 5" />
@@ -146,7 +162,7 @@ export function Columnas({ datos, series, etiqueta, formato = "numero", eje = "D
             ))}
           </BarChart>
         </ResponsiveContainer>
-      </div>
+      </div> : <SinDatosGrafico titulo="Aún no hay citas para comparar" detalle="La actividad por mes se mostrará en este gráfico cuando haya citas registradas." />}
       <Tabla datos={datos} series={series} formato={formato} eje={eje} />
     </figure>
   );

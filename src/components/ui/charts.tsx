@@ -5,6 +5,7 @@
  * Los colores van en orden fijo y están validados para daltonismo sobre blanco. Cada gráfico trae su tabla.
  */
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useId } from "react";
 import { fmtMoneda } from "@/lib/fechas";
 
 export const SERIE = ["#0f62fe", "#0d9488", "#d97706", "#8a4fd3"] as const;
@@ -25,16 +26,15 @@ const corto: Record<Formato, (n: number) => string> = {
   cop: (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString("es-CO", { maximumFractionDigits: 1 })} M` : n >= 1e3 ? `${Math.round(n / 1e3)} mil` : String(n)),
 };
 
-const ejes = { tickLine: false, axisLine: false, tick: { fill: "#475569", fontSize: 12 } } as const;
-const cuadricula = <CartesianGrid vertical={false} stroke="#e2e8f0" />;
+const ejes = { tickLine: false, axisLine: false, tick: { fill: "#64748b", fontSize: 11 }, tickMargin: 10 } as const;
 
 function Leyenda({ series }: { series: Serie[] }) {
   if (series.length < 2) return null;
   return (
-    <figcaption className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+    <figcaption className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted">
       {series.map((s) => (
-        <span key={s.k} className="inline-flex items-center gap-1.5">
-          <span className="size-3 rounded-sm" style={{ background: s.color }} /> {s.nombre}
+        <span key={s.k} className="inline-flex items-center gap-2">
+          <span className="size-2.5 rounded-full ring-2 ring-white shadow-sm" style={{ background: s.color }} /> {s.nombre}
         </span>
       ))}
     </figcaption>
@@ -46,12 +46,12 @@ function Detalle({ active, payload, series, formato }: { active?: boolean; paylo
   const d = payload?.[0]?.payload as Punto | undefined;
   if (!active || !d) return null;
   return (
-    <div className="rounded-lg bg-white px-3 py-2 text-[13px] shadow-[var(--shadow-float)]">
-      <p className="font-semibold first-letter:uppercase">{d.titulo}</p>
+    <div className="min-w-44 rounded-xl border border-line bg-white px-3.5 py-3 text-[13px] shadow-[var(--shadow-float)]">
+      <p className="mb-2 border-b border-line pb-2 font-semibold capitalize text-ink">{d.titulo}</p>
       {series.map((s) => (
-        <p key={s.k} className="flex items-center justify-between gap-4">
+        <p key={s.k} className="flex items-center justify-between gap-5 py-0.5">
           <span className="inline-flex items-center gap-1.5 text-muted">
-            <span className="size-2.5 rounded-sm" style={{ background: s.color }} /> {s.nombre}
+            <span className="size-2 rounded-full" style={{ background: s.color }} /> {s.nombre}
           </span>
           <b className="font-semibold tabular-nums">{formatos[formato](d.v[s.k] ?? 0)}</b>
         </p>
@@ -94,30 +94,32 @@ function Tabla({ datos, series, formato, eje }: { datos: Punto[]; series: Serie[
   );
 }
 
-const TAMANO = { width: 640, height: 240 }; // tamaño inicial, antes de medir la pantalla
+const TAMANO = { width: 640, height: 288 }; // tamaño inicial, antes de medir la pantalla
 
 /** Dinero mes a mes: líneas con relleno difuminado. */
 export function AreaMeses({ datos, series, etiqueta, formato = "cop", eje = "Mes" }: { datos: Punto[]; series: Serie[]; etiqueta: string; formato?: Formato; eje?: string }) {
+  const id = useId().replace(/:/g, "");
   return (
     <figure aria-label={etiqueta}>
       <Leyenda series={series} />
-      <div className="h-60">
+      <div className="h-64 sm:h-72">
         <ResponsiveContainer initialDimension={TAMANO}>
-          <AreaChart data={datos} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+          <AreaChart data={datos} margin={{ top: 12, right: 12, left: 4, bottom: 4 }}>
             <defs>
               {series.map((s) => (
-                <linearGradient key={s.k} id={`relleno-${s.k}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor={s.color} stopOpacity={0.28} />
-                  <stop offset="1" stopColor={s.color} stopOpacity={0.02} />
+                <linearGradient key={s.k} id={`${id}-relleno-${s.k}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor={s.color} stopOpacity={0.22} />
+                  <stop offset="0.7" stopColor={s.color} stopOpacity={0.06} />
+                  <stop offset="1" stopColor={s.color} stopOpacity={0} />
                 </linearGradient>
               ))}
             </defs>
-            {cuadricula}
+            <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 5" />
             <XAxis dataKey="x" {...ejes} padding={{ left: 12, right: 12 }} />
-            <YAxis {...ejes} width={58} tickFormatter={corto[formato]} />
-            <Tooltip cursor={{ stroke: "#94a3b8" }} content={(p) => <Detalle active={p.active} payload={p.payload} series={series} formato={formato} />} />
+            <YAxis {...ejes} width={64} tickFormatter={corto[formato]} />
+            <Tooltip cursor={{ stroke: "#94a3b8", strokeDasharray: "4 4" }} content={(p) => <Detalle active={p.active} payload={p.payload} series={series} formato={formato} />} />
             {series.map((s) => (
-              <Area key={s.k} dataKey={(d: Punto) => d.v[s.k] ?? 0} name={s.nombre} type="monotone" stroke={s.color} strokeWidth={2} fill={`url(#relleno-${s.k})`} dot={{ r: 4, fill: s.color, stroke: "#fff", strokeWidth: 2, fillOpacity: 1 }} activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }} />
+              <Area key={s.k} dataKey={(d: Punto) => d.v[s.k] ?? 0} name={s.nombre} type="monotone" stroke={s.color} strokeWidth={2.5} fill={`url(#${id}-relleno-${s.k})`} dot={false} activeDot={{ r: 5, fill: s.color, stroke: "#fff", strokeWidth: 3 }} />
             ))}
           </AreaChart>
         </ResponsiveContainer>
@@ -132,15 +134,15 @@ export function Columnas({ datos, series, etiqueta, formato = "numero", eje = "D
   return (
     <figure aria-label={etiqueta}>
       <Leyenda series={series} />
-      <div className="h-60">
+      <div className="h-64 sm:h-72">
         <ResponsiveContainer initialDimension={TAMANO}>
-          <BarChart data={datos} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} maxBarSize={28}>
-            {cuadricula}
+          <BarChart data={datos} margin={{ top: 12, right: 8, left: 4, bottom: 4 }} maxBarSize={34} barCategoryGap="28%">
+            <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 5" />
             <XAxis dataKey="titulo" tickFormatter={(_, i) => datos[i]?.x ?? ""} {...ejes} minTickGap={14} />
-            <YAxis {...ejes} width={formato === "numero" ? 34 : 58} allowDecimals={formato !== "numero"} tickFormatter={corto[formato]} />
-            <Tooltip cursor={{ fill: "#f1f5f9" }} content={(p) => <Detalle active={p.active} payload={p.payload} series={series} formato={formato} />} />
+            <YAxis {...ejes} width={formato === "numero" ? 42 : 64} allowDecimals={formato !== "numero"} tickFormatter={corto[formato]} />
+            <Tooltip cursor={{ fill: "#f1f5f9", opacity: 0.75 }} content={(p) => <Detalle active={p.active} payload={p.payload} series={series} formato={formato} />} />
             {series.map((s) => (
-              <Bar key={s.k} dataKey={(d: Punto) => d.v[s.k] ?? 0} name={s.nombre} stackId="total" fill={s.color} stroke="#fff" strokeWidth={1.5} radius={3} />
+              <Bar key={s.k} dataKey={(d: Punto) => d.v[s.k] ?? 0} name={s.nombre} stackId="total" fill={s.color} stroke="#fff" strokeWidth={1.5} radius={4} />
             ))}
           </BarChart>
         </ResponsiveContainer>
@@ -158,7 +160,8 @@ export function Dona({ datos, etiqueta, centro, formato = "cop" }: { datos: { no
       <div className="relative size-48 shrink-0">
         <ResponsiveContainer initialDimension={{ width: 192, height: 192 }}>
           <PieChart>
-            <Pie data={datos.map((d) => ({ ...d, fill: d.color ?? SERIE[d.serie] }))} dataKey="v" nameKey="nombre" innerRadius="68%" outerRadius="98%" paddingAngle={2} cornerRadius={4} stroke="none" startAngle={90} endAngle={-270} />
+            <Pie data={datos.map((d) => ({ ...d, fill: d.color ?? SERIE[d.serie] }))} dataKey="v" nameKey="nombre" innerRadius="70%" outerRadius="96%" paddingAngle={3} cornerRadius={5} stroke="none" startAngle={90} endAngle={-270} />
+            <Tooltip formatter={(value) => formatos[formato](Number(value ?? 0))} contentStyle={{ border: "1px solid #e2e8f0", borderRadius: 12, boxShadow: "0 18px 40px -16px rgb(15 23 42 / 0.28)", fontSize: 13 }} />
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
@@ -170,10 +173,10 @@ export function Dona({ datos, etiqueta, centro, formato = "cop" }: { datos: { no
         <ul className="space-y-2.5 text-sm">
           {datos.map((d) => (
             <li key={d.nombre} className="flex items-start gap-2">
-              <span className="mt-1 size-3 shrink-0 rounded-sm" style={{ background: d.color ?? SERIE[d.serie] }} />
+              <span className="mt-0.5 size-2.5 shrink-0 rounded-full ring-2 ring-white shadow-sm" style={{ background: d.color ?? SERIE[d.serie] }} />
               <span className="flex-1">
                 <span className="flex justify-between gap-3">
-                  {d.nombre} <span className="tabular-nums text-muted">{Math.round((d.v / total) * 100)} %</span>
+                  {d.nombre} <span className="tabular-nums text-muted">{total > 0 ? Math.round((d.v / total) * 100) : 0} %</span>
                 </span>
                 <b className="font-semibold tabular-nums">{formatos[formato](d.v)}</b>
               </span>
@@ -187,19 +190,27 @@ export function Dona({ datos, etiqueta, centro, formato = "cop" }: { datos: { no
 
 /** Barras horizontales de una sola medida, con el valor al final. */
 export function Barras({ datos, max }: { datos: { nombre: string; v: number; texto: string; sub?: string }[]; max?: number }) {
-  const tope = max ?? Math.max(...datos.map((d) => d.v), 0.000001);
+  const tope = Math.max(max ?? Math.max(...datos.map((d) => d.v), 0), 0.000001);
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-4">
       {datos.map((d) => (
         <li key={d.nombre} title={d.sub ? `${d.nombre}: ${d.texto}, ${d.sub}` : `${d.nombre}: ${d.texto}`}>
           <div className="flex items-baseline justify-between gap-4 text-sm">
-            <span className="truncate">{d.nombre}</span>
-            <b className="shrink-0 font-semibold tabular-nums">{d.texto}</b>
+            <span className="truncate font-medium text-ink">{d.nombre}</span>
+            <b className="shrink-0 text-[13px] font-semibold tabular-nums text-ink">{d.texto}</b>
           </div>
-          <div className="mt-1 h-2.5">
-            <div className="h-full rounded-r" style={{ width: `${Math.max(0.5, (d.v / tope) * 100)}%`, background: SERIE[0] }} />
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-well">
+            <div
+              role="progressbar"
+              aria-label={d.nombre}
+              aria-valuenow={Math.min(tope, Math.max(0, d.v))}
+              aria-valuemin={0}
+              aria-valuemax={Math.max(0, tope)}
+              className="h-full rounded-full bg-gradient-to-r from-brand to-acento transition-[width] duration-500"
+              style={{ width: `${Math.max(0.5, Math.min(100, (d.v / tope) * 100))}%` }}
+            />
           </div>
-          {d.sub && <p className="mt-0.5 text-[13px] text-muted">{d.sub}</p>}
+          {d.sub && <p className="mt-1 text-xs text-muted">{d.sub}</p>}
         </li>
       ))}
     </ul>

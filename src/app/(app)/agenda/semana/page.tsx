@@ -15,7 +15,8 @@ import { LeyendaAgenda, MarcaSinPago } from "@/components/agenda-cuadricula";
 
 export const metadata: Metadata = { title: "Agenda semanal" };
 
-const PX_HORA = 56;
+const PX_HORA = 64;
+const MIN_DURACION_VISUAL = 36;
 /** Reparte turnos que se superponen en "carriles" lado a lado (cuando se ven varios profesionales). */
 function carriles<T extends { ini: number; fin: number }>(items: T[]) {
   const finCarril: number[] = [];
@@ -97,7 +98,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
       <LeyendaAgenda />
 
       <div className="card overflow-x-auto p-3">
-        <div className="grid min-w-[860px] grid-cols-[48px_repeat(7,minmax(0,1fr))] gap-x-1.5">
+        <div className="grid min-w-[980px] grid-cols-[48px_repeat(7,minmax(0,1fr))] gap-x-1.5">
           {/* Encabezados */}
           <div />
           {dias.map((d) => {
@@ -134,7 +135,7 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
             const { items, total } = carriles(
               d.turnos.map((t) => {
                 const ini = aMinutos(horaHHMM(t.inicio));
-                return { t, ini, fin: ini + t.duracion };
+                return { t, ini, fin: ini + Math.max(t.duracion, MIN_DURACION_VISUAL) };
               }),
             );
             return (
@@ -169,12 +170,12 @@ export default async function SemanaPage({ searchParams }: PageProps<"/agenda/se
                     key={t.id}
                     href={`/pacientes/${t.pacienteId}`}
                     title={`${horaHHMM(t.inicio)} · ${t.paciente} · ${t.profesional}${t.sobreturno ? " · sobreturno" : ""}`}
-                    className={`absolute z-20 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-[10px] leading-tight shadow-[var(--shadow-soft)] transition hover:z-30 hover:shadow-[var(--shadow-float)] text-ink`}
+                    className="absolute z-20 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-xs leading-tight text-ink shadow-[var(--shadow-soft)] transition hover:z-30 hover:shadow-[var(--shadow-float)]"
                     style={{
                       borderColor: ESTADOS[t.estado].color,
                       background: `color-mix(in srgb, ${ESTADOS[t.estado].color} 36%, white)`,
                       top: y(ini) + 1,
-                      height: Math.max(18, y(fin) - y(ini) - 2),
+                      height: Math.max(36, y(fin) - y(ini) - 2),
                       left: `calc(${(carril / total) * 100}% + 2px)`,
                       width: `calc(${100 / total}% - 4px)`,
                     }}

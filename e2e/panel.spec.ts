@@ -5,6 +5,7 @@ test("los gráficos financieros de Mi día sólo aparecen para administración",
   await ingresar(page, "admin");
   await expect(page.getByRole("heading", { name: "Cómo va la consulta" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ingresos y gastos" })).toBeVisible();
+  await expect(page.getByText("Resumen ejecutivo")).toHaveCount(0);
 
   await page.context().clearCookies();
   await ingresar(page, "recepcion");
